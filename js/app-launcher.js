@@ -270,7 +270,23 @@
     if (!current && e.state && e.state.pubApp) history.back();
   });
 
+  // Окно приложения закрылось, а событие close не пришло (так бывает в Safari при сворачивании и
+  // возврате на страницу) — убираем остатки, иначе страница остаётся заблокированной, а кнопка запуска молчит
+  function reconcile() {
+    if (current && (!current.dlg.isConnected || !current.dlg.open)) { finish(); return; }
+    if (!current) {
+      lockPage(false);
+      Array.prototype.forEach.call(document.querySelectorAll('dialog.app-dialog'), function (d) { if (d.parentNode) d.parentNode.removeChild(d); });
+    }
+  }
+  window.addEventListener('pageshow', reconcile);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reconcile(); });
+  // Касание страницы: если окно уже не открыто, а страница всё ещё заблокирована — снять блокировку сразу
+  document.addEventListener('pointerdown', function () { if (current && (!current.dlg.isConnected || !current.dlg.open)) reconcile(); }, true);
+  window.addEventListener('focus', function () { if (current && !current.dlg.open) reconcile(); });
+
   function open(card) {
+    if (current) reconcile();
     if (current) return;
     var ctx0 = baseCtx(card);
     var name = ctx0.name;

@@ -164,7 +164,19 @@
     var phraseQueue = [], lastPhrase = null;
     var screen = null;                      // основной экран: { type: 'front'|'back'|'milestone'|'finale', n }
     var overlays = [];                      // поверх основного: карта и просмотр звена
-    var busy = false;
+    // Занятость на время перехода (анимации «Помню» / «Не помню»). Хранится временем начала, а не флагом:
+    // если таймер перехода не сработал (Safari свернули, экран заблокировали), занятость сама истекает,
+    // а незавершённый переход доводится при следующем касании или возврате на вкладку — без перезагрузки.
+    var busySince = 0, pending = null, BUSY_MAX = 2500;
+    function isBusy() { return busySince > 0 && Date.now() - busySince < BUSY_MAX; }
+    function setBusy(on) { busySince = on ? Date.now() : 0; }
+    function runPending() { var f = pending; pending = null; setBusy(false); if (f) f(); }
+    function stalled() { return busySince > 0 && Date.now() - busySince >= BUSY_MAX; }
+    var finaleTail = null;   // довести финал до конечного вида, если его таймеры не сработали
+    function heal() {
+      if (stalled() || (pending && !isBusy())) { clearTimers(); runPending(); }
+      if (finaleTail) finaleTail();
+    }
     var opened = null;                      // открытые заглушки текущей карточки — до «Помню» / «Не помню»
 
     function rebuildQueue() {
@@ -195,7 +207,7 @@
     bar.appendChild(barFill);
     var pRow = h('span', 'pt-prog-row'); pRow.appendChild(pLabel); pRow.appendChild(pChev);
     prog.appendChild(pRow); prog.appendChild(bar);
-    prog.addEventListener('click', function () { if (busy) return; var o = overlays[overlays.length - 1]; if (o && o.type === 'map') return; openMap(screen && screen.n); });
+    prog.addEventListener('click', function () { if (isBusy()) return; var o = overlays[overlays.length - 1]; if (o && o.type === 'map') return; openMap(screen && screen.n); });
     var bReset = btn('pt-round', null, U.aria.reset);
     bReset.appendChild(iconReset());
     top.appendChild(bClose); top.appendChild(prog); top.appendChild(bReset);
@@ -305,7 +317,7 @@
       var exp = h('span', 'pt-wheel-open');
       exp.appendChild(iconExpand());
       wheel.appendChild(exp);
-      wheel.addEventListener('click', function () { if (!busy && !wheel.classList.contains('pt-covered')) openMap(n); });
+      wheel.addEventListener('click', function () { if (!isBusy() && !wheel.classList.contains('pt-covered')) openMap(n); });
       head.appendChild(wheel);
       var meta = h('div', 'pt-meta');
       var lo = String(U.link_of).split('{n}');
@@ -339,8 +351,8 @@
       var chain = h('div', 'pt-chain');
       var prev = btn('pt-nb', L(n - 1).name, fill(U.aria.prev, {}) + ': ' + L(n - 1).name);
       var next = btn('pt-nb', L(n + 1).name, fill(U.aria.next, {}) + ': ' + L(n + 1).name);
-      prev.addEventListener('click', function () { if (!busy && !prev.classList.contains('pt-covered')) openView(L(n - 1).n); });
-      next.addEventListener('click', function () { if (!busy && !next.classList.contains('pt-covered')) openView(L(n + 1).n); });
+      prev.addEventListener('click', function () { if (!isBusy() && !prev.classList.contains('pt-covered')) openView(L(n - 1).n); });
+      next.addEventListener('click', function () { if (!isBusy() && !next.classList.contains('pt-covered')) openView(L(n + 1).n); });
       chain.appendChild(prev); chain.appendChild(h('span', 'pt-me')); chain.appendChild(next);
       card.appendChild(chain);
 
@@ -451,15 +463,15 @@
       var row = h('div', 'pt-btns');
       var no = btn('pt-btn pt-btn-no', U.not_yet);
       var ok = btn('pt-btn pt-btn-ok', U.remembered);
-      no.addEventListener('click', function () { if (!busy) notYet(n, b.card); });
-      ok.addEventListener('click', function () { if (!busy) remember(n, b); });
+      no.addEventListener('click', function () { if (!isBusy()) notYet(n, b.card); });
+      ok.addEventListener('click', function () { if (!isBusy()) remember(n, b); });
       row.appendChild(no); row.appendChild(ok);
       bottom.appendChild(row);
       focusQuiet(b.card.querySelector('.pt-showall'));
     }
 
     function remember(n, b) {
-      busy = true;
+      setBusy(true);
       opened = null;
       var d = L(n);
       if (remembered.indexOf(d.id) === -1) remembered.push(d.id);
@@ -469,23 +481,24 @@
       if (last) ctx.track('done');
       if (!RM) b.wheel.classList.add('pt-lit-anim');
       later(function () { setProgress(true); }, 250);
+      pending = function () { setProgress(false); if (last) showFinale(true); else showMilestone(n); };
       later(function () {
         if (!RM) b.card.classList.add('pt-leave');
-        later(function () { busy = false; if (last) showFinale(true); else showMilestone(n); }, 360);
+        later(runPending, 360);
       }, 550);
     }
 
     function notYet(n, card) {
-      busy = true;
+      setBusy(true);
       opened = null;
       if (!RM) card.classList.add('pt-leave');
-      later(function () {
-        busy = false;
+      pending = function () {
         queue = queue.filter(function (k) { return k !== n; });
         queue.push(n);
         showFront(queue[0], 'enter');
         toast({ tpl: U.returns_later, name: L(n).name });
-      }, 360);
+      };
+      later(runPending, 360);
     }
 
     // --- Звено запомнено ---
@@ -545,15 +558,16 @@
       setStage(box);
       fitChips(chips);
       clearBottom();
-      var b = btn('pt-btn pt-btn-pri pt-wide', U.continue);
-      b.disabled = true;
+      var b = btn('pt-btn pt-btn-pri pt-wide pt-wait', U.continue);
+      b.setAttribute('aria-disabled', 'true');
+      var shownAt = Date.now();
       b.addEventListener('click', function () {
-        if (b.disabled) return;
+        if (Date.now() - shownAt < 700) return;   // защита от двойного нажатия «Помню» → «Продолжить»
         if (!queue.length) rebuildQueue();
         showFront(queue[0], 'enter');
       });
       bottom.appendChild(b);
-      later(function () { b.disabled = false; focusQuiet(b); }, 700);
+      later(function () { b.classList.remove('pt-wait'); b.removeAttribute('aria-disabled'); focusQuiet(b); }, 700);
 
       function arrow(dl) {
         var a2 = svg('svg', { width: 20, height: 12, viewBox: '0 0 22 12', 'aria-hidden': 'true', focusable: 'false' });
@@ -637,7 +651,14 @@
         ring.classList.add('pt-on'); glow.classList.add('pt-on'); dharma.classList.add('pt-on');
         text.classList.add('pt-on'); row.classList.add('pt-on');
       }
+      finaleTail = null;
       if (!anim) { box.classList.add('pt-static'); finalState(); focusQuiet(reread); return; }
+      var finAt = Date.now();
+      finaleTail = function () {
+        if (!box.parentNode) { finaleTail = null; return; }
+        if (Date.now() - finAt > 5000 && !row.classList.contains('pt-on')) { clearTimers(); fw.style.transform = ''; finalState(); }
+        if (row.classList.contains('pt-on')) finaleTail = null;
+      };
       // Пока текста не видно, колесо — по центру карточки; с появлением текста поднимается на своё место
       var shift = Math.max(0, Math.round(box.clientHeight / 2 - (fw.offsetTop + fw.offsetHeight / 2)));
       if (shift) {
@@ -673,11 +694,11 @@
       bottom.appendChild(back);
       var links = h('div', 'pt-linkrow');
       var edit = btn('pt-linkbtn', O.edit);
-      edit.addEventListener('click', function () { if (!busy) { overlays.push({ type: 'edit', n: o.n }); renderOverlay(); } });
+      edit.addEventListener('click', function () { if (!isBusy()) { overlays.push({ type: 'edit', n: o.n }); renderOverlay(); } });
       links.appendChild(edit);
       if (remembered.indexOf(L(o.n).id) !== -1) {
         var again = btn('pt-linkbtn', U.repeat);
-        again.addEventListener('click', function () { if (!busy) forget(o.n); });
+        again.addEventListener('click', function () { if (!isBusy()) forget(o.n); });
         links.appendChild(again);
       }
       bottom.appendChild(links);
@@ -1030,7 +1051,7 @@
     // --- Сброс: подтверждение снизу ---
     var sheet = null;
     function askReset() {
-      if (sheet || busy || !remembered.length) return;
+      if (sheet || isBusy() || !remembered.length) return;
       var R = U.reset, n = remembered.length;
       var formIdx = ctx.lang === 'ru' ? ((n % 10 === 1 && n % 100 !== 11) ? 0 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 1 : 2) : 0;
       var back = h('div', 'pt-sheet-back');
@@ -1075,7 +1096,8 @@
         ctx.storage.remove(progressKey(ctx));
         overlays = [];
         clearTimers();
-        busy = false;
+        pending = null;
+        setBusy(false);
         start();
       });
       wrap.setAttribute('inert', '');
@@ -1097,6 +1119,11 @@
     function onResize() { if (refit) refit(); }
     window.addEventListener('resize', onResize);
 
+    wrap.addEventListener('pointerdown', heal, true);
+    function onVisible() { if (document.visibilityState === 'visible') heal(); }
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', heal);
+
     function start() {
       rebuildQueue();
       setProgress(false);
@@ -1112,6 +1139,8 @@
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('pointerdown', onPointer, true);
         window.removeEventListener('resize', onResize);
+        document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('pageshow', heal);
         root.textContent = '';
       }
     };

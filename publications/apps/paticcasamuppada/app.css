@@ -396,3 +396,6 @@
 .app-paticcasamuppada .pt-own-msg:empty { display: none; }
 .app-paticcasamuppada .pt-own-ok { color: var(--pt-ok); }
 .app-paticcasamuppada .pt-own-bad { color: var(--pt-no); }
+
+/* 2.5: «Продолжить» в первые 0,7 с выглядит неактивной, но не выключена (защита от двойного нажатия — по времени) */
+.app-paticcasamuppada .pt-btn.pt-wait { opacity: 0.45; cursor: default; transform: none; }
