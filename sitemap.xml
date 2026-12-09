@@ -158,6 +158,13 @@
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/appamada_ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/appamada_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/appamada_thai.html"/>
+  </url>
+  <url>
+    <loc>https://indapanno.github.io/terms/appamada_thai.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/appamada_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/appamada_thai.html"/>
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/arahant_ru.html</loc>
@@ -251,6 +258,13 @@
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/bojjhanga_ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/bojjhanga_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/bojjhanga_thai.html"/>
+  </url>
+  <url>
+    <loc>https://indapanno.github.io/terms/bojjhanga_thai.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/bojjhanga_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/bojjhanga_thai.html"/>
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/brahmacariya_ru.html</loc>
@@ -324,6 +338,13 @@
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/devaduta_ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/devaduta_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/devaduta_thai.html"/>
+  </url>
+  <url>
+    <loc>https://indapanno.github.io/terms/devaduta_thai.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/devaduta_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/devaduta_thai.html"/>
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/dhamma_ru.html</loc>
@@ -907,6 +928,13 @@
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/sampajanna_ru.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/sampajanna_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/sampajanna_thai.html"/>
+  </url>
+  <url>
+    <loc>https://indapanno.github.io/terms/sampajanna_thai.html</loc>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://indapanno.github.io/terms/sampajanna_ru.html"/>
+    <xhtml:link rel="alternate" hreflang="th" href="https://indapanno.github.io/terms/sampajanna_thai.html"/>
   </url>
   <url>
     <loc>https://indapanno.github.io/terms/samsara_ru.html</loc>
