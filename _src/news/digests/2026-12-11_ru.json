@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-11",
+  "lang": "ru",
+  "sent": false,
+  "publications": [
+    {
+      "n": 15,
+      "headline": "Тренажёр различения: запомнить, узнать, заметить",
+      "lead": "Прочитать о Дхамме легко, увидеть её в живом мгновении — трудно. Тренажёр различения проходит это расстояние по 15 минут в день: сначала запоминаем понятия, потом узнаём их в ситуациях из жизни, потом замечаем в себе. Внутри — десять наборов по Абхидхамме и подробная инструкция, как составить свой.",
+      "cover": "/publications/covers/trenazher-razlicheniya.jpg",
+      "url": "/publications/trenazher-razlicheniya.html",
+      "coverDark": "/publications/covers/trenazher-razlicheniya-dark.jpg"
+    }
+  ],
+  "bundles": [],
+  "terms": []
+}
