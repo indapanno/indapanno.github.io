@@ -40,6 +40,18 @@
   object-fit: cover;
 }
 
+/* Обложка с тёмной версией (рядом «имя-dark.jpg»): видна одна — по теме сайта; при печати — светлая */
+.pub-tile-cover img.pub-img-light,
+.pub-cover img.pub-img-light { display: none; }
+html[data-theme="light"] .pub-tile-cover img.pub-img-light,
+html[data-theme="light"] .pub-cover img.pub-img-light { display: block; }
+html[data-theme="light"] .pub-tile-cover img.pub-img-dark,
+html[data-theme="light"] .pub-cover img.pub-img-dark { display: none; }
+@media print {
+  .pub-tile-cover img.pub-img-light, .pub-cover img.pub-img-light { display: block; }
+  .pub-tile-cover img.pub-img-dark, .pub-cover img.pub-img-dark { display: none; }
+}
+
 .pub-tile-body { display: block; padding: 0.9rem 1rem 1.05rem; }
 
 @media (min-width: 700px) {

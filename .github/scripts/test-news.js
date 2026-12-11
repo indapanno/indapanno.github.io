@@ -228,6 +228,15 @@ const FULL_RU = {
   bundles: [{ n: 2, name: 'Пять преград', description: 'Описание связки', count: 5, url: '/bundle/bundle_2_ru.html' }],
   terms: [{ id: 't2', name: 'Самудая', iast: 'samudaya', snippet: 'Возникновение страдания.', url: '/terms/t2_ru.html' }]
 };
+// 8б. Тёмная версия обложки в плитке сводки
+{
+  const FD = JSON.parse(JSON.stringify(FULL_RU));
+  FD.publications[0].coverDark = '/publications/covers/c2-dark.png';
+  const r = site({ terms: { ru: ['t1'], thai: [] }, state: { ru: snap(['t1']) }, digests: { '2026-10-30_ru': FD } });
+  const h = r.read('new/2026-10-30_ru.html');
+  check('сводка: обложка с тёмной версией — пара картинок', h.includes('<img class="pub-img-light" src="/publications/covers/c2.png"') && h.includes('<img class="pub-img-dark" src="/publications/covers/c2-dark.png"'));
+}
+
 const MENU_RU = ['/', '/bundle/', '/my/progress_ru.html', '/publications/', '/new/', '/how/how-to-add-term_ru.html', '/about/phra_ru.html'];
 const MENU_TH = ['/nav/nav_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/how/how-to-add-term_thai.html', '/about/phra_thai.html'];
 const menuOf = h => { const m = h.match(/<ul id="nav-menu-list" class="nav-menu-list">([\s\S]*?)<\/ul>/); return m ? [...m[1].matchAll(/<a href="([^"]*)">/g)].map(x => x[1]) : []; };

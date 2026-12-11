@@ -163,7 +163,12 @@ function loadSite(root, lang) {
       const d = tryJson(path.join(pDir, f));
       if (!d || typeof d.html !== 'string' || typeof d.headline !== 'string') return;
       if (!fs.existsSync(path.join(root, 'publications', d.html))) return; // статья не создана
-      publications.push({ n: Number(m[1]), headline: d.headline.trim(), lead: typeof d.lead === 'string' ? d.lead.trim() : '', cover: cfg.coverPath(String(d.cover || '')), url: cfg.articlePath(d.html) });
+      // Тёмная версия обложки «имя-dark.расширение» (как в сборке публикаций; размер проверяет она)
+      const cover = String(d.cover || ''), darkName = cover.replace(/(\.[A-Za-z]+)$/, '-dark$1');
+      const coverDark = !/-dark\.[A-Za-z]+$/.test(cover) && darkName !== cover && fs.existsSync(path.join(root, 'publications', 'covers', darkName)) ? cfg.coverPath(darkName) : '';
+      const item = { n: Number(m[1]), headline: d.headline.trim(), lead: typeof d.lead === 'string' ? d.lead.trim() : '', cover: cfg.coverPath(cover), url: cfg.articlePath(d.html) };
+      if (coverDark) item.coverDark = coverDark;
+      publications.push(item);
     });
   }
   publications.sort((a, b) => a.n - b.n);
@@ -265,7 +270,9 @@ function digestPage(lang, d, layout, root) {
   if (d.publications.length) {
     blocks.push('<section class="news-block"><h2>' + st.blocks.publications + '</h2><ul class="pub-list">'
       + d.publications.map(p => '<li><a class="pub-tile" href="' + escapeHtml(p.url) + '">'
-        + '<span class="pub-tile-cover"><img src="' + escapeHtml(p.cover) + '" alt="" loading="lazy" width="1200" height="630"></span>'
+        + '<span class="pub-tile-cover">' + (p.coverDark
+          ? '<img class="pub-img-light" src="' + escapeHtml(p.cover) + '" alt="" loading="lazy" width="1200" height="630"><img class="pub-img-dark" src="' + escapeHtml(p.coverDark) + '" alt="" loading="lazy" width="1200" height="630">'
+          : '<img src="' + escapeHtml(p.cover) + '" alt="" loading="lazy" width="1200" height="630">') + '</span>'
         + '<span class="pub-tile-body"><span class="pub-tile-title">' + escapeHtml(p.headline) + '</span>'
         + '<span class="pub-tile-lead">' + escapeHtml(p.lead) + '</span>'
         + '<span class="pub-tile-more">' + st.more + '</span></span></a></li>').join('') + '</ul></section>');

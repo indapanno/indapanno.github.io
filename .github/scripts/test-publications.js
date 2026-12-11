@@ -521,6 +521,21 @@ const noWidgetLeft = a => !a.includes('data-widget');
   bad21('внутри внешней ссылки', '<p><a href="https://example.com/"><span data-info="Толк.">слово</span></a></p>');
 }
 
+// Обложка: тёмная версия «имя-dark.png» того же размера — пара картинок в статье и в плитке списка
+{
+  const BODYC = '<p>' + 'Текст статьи для проверки обложки. '.repeat(12) + '</p>';
+  const d = one(BODYC, { covers: Object.assign(cov(), { 'c1-dark.png': png(1200, 630) }) });
+  const a = d.read('a-one.html'), l = d.read('index.html');
+  check('обложка: тёмная версия — без ошибок и предупреждений', d.errors.length === 0 && d.warnings.length === 0, JSON.stringify(d.errors.concat(d.warnings)));
+  check('обложка: тёмная версия — пара в статье', a.includes('<figure class="pub-cover"><img class="pub-img-light" src="/publications/covers/c1.png" alt="Заголовок статьи" width="1200" height="630"><img class="pub-img-dark" src="/publications/covers/c1-dark.png" alt="Заголовок статьи" width="1200" height="630"></figure>'));
+  check('обложка: тёмная версия — пара в плитке списка', l.includes('<span class="pub-tile-cover"><img class="pub-img-light" src="/publications/covers/c1.png" alt="" loading="lazy" width="1200" height="630"><img class="pub-img-dark" src="/publications/covers/c1-dark.png"'));
+  check('обложка: og:image — светлая', a.includes('covers/c1.png"') && !/og:image" content="[^"]*-dark/.test(a));
+  const n = one(BODYC);
+  check('обложка без тёмной версии — разметка прежняя', n.read('a-one.html').includes('<figure class="pub-cover"><img src="/publications/covers/c1.png" alt="Заголовок статьи" width="1200" height="630"></figure>') && n.read('index.html').includes('<span class="pub-tile-cover"><img src="/publications/covers/c1.png" alt="" loading="lazy" width="1200" height="630"></span>'));
+  const w = one(BODYC, { covers: Object.assign(cov(), { 'c1-dark.png': png(1000, 630) }) });
+  check('обложка: тёмная версия другого размера — предупреждение, только светлая', w.errors.length === 0 && w.warnings.some(x => x.msg.includes('c1-dark.png')) && !w.read('a-one.html').includes('pub-img-dark'), JSON.stringify(w.warnings));
+}
+
 // 15. Галерея
 const GPH = () => ({ 'p1.jpg': jpg(1200, 800), 'p2.jpg': jpg(1600, 1200), 'small.png': png(400, 300) });
 const G2 = '<div data-widget="gallery">'

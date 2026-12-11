@@ -182,6 +182,13 @@ function validateJson(file, lang, text, ctx) {
       if (r.info.w < COVER_MIN_WIDTH) warnings.push({ file, msg: 'обложка уже ' + COVER_MIN_WIDTH + ' px (' + r.info.w + '×' + r.info.h + ')' });
       else if (Math.abs(r.info.w / r.info.h / COVER_RATIO - 1) > 0.05) warnings.push({ file, msg: 'пропорция обложки ' + r.info.w + '×' + r.info.h + ' заметно отличается от 1200×630' });
     }
+    // Тёмная версия обложки: рядом «имя-dark.расширение» того же размера (битая или другого размера — предупреждение, только светлая)
+    if (!r.error) {
+      const tmp = [];
+      const dv = darkVersion(ctx.coversDir, data.cover, r.info, tmp, 0, 'обложки');
+      tmp.forEach(x => warnings.push({ file, msg: x.msg }));
+      if (dv) Object.defineProperty(data, 'coverDark', { value: dv.name, enumerable: false });
+    }
   }
   if (htmlOk && !fs.existsSync(path.join(ctx.htmlDir, data.html))) err(7, 'нет файла статьи «' + data.html + '» в _src/publications/html');
   if (okStr('headline') && data.headline.length > HEADLINE_WARN) warnings.push({ file, msg: '«headline» длиннее ' + HEADLINE_WARN + ' символов (' + data.headline.length + ')' });
@@ -261,10 +268,17 @@ const FAQ_SUMMARY_TAGS = new Set(['strong', 'em']);
 const FAQ_ANSWER_TAGS = new Set(['p', 'ul', 'ol', 'li', 'blockquote', 'cite', 'strong', 'em', 'a', 'sup', 'sub', 'code', 'small', 'br', 'span']);
 const escData = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// Обложка: одна картинка или пара «светлая + тёмная» (видна одна — по теме сайта, как у рисунков и галерей)
+function coverImgs(d, attrs) {
+  if (!d.coverDark) return '<img src="' + escapeHtml(cfg.coverPath(d.cover)) + '"' + attrs + '>';
+  return '<img class="pub-img-light" src="' + escapeHtml(cfg.coverPath(d.cover)) + '"' + attrs + '>'
+    + '<img class="pub-img-dark" src="' + escapeHtml(cfg.coverPath(d.coverDark)) + '"' + attrs + '>';
+}
+
 // Плитка публикации: одна функция для списка и для вставки в статью
 function tileAnchor(lang, d) {
   return '<a class="pub-tile" href="' + cfg.articlePath(d.html) + '">'
-    + '<span class="pub-tile-cover"><img src="' + escapeHtml(cfg.coverPath(d.cover)) + '" alt="" loading="lazy" width="1200" height="630"></span>'
+    + '<span class="pub-tile-cover">' + coverImgs(d, ' alt="" loading="lazy" width="1200" height="630"') + '</span>'
     + '<span class="pub-tile-body"><span class="pub-tile-title">' + escapeHtml(d.headline) + '</span>'
     + '<span class="pub-tile-lead">' + escapeHtml(d.lead) + '</span>'
     + '<span class="pub-tile-more">' + S[lang].more + '</span></span></a>';
@@ -853,7 +867,7 @@ function articlePage(lang, pub, art, layout) {
   }
   const main = crumbs(lang, [{ text: st.title, href: cfg.publications.path(lang, 1) }, { text: d.headline }])
     + '<article class="pub-article">'
-    + '<figure class="pub-cover"><img src="' + escapeHtml(cfg.coverPath(d.cover)) + '" alt="' + escAttr(d.headline) + '" width="1200" height="630"></figure>'
+    + '<figure class="pub-cover">' + coverImgs(d, ' alt="' + escAttr(d.headline) + '" width="1200" height="630"') + '</figure>'
     + '<p class="pub-lead">' + escapeHtml(d.lead) + '</p>'
     + toc
     + '<div class="pub-body">' + art.html + '</div></article>'
