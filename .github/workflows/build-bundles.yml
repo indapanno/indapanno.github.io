@@ -45,6 +45,9 @@ jobs:
       - name: Run tests
         run: node .github/scripts/test-bundles.js
 
+      - name: Site version in footers
+        run: node .github/scripts/test-version.js
+
       # При ошибках в связках шаг не останавливает job: валидные страницы всё равно
       # публикуются, а красный статус ставится последним шагом.
       - name: Build bundles

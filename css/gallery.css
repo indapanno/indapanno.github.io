@@ -44,6 +44,16 @@
 
 .pub-body .gallery-link:hover img { transform: scale(1.03); }
 
+/* Фото с тёмной версией (рядом «имя-dark.jpg»): два превью, видно одно — по теме сайта
+   (тёмная по умолчанию, светлая — html[data-theme="light"]); при печати — светлое */
+.pub-body .gallery-link img.pub-img-light { display: none; }
+html[data-theme="light"] .pub-body .gallery-link img.pub-img-light { display: block; }
+html[data-theme="light"] .pub-body .gallery-link img.pub-img-dark { display: none; }
+@media print {
+  .pub-body .gallery-link img.pub-img-light { display: block; }
+  .pub-body .gallery-link img.pub-img-dark { display: none; }
+}
+
 .pub-body .gallery-link:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;

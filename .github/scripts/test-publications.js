@@ -546,6 +546,16 @@ const gal = (html, extra) => makeEnv(Object.assign({ json: { 'publication_1_ru.j
   const ex = gal(BODY + '<p>Картинки: <img src="c1.png" alt="рисунок"></p>');
   check('без галереи скрипт и стили галереи не подключаются', ex.errors.length === 0 && !ex.read('a-one.html').includes('/js/gallery.js') && !ex.read('a-one.html').includes('gallery.css'));
   check('галерея не меняет sitemap', gal(G2).sitemap === gal('').sitemap);
+  // Тёмная версия фото: «имя-dark.jpg» того же размера → два превью и data-dark для окна просмотра
+  const dk = gal(G2, { gallery: Object.assign(GPH(), { 'p1-dark.jpg': jpg(1200, 800) }) });
+  const da = dk.read('a-one.html');
+  check('галерея: тёмная версия — без ошибок и предупреждений', dk.errors.length === 0, JSON.stringify(dk.errors));
+  check('галерея: тёмная версия — два превью и data-dark', da.includes('<a class="gallery-link" href="/publications/gallery/p1.jpg" data-dark="/publications/gallery/p1-dark.jpg" data-meta="Таиланд, Пхукет, 2023"><img class="pub-img-light" src="/publications/gallery/thumbs/p1.jpg" alt="Уборка пляжа." width="600" height="400" loading="lazy" decoding="async"><img class="pub-img-dark" src="/publications/gallery/thumbs/p1-dark.jpg" alt="Уборка пляжа." width="600" height="400" loading="lazy" decoding="async"></a>'), (da.match(/<li><figure class="gallery-item">[\s\S]*?<\/li>/) || [''])[0]);
+  check('галерея: превью тёмной версии создано', fs.existsSync(path.join(dk.pubDir, 'gallery/thumbs/p1-dark.jpg')));
+  check('галерея: фото без тёмной версии — разметка прежняя', da.includes('<a class="gallery-link" href="/publications/gallery/p2.jpg"><img src="/publications/gallery/thumbs/p2.jpg" alt=""'));
+  const dw = gal(G2, { gallery: Object.assign(GPH(), { 'p1-dark.jpg': jpg(1000, 800) }) });
+  const dwa = dw.read('a-one.html');
+  check('галерея: тёмная версия другого размера — мягкая ошибка 23, показано светлое фото', dw.codes.join() === '23' && dw.errors.every(e => e.soft) && !dwa.includes('data-dark=') && dwa.includes('<img src="/publications/gallery/thumbs/p1.jpg"'), JSON.stringify(dw.errors));
 }
 {
   // Превью: повторная сборка не пересоздаёт, изменённое фото — пересоздаёт, лишние превью удаляются

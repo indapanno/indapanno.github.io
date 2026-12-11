@@ -36,6 +36,9 @@ jobs:
       - name: Run tests
         run: node .github/scripts/test-terms.js
 
+      - name: Site version in footers
+        run: node .github/scripts/test-version.js
+
       # Ссылки на источники: только предупреждения, сборку не останавливает
       - name: Check sources
         run: node .github/scripts/check-sources.js

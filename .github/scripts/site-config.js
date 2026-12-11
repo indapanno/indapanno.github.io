@@ -10,6 +10,11 @@
 
 const SITE_URL = 'https://indapanno.github.io';
 
+// Версия сайта (веб-приложения) — в подвале всех страниц: «Версия веб-приложения: X.Y.Z.» / тайские цифры.
+// Меняется только командой: node .github/scripts/set-version.js X.Y.Z (переписывает подвалы и шаблоны).
+// Новая возможность — X.Y+1.0, исправление — X.Y.Z+1. Журнал — docs/changelog.md.
+const SITE_VERSION = '1.1.0';
+
 // Имена, которые нельзя использовать для файлов терминов и статей (раздел 6 ТЗ).
 const RESERVED_ROOT = ['nav_', 'progress_', 'how-to-', 'how', 'my', 'nav', 'terms', 'bundle', 'publications', 'css', 'js', 'json',
   'schema', 'docs', 'sitemap', 'robots', 'favicon', '404', 'index', 'img', 'new'];
@@ -131,7 +136,7 @@ function withLangSwitch(html, pagePath, lang) {
 }
 
 module.exports = {
-  SITE_URL, RESERVED_ROOT, absUrl, nav, bundles, publications, news, newsDigestName, newsDigestPath, newsDigestUrl,
+  SITE_URL, SITE_VERSION, RESERVED_ROOT, absUrl, nav, bundles, publications, news, newsDigestName, newsDigestPath, newsDigestUrl,
   cardPath, cardUrl, bundlePath, bundleUrl, articlePath, articleUrl, coverPath, coverUrl, galleryPath, appPath,
   navHomePath, stubHtml, escAttr, HOW_PAGES, howName, howPath, howUrl, langTargetPath, withLangSwitch
 };

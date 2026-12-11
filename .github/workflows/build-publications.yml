@@ -64,6 +64,9 @@ jobs:
       - name: Run trainer tests
         run: node .github/scripts/test-trainer.js
 
+      - name: Site version in footers
+        run: node .github/scripts/test-version.js
+
       # При ошибках в публикациях шаг не останавливает job: валидные публикации всё равно
       # собираются, а красный статус ставится последним шагом.
       - name: Build publications

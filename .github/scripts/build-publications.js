@@ -116,17 +116,19 @@ function checkImageFile(coversDir, name, where) {
 
 // Тёмная версия рисунка для тёмной темы сайта: «имя.png» → «имя-dark.png» в той же папке.
 // Нет файла — null (рисунок один). Файл есть, но битый или другого размера — предупреждение 14, null.
-function darkVersion(coversDir, name, info, soft) {
+// То же для фото галереи (папка publications/gallery, код 23, подпись «фото»).
+function darkVersion(coversDir, name, info, soft, code, what) {
+  code = code || 14; what = what || 'рисунка';
   if (/-dark\.[A-Za-z]+$/.test(name)) return null;
   const darkName = name.replace(/(\.[A-Za-z]+)$/, '-dark$1');
   if (darkName === name || !fs.existsSync(path.join(coversDir, darkName))) return null;
   const d = checkImageFile(coversDir, darkName);
-  if (d.error) { soft.push({ code: 14, msg: 'тёмная версия рисунка: ' + d.error.msg + '; во всех темах показана светлая' }); return null; }
+  if (d.error) { soft.push({ code, msg: 'тёмная версия ' + what + ': ' + d.error.msg + '; во всех темах показана светлая' }); return null; }
   if (d.info.w !== info.w || d.info.h !== info.h) {
-    soft.push({ code: 14, msg: 'тёмная версия «' + darkName + '»: размер ' + d.info.w + '×' + d.info.h + ' не совпадает со светлой ' + info.w + '×' + info.h + '; во всех темах показана светлая' });
+    soft.push({ code, msg: 'тёмная версия «' + darkName + '»: размер ' + d.info.w + '×' + d.info.h + ' не совпадает со светлой ' + info.w + '×' + info.h + '; во всех темах показана светлая' });
     return null;
   }
-  return darkName;
+  return { name: darkName, info: d.info };
 }
 
 // Крупная версия рисунка для увеличения: «имя.png» → «имя-2x.png» (тёмная: «имя-dark-2x.png»).
@@ -508,9 +510,16 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
       const alt = it.caption || it.alt;
       const meta = [it.place, it.date].filter(Boolean).map(decodeEnt).join(', ');
       text += ' ' + plain(it.caption);
+      // Тёмная версия фото: рядом «имя-dark.расширение» того же размера → два превью, видно одно — по теме сайта;
+      // окно просмотра (js/gallery.js) берёт полное фото по теме из data-dark
+      const dv = darkVersion(ctx.gallery.dir, it.src, r.info, soft, 23, 'фото');
+      const thumbImg = (tt, cls) => '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + escAttr(tt.src) + '" alt="' + escData(decodeEnt(alt)) + '"'
+        + (tt.w && tt.h ? ' width="' + tt.w + '" height="' + tt.h + '"' : '') + ' loading="lazy" decoding="async">';
+      const imgs = dv ? thumbImg(t, 'pub-img-light') + thumbImg(thumbFor(ctx, dv.name, dv.info), 'pub-img-dark') : thumbImg(t);
       lis.push('<li><figure class="gallery-item"><a class="gallery-link" href="' + escAttr(cfg.galleryPath(it.src)) + '"'
+        + (dv ? ' data-dark="' + escAttr(cfg.galleryPath(dv.name)) + '"' : '')
         + (meta ? ' data-meta="' + escData(meta) + '"' : '') + '>'
-        + '<img src="' + escAttr(t.src) + '" alt="' + escData(decodeEnt(alt)) + '"' + (t.w && t.h ? ' width="' + t.w + '" height="' + t.h + '"' : '') + ' loading="lazy" decoding="async"></a>'
+        + imgs + '</a>'
         + (it.caption ? '<figcaption>' + escapeHtml(decodeEnt(it.caption)) + '</figcaption>' : '') + '</figure></li>');
     }
     if (!lis.length) return { soft, text, html: '' };
@@ -699,7 +708,8 @@ function processArticle(src, lang, ctx, opts) {
         const size = r.info.w && r.info.h ? ' width="' + r.info.w + '" height="' + r.info.h + '"' : '';
         const alt = escAttr(attrs.alt.trim());
         // Тёмная версия: рядом файл «имя-dark.расширение» того же размера → две картинки, видна одна — по теме сайта
-        const dark = darkVersion(ctx.coversDir, srcName, r.info, soft);
+        const dv = darkVersion(ctx.coversDir, srcName, r.info, soft);
+        const dark = dv && dv.name;
         // Увеличение в окне просмотра (js/figure-zoom.js): data-zoom — крупная версия «имя-2x.расширение», если есть, иначе сам рисунок
         const zoom = n => ' data-zoom="' + escAttr(cfg.coverPath(zoomVersion(ctx.coversDir, n, r.info, soft) || n)) + '"';
         wstate.figures = true;

@@ -84,29 +84,37 @@
     var opener = null;
     var openedByKeyboard = false;
 
+    // Фото с тёмной версией (data-dark): в тёмной теме сайта — тёмное фото и тёмное превью
+    function isDark() { return document.documentElement.getAttribute('data-theme') !== 'light'; }
+    function hrefOf(a) { var d = a.getAttribute('data-dark'); return d && isDark() ? d : a.href; }
+    function thumbOf(a) {
+      var t = a.getAttribute('data-dark') ? a.querySelector(isDark() ? '.pub-img-dark' : '.pub-img-light') : null;
+      return t || a.querySelector('img');
+    }
+
     function preload(i) {
       if (i < 0 || i >= items.length) return;
       var p = new Image();
-      p.src = items[i].href;
+      p.src = hrefOf(items[i]);
     }
 
     function show(i) {
       if (i < 0 || i >= items.length) return;
       index = i;
       var a = items[i];
-      var thumb = a.querySelector('img');
+      var thumb = thumbOf(a), href = hrefOf(a);
       // Сразу показываем уже загруженное превью (окно не пустое), полное фото подменяет его после загрузки
       var full = new Image();
-      full.src = a.href;
+      full.src = href;
       if (full.complete && full.naturalWidth) {
         figure.classList.remove('is-loading');
-        img.src = a.href;
+        img.src = href;
       } else {
         figure.classList.add('is-loading');
-        img.src = thumb ? (thumb.currentSrc || thumb.src) : a.href;
+        img.src = thumb ? (thumb.currentSrc || thumb.src) : href;
         full.onload = full.onerror = function () {
           if (items[index] !== a) return; // уже пролистали дальше
-          img.src = a.href;
+          img.src = href;
           figure.classList.remove('is-loading');
         };
       }
