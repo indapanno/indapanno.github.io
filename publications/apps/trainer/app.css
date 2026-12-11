@@ -1,0 +1,219 @@
+/* Тренажёр различения. Каждое правило начинается с .app-trainer (правило обогатителя «Приложение»);
+   тема сайта приходит атрибутом data-app-theme от запуска. Цвета — по макету v1.0 и теме сайта. */
+
+/* --- Цвета: тёмная тема по умолчанию (как у сайта), светлая — по атрибуту --- */
+.app-trainer {
+  --tr-bg: var(--bg); --tr-el: var(--bg-elevated); --tr-hl: var(--bg-highlight); --tr-tx: var(--text); --tr-tx2: var(--text-secondary);
+  --tr-bd: var(--border); --tr-ac: var(--accent);
+  --tr-ink: #E3A35C; --tr-pri: #D98E3E; --tr-pritx: #14110F; --tr-ok: #86B892; --tr-oktx: #14110F; --tr-no: #D9826F;
+  --tr-rev: #6E98CC; --tr-chip: #2A231E; --tr-dash: #5A4A3C; --tr-mean-bg: rgba(217, 142, 62, 0.14);
+}
+.app-trainer[data-app-theme="light"] {
+  --tr-ink: #8B3A2E; --tr-pri: #8B3A2E; --tr-pritx: #FFFFFF; --tr-ok: #2F6B3E; --tr-oktx: #FFFFFF; --tr-no: #A63D2F;
+  --tr-rev: #3D72B8; --tr-chip: #F3ECDF; --tr-dash: #C9B79C; --tr-mean-bg: rgba(199, 122, 46, 0.12);
+}
+
+/* --- Каркас: колонка по центру, отступы под вырез и полосу «домой» --- */
+.app-trainer .tr {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--tr-tx);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-trainer .tr:focus { outline: none; }
+.app-trainer .tr-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
+}
+.app-trainer .tr-body > * { flex-shrink: 0; }
+.app-trainer .tr-foot {
+  flex: none;
+  padding: 6px 14px max(10px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 11px;
+  color: var(--tr-tx2);
+}
+.app-trainer .tr-foot a { color: var(--tr-tx2); }
+.app-trainer button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-trainer button:focus-visible,
+.app-trainer a:focus-visible { outline: 2px solid var(--link-color); outline-offset: 2px; }
+
+/* --- Шапка --- */
+.app-trainer .tr-top { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.app-trainer .tr-top-mid { flex: 1; min-width: 0; text-align: center; }
+.app-trainer .tr-round,
+.app-trainer .tr-round-sp { flex: none; width: 44px; height: 44px; }
+.app-trainer .tr-round {
+  padding: 0; border: 1px solid var(--tr-bd); border-radius: 22px; background: var(--tr-el); color: var(--tr-tx2);
+  display: flex; align-items: center; justify-content: center;
+}
+.app-trainer .tr-brand { line-height: 1.25; }
+.app-trainer .tr-brand-name { font-size: 13px; font-weight: 700; }
+.app-trainer .tr-brand-tag { font-size: 11px; color: var(--tr-tx2); }
+.app-trainer .tr-queue { font-size: 13px; font-weight: 600; color: var(--tr-tx2); font-variant-numeric: tabular-nums; }
+.app-trainer .tr-h1 { flex: none; margin: 2px 0 0; font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+.app-trainer .tr-h1-top { margin: 0; font-size: 22px; }
+
+/* --- Общие блоки --- */
+.app-trainer .tr-panel { background: var(--tr-el); border: 1px solid var(--tr-bd); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.app-trainer .tr-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tr-tx2); }
+.app-trainer .tr-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--tr-tx2); }
+.app-trainer .tr-center { text-align: center; }
+.app-trainer .tr-muted { color: var(--tr-tx2); }
+.app-trainer .tr-accent { color: var(--tr-ink); }
+.app-trainer .tr-bar { display: block; height: 4px; border-radius: 2px; background: var(--tr-bd); overflow: hidden; }
+.app-trainer .tr-bar i { display: block; height: 4px; border-radius: 2px; background: var(--tr-ok); }
+.app-trainer .tr-badge {
+  align-self: center; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--tr-ok); color: var(--tr-ok); font-size: 11px; font-weight: 700;
+}
+.app-trainer .tr-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--tr-chip);
+  font-size: 12px; color: var(--tr-tx2); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.app-trainer .tr-chip b { color: var(--tr-tx); }
+
+/* --- Кнопки --- */
+.app-trainer .tr-btn {
+  min-height: 52px; width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--tr-bd); background: var(--tr-el); color: var(--tr-tx);
+  font-size: 16px; font-weight: 700; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: transform 0.08s;
+}
+.app-trainer .tr-btn:active { transform: scale(0.97); }
+.app-trainer .tr-btn-pri { border: 0; background: var(--tr-pri); color: var(--tr-pritx); }
+.app-trainer .tr-btn-ok { border: 0; background: var(--tr-ok); color: var(--tr-oktx); }
+.app-trainer .tr-btn-no { border-color: var(--tr-no); background: transparent; color: var(--tr-no); }
+.app-trainer .tr-btn-sec { font-weight: 400; }
+.app-trainer .tr-btn-sub { font-size: 11px; font-weight: 400; margin-top: 2px; }
+.app-trainer .tr-actions { display: flex; gap: 10px; margin-top: auto; }
+.app-trainer .tr-actions-2 > * { flex: 1; }
+
+/* --- «Сегодня» --- */
+.app-trainer .tr-today-head { display: flex; align-items: center; gap: 14px; }
+.app-trainer .tr-today-ring { flex: none; width: 64px; height: 64px; }
+.app-trainer .tr-today-lines { flex: 1; min-width: 0; }
+.app-trainer .tr-today-min { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-trainer .tr-today-left { margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--tr-tx2); }
+.app-trainer .tr-ring { display: block; }
+.app-trainer .tr-ring-bg { fill: none; stroke: var(--tr-bd); stroke-width: 7; }
+.app-trainer .tr-ring-fg { fill: none; stroke: var(--tr-pri); stroke-width: 7; stroke-linecap: round; }
+.app-trainer .tr-ring-done { stroke: var(--tr-ok); }
+.app-trainer .tr-ring-n { fill: var(--tr-tx); font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+.app-trainer .tr-rows { display: flex; flex-direction: column; gap: 6px; }
+.app-trainer .tr-row {
+  display: flex; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 8px; background: var(--tr-hl); font-size: 14px;
+}
+.app-trainer .tr-row b { font-variant-numeric: tabular-nums; }
+.app-trainer .tr-empty-title { font-weight: 700; font-size: 15px; }
+.app-trainer .tr-tile {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--tr-bd);
+  background: var(--tr-el); color: var(--tr-tx); text-align: left;
+}
+.app-trainer .tr-tile > svg { flex: none; color: var(--tr-tx2); }
+.app-trainer .tr-tile-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.app-trainer .tr-tile-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.app-trainer .tr-tile-line { font-size: 13px; color: var(--tr-tx2); }
+.app-trainer .tr-tile .tr-bar { margin-top: 6px; }
+
+/* --- Коллекция и набор --- */
+.app-trainer .tr-level { display: flex; flex-direction: column; gap: 6px; }
+.app-trainer .tr-set {
+  width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--tr-bd);
+  background: var(--tr-el); color: var(--tr-tx); text-align: left;
+}
+.app-trainer .tr-set-active { border-color: var(--tr-pri); }
+.app-trainer .tr-set-top { display: flex; gap: 8px; align-items: baseline; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.app-trainer .tr-set-n { flex: none; min-width: 18px; color: var(--tr-ink); font-family: var(--font-display); }
+.app-trainer .tr-set-line { font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-set-head { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.app-trainer .tr-about-p { margin: 0; font-size: 14px; line-height: 1.55; }
+.app-trainer .tr-about-practice { color: var(--tr-tx2); }
+.app-trainer .tr-about-src { margin: 0; font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.app-trainer .tr-stat {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: 10px; border: 1px solid var(--tr-bd);
+  background: var(--tr-el); font-size: 12px; color: var(--tr-tx2);
+}
+.app-trainer .tr-stat b { font-family: var(--font-display); font-size: 22px; color: var(--tr-tx); }
+.app-trainer .tr-stat-ok b { color: var(--tr-ok); }
+.app-trainer .tr-stat-go b { color: var(--tr-ink); }
+
+/* --- Карточка --- */
+.app-trainer .tr-siderow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.app-trainer .tr-side-f { color: var(--tr-ink); }
+.app-trainer .tr-side-r { color: var(--tr-rev); }
+.app-trainer .tr-card {
+  flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 16px; border-radius: 12px;
+  border: 1px solid var(--tr-bd); background: var(--tr-el); text-align: center;
+}
+.app-trainer .tr-card-front { justify-content: center; min-height: 360px; }
+.app-trainer .tr-card-r { border-top: 3px solid var(--tr-rev); }
+.app-trainer .tr-card-set { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tr-tx2); }
+.app-trainer .tr-term { max-width: 100%; font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.app-trainer .tr-term-back { font-size: 32px; }
+.app-trainer .tr-sub { margin-top: -6px; font-family: var(--font-display); font-style: italic; font-size: 17px; color: var(--tr-tx2); }
+.app-trainer .tr-mean {
+  padding: 6px 14px; border-radius: 10px; background: var(--tr-mean-bg); font-family: var(--font-display); font-style: italic; font-size: 19px;
+  line-height: 1.35; color: var(--tr-ink);
+}
+.app-trainer .tr-mean-big { font-size: 24px; }
+.app-trainer .tr-cloud { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.app-trainer .tr-word { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--tr-bd); background: var(--tr-hl); font-size: 13px; line-height: 1.3; }
+.app-trainer .tr-holders { width: 100%; max-width: 280px; display: flex; flex-direction: column; gap: 8px; }
+.app-trainer .tr-ph {
+  height: 30px; border-radius: 8px; border: 1px dashed var(--tr-dash); display: flex; align-items: center; justify-content: center;
+  font-size: 13px; color: var(--tr-tx2);
+}
+.app-trainer .tr-ph-tall { height: 50px; }
+.app-trainer .tr-hint { margin: 0; max-width: 270px; font-size: 14px; line-height: 1.55; color: var(--tr-tx2); }
+.app-trainer .tr-fields {
+  align-self: stretch; margin: 0; padding-top: 10px; border-top: 1px solid var(--tr-bd); display: grid; grid-template-columns: auto 1fr;
+  gap: 4px 10px; text-align: left; font-size: 13px; line-height: 1.45;
+}
+.app-trainer .tr-fields dt { color: var(--tr-tx2); }
+.app-trainer .tr-fields dd { margin: 0; }
+.app-trainer .tr-example { align-self: stretch; padding: 10px 12px; border-radius: 10px; background: var(--tr-hl); text-align: left; }
+.app-trainer .tr-example p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.app-trainer .tr-src { margin-top: auto; font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-src-own { color: var(--tr-ink); }
+
+/* --- Итоги --- */
+.app-trainer .tr-done { align-items: center; text-align: center; margin: auto 0; }
+.app-trainer .tr-goal { flex: 1 0 auto; align-items: center; justify-content: center; text-align: center; }
+.app-trainer .tr-goal .tr-ring-bg,
+.app-trainer .tr-goal .tr-ring-fg { stroke-width: 10; }
+.app-trainer .tr-goal .tr-ring-n { font-size: 40px; }
+.app-trainer .tr-goal-unit { margin-top: -8px; font-size: 13px; color: var(--tr-tx2); }
+.app-trainer .tr-goal-streak { font-size: 14px; font-weight: 600; color: var(--tr-ok); }
+.app-trainer .tr-phrase { margin: 0; font-family: var(--font-display); font-style: italic; font-size: 14px; line-height: 1.5; color: var(--tr-tx2); }
+
+/* --- Плашка --- */
+.app-trainer .tr-toast {
+  position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px); z-index: 2; width: max-content; max-width: calc(100% - 32px); transform: translateX(-50%);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--tr-bd); background: var(--tr-hl); color: var(--tr-tx);
+  font-size: 13px; line-height: 1.35; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none;
+}
+.app-trainer .tr-toast-anim { animation: app-trainer-toast 2.6s ease both; }
+@keyframes app-trainer-toast {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  10%, 85% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-trainer .tr-btn { transition: none; }
+  .app-trainer .tr-btn:active { transform: none; }
+}

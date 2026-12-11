@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// Тесты тренажёра различения (ТЗ: claude/TZ_trainer.md): «мотор» из app.js (интервалы, очередь, дни подряд,
+// переживание обновлений) и проверка данных check.js. Запуск: node .github/scripts/test-trainer.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..', '..');
+const DIR = path.join(ROOT, 'publications', 'apps', 'trainer');
+let passed = 0, failed = 0;
+function check(name, ok, info) {
+  if (ok) { passed++; return; }
+  failed++;
+  console.log('ПРОВАЛ: ' + name + (info ? ' — ' + info : ''));
+}
+
+// app.js в песочнице: берём то, что он регистрирует
+let def = null;
+vm.runInNewContext(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), {
+  window: { PubApps: { register: (n, d) => { if (n === 'trainer') def = d; } } },
+  document: {}, Date, Math, JSON, Object, Array, String, Number, isFinite, setTimeout, clearTimeout, setInterval, clearInterval
+});
+check('app.js регистрирует trainer с mount и status', def && typeof def.mount === 'function' && typeof def.status === 'function');
+const E = def && def.engine;
+check('app.js отдаёт мотор для тестов', !!E);
+if (!E) { console.log('ПРОВАЛЕНО: ' + failed); process.exit(1); }
+
+// --- Интервалы ---
+const T = 20000;
+let s = E.remember(null, T);
+check('первое «Помню» — через 1 день', s.s === 0 && s.d === T + 1 && s.n === 1 && s.o === T, JSON.stringify(s));
+s = E.remember(s, T + 1); check('второе — через 3 дня', s.s === 1 && s.d === T + 4);
+s = E.remember(s, T + 4); check('третье — через 7 дней', s.s === 2 && s.d === T + 11);
+check('до 21 дня сторона ещё учится', !E.sideLearned(s));
+s = E.remember(s, T + 11); check('четвёртое — через 21 день, сторона выучена', s.s === 3 && s.d === T + 32 && E.sideLearned(s));
+s = E.remember(s, T + 32); check('пятое — через 60 дней', s.s === 4 && s.d === T + 92);
+s = E.remember(s, T + 92); check('дальше 60 дней не растёт', s.s === 4 && s.d === T + 152);
+check('день первого «Помню» сохраняется', s.o === T);
+let f = E.forget(s, T + 152);
+check('«Не помню» — завтра, шаг сброшен, первый день сохранён', f.s === -1 && f.d === T + 153 && f.o === T && f.n === s.n);
+check('после «Не помню» следующий «Помню» — снова через 1 день', E.nextDays(f) === 1 && E.remember(f, T + 153).d === T + 154);
+const f0 = E.forget(null, T);
+check('«Не помню» на новой карточке: первого «Помню» ещё нет', f0.s === -1 && f0.d === T + 1 && !('o' in f0));
+check('подсказка на кнопке: новая — 1, после 3 дней — 7', E.nextDays(null) === 1 && E.nextDays({ s: 1, d: 0 }) === 7);
+
+// --- Состояния карточки ---
+check('новая карточка', E.cardState(undefined) === 'new' && E.cardState({}) === 'new');
+check('учится, пока обе стороны не выучены', E.cardState({ f: { s: 3, d: 1 }, r: { s: 2, d: 1 } }) === 'learning');
+check('выучена, когда обе стороны от 21 дня', E.cardState({ f: { s: 3, d: 1 }, r: { s: 4, d: 1 } }) === 'learned');
+
+// --- Обратная сторона ---
+check('обратная сторона закрыта в день первого «Помню»', !E.reverseOpen({ s: 0, d: T + 1, o: T }, T, false));
+check('обратная сторона открыта на следующий день', E.reverseOpen({ s: 0, d: T + 1, o: T }, T + 1, false));
+check('во «вперемешку» — сразу', E.reverseOpen({ s: 0, d: T + 1, o: T }, T, true));
+check('без «Помню» обратной стороны нет', !E.reverseOpen({ s: -1, d: T + 1 }, T + 5, true));
+
+// --- Очередь ---
+const cards = [];
+['a', 'b'].forEach(set => { for (let i = 1; i <= 15; i++) cards.push({ key: 'c/' + set + '/' + i, set: 'c/' + set }); });
+let q = E.buildQueue({ cards, srs: {}, today: T, active: 'c/a', newLeft: 10, mixed: {} });
+check('новых не больше 10 в день и только из выбранного набора', q.fresh.length === 10 && q.fresh.every(x => x.key.startsWith('c/a/')) && q.reviews.length === 0);
+check('новые — по порядку набора', q.fresh[0].key === 'c/a/1' && q.fresh[9].key === 'c/a/10');
+q = E.buildQueue({ cards, srs: {}, today: T, active: 'c/a', newLeft: 3, mixed: {} });
+check('лимит новых учитывает уже взятые сегодня', q.fresh.length === 3);
+q = E.buildQueue({ cards, srs: {}, today: T, active: 'c/a', newLeft: -2, mixed: {} });
+check('отрицательный остаток — ноль новых', q.fresh.length === 0);
+const srs = {
+  'c/a/1': { f: { s: 0, d: T - 5, o: T - 6 } },                       // просрочена на 5 дней, обратная открыта
+  'c/a/2': { f: { s: 1, d: T, o: T - 3 }, r: { s: 0, d: T + 2 } },    // прямая сегодня, обратная позже
+  'c/a/3': { f: { s: 2, d: T + 3, o: T - 10 }, r: { s: 1, d: T - 1 } }, // обратная просрочена на день
+  'c/b/4': { f: { s: 0, d: T + 1, o: T } }                            // «Помню» сегодня: обратная завтра
+};
+q = E.buildQueue({ cards, srs, today: T, active: 'c/a', newLeft: 10, mixed: {} });
+const order = q.reviews.map(x => x.key.split('/')[2] + x.side).join(',');
+check('пора: просроченные первыми, затем по дню', order === '1f,1r,3r,2f', order);
+check('начатые карточки не попадают в новые', !q.fresh.some(x => ['c/a/1', 'c/a/2', 'c/a/3'].includes(x.key)) && q.fresh.length === 10);
+q = E.buildQueue({ cards, srs, today: T, active: 'c/a', newLeft: 0, mixed: { 'c/b': true } });
+check('«вперемешку» в наборе: обратная сторона сразу', q.reviews.some(x => x.key === 'c/b/4' && x.side === 'r'));
+q = E.buildQueue({ cards, srs, today: T + 1, active: 'c/a', newLeft: 0, mixed: {} });
+check('на следующий день обратная сторона и прямая повтора', q.reviews.some(x => x.key === 'c/b/4' && x.side === 'r') && q.reviews.some(x => x.key === 'c/b/4' && x.side === 'f'));
+
+// --- Переживание обновлений ---
+const clean = E.cleanSrs({ v: 1, c: {
+  'c/a/1': { f: { s: 0, d: 5 }, r: { s: 9, d: 5 } },  // обратная испорчена — отбрасывается
+  'c/a/2': { r: { s: 0, d: 5 } },                      // без прямой — отбрасывается
+  'c/x/9': { f: { s: 0, d: 5 } },                      // карточки больше нет
+  'c/a/3': 'мусор'
+} }, { 'c/a/1': true, 'c/a/2': true, 'c/a/3': true });
+check('прогресс: неизвестные и испорченные записи отбрасываются, остальное остаётся',
+  JSON.stringify(clean) === JSON.stringify({ 'c/a/1': { f: { s: 0, d: 5 } } }), JSON.stringify(clean));
+check('прогресс: пустая или чужая запись — пустой прогресс', JSON.stringify(E.cleanSrs(null, {})) === '{}' && JSON.stringify(E.cleanSrs([1, 2], {})) === '{}');
+
+// --- День, цель, дни подряд ---
+let d = E.rollDay(null, T);
+check('новый день — с нуля', d.d === T && d.s === 0 && d.nw === 0 && d.rv === 0 && d.gs === false && d.done.length === 0);
+d = E.rollDay({ d: T, s: 400, nw: 4, rv: 20, gs: true, done: [T - 1] }, T);
+check('тот же день сохраняется', d.s === 400 && d.nw === 4 && d.rv === 20 && d.gs === true && d.done[0] === T - 1);
+d = E.rollDay({ d: T, s: 400, nw: 4, rv: 20, gs: true, done: [T - 1, T, T - 500, 'x'] }, T + 1);
+check('после полуночи: время и счётчики с нуля, набранные дни остаются (старше 400 дней — нет)', d.s === 0 && d.nw === 0 && !d.gs && d.done.join() === [T - 1, T].join());
+check('дни подряд: считается от сегодня', E.streak([T, T - 1, T - 2, T - 4], T) === 3);
+check('дни подряд: сегодня ещё не набрано — от вчера', E.streak([T - 1, T - 2], T) === 2);
+check('дни подряд: вчера пропуск — ноль', E.streak([T - 2, T - 3], T) === 0);
+check('цель: 15, 20, 30, 45; ниже 15 и чужое — 15', E.cleanGoal(30) === 30 && E.cleanGoal(10) === 15 && E.cleanGoal('20') === 15 && E.cleanGoal(undefined) === 15);
+check('номер дня: полночь местного времени', E.dayNum(new Date(2026, 11, 11, 23, 59).getTime()) + 1 === E.dayNum(new Date(2026, 11, 12, 0, 1).getTime()));
+
+// --- Данные ---
+const app = JSON.parse(fs.readFileSync(path.join(DIR, 'app.json'), 'utf8'));
+const checkData = require(path.join(DIR, 'check.js'));
+app.langs.forEach(lang => {
+  const data = JSON.parse(fs.readFileSync(path.join(DIR, 'data_' + lang + '.json'), 'utf8'));
+  check('data_' + lang + ': версия совпадает с app.json', data.version === app.version && data.app === 'trainer' && data.lang === lang);
+  const probs = checkData(data, { lang });
+  check('data_' + lang + ': check.js без замечаний', probs.length === 0, probs.slice(0, 5).join('; '));
+});
+// Проверка самой проверки
+const bad = checkData({ ui: {}, collections: [{ id: 'X', title: 'x', sets: [] }] });
+check('check.js ловит пустой интерфейс и плохой id коллекции', bad.some(x => /ui\.title/.test(x)) && bad.some(x => /коллекция 1: id/.test(x)), bad.slice(0, 5).join('; '));
+const badSet = checkData.checkSet({ id: 's', title: 't', level: 4, cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: [] }, { id: 'a', name: '', meaning: 'm', cloud: ['w'], group: 'g' }] }, 'набор');
+check('check.js ловит пустое облако, повтор id, пустое название, неизвестную группу, уровень',
+  ['облако', 'повтор id', '«name»', 'группы «g»', 'level'].every(w => badSet.some(x => x.includes(w))), badSet.join('; '));
+const okSet = checkData.checkSet({ id: 'my-set', title: 'Мой', cards: [{ id: 'one', name: 'один', meaning: 'смысл', cloud: ['слово'] }] }, 'свой');
+check('check.js: минимальный свой набор проходит', okSet.length === 0, okSet.join('; '));
+
+console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
+process.exitCode = failed ? 1 : 0;

@@ -1,0 +1,100 @@
+'use strict';
+// Проверка данных тренажёра различения (вызывает сборка публикаций и .github/scripts/test-trainer.js; ТЗ: claude/TZ_trainer.md).
+// Возвращает список проблем; пустой список — данные в порядке.
+
+const str = v => typeof v === 'string' && v.trim() !== '';
+const strs = (v, min, max) => Array.isArray(v) && v.length >= min && v.length <= max && v.every(str);
+const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Подписи интерфейса: путь → что должно быть в строке
+const UI = {
+  title: [], tagline: [], credit: ['{link}'], credit_name: [], credit_url: [],
+  'aria.close': [], 'aria.back': [], 'aria.end_session': [], 'aria.timer': ['{n}', '{m}', '{g}'],
+  'today.title': [], 'today.minutes': ['{n}', '{g}'], 'today.left': ['{n}', '{m}'], 'today.goal_done': [], 'today.streak': ['{n}', '{d}'],
+  'today.review': [], 'today.new': [], 'today.start': [], 'today.empty': [], 'today.empty_hint': [], 'today.no_new': [], 'today.collections': [],
+  'today.coll_line': ['{s}', '{n}', '{t}'],
+  'session.queue': ['{n}'], 'session.forward': [], 'session.reverse': [], 'session.side': ['{i}'], 'session.show_answer': [], 'session.show_name': [],
+  'session.hint_forward': [], 'session.hint_reverse': [], 'session.ph_meaning': [], 'session.ph_cloud': [], 'session.ph_name': [], 'session.ph_sub': [],
+  'session.not_yet': [], 'session.remembered': [], 'session.next_tomorrow': [], 'session.next_in': ['{n}', '{d}'], 'session.again_later': ['{name}'],
+  'session.src_monk': [], 'session.src_own': [], 'session.example': [], 'session.done_title': [], 'session.done_text': [], 'session.done_back': [],
+  'goal.title': [], 'goal.minutes': [], 'goal.summary': ['{n}', '{c}'], 'goal.tomorrow': ['{n}', '{c}'], 'goal.streak': ['{n}', '{d}'], 'goal.phrase': [],
+  'goal.finish': [], 'goal.continue': [],
+  'coll.active': [], 'coll.set_line': ['{n}', '{t}'], 'coll.pick': [], 'coll.picked': ['{name}'],
+  'set_stats.learned': [], 'set_stats.learning': [], 'set_stats.fresh': [],
+  'card.line': ['{n}', '{g}'], 'card.learned': ['{n}', '{t}']
+};
+const FORMS = ['minutes', 'days', 'sets', 'cards'];
+
+function at(obj, path) { return path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj); }
+
+// Проверка одного набора: и готового, и загруженного читателем (те же правила)
+function checkSet(st, where) {
+  const p = [];
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return [where + ': набор должен быть объектом'];
+  if (!str(st.id) || !ID_RE.test(st.id)) p.push(where + ': id — строчные латинские буквы, цифры и дефис');
+  if (!str(st.title)) p.push(where + ': нет title');
+  if ('level' in st && ![1, 2, 3].includes(st.level)) p.push(where + ': level — 1, 2 или 3');
+  if ('order' in st && !(Number.isInteger(st.order) && st.order > 0)) p.push(where + ': order — целое больше нуля');
+  ['intro', 'practice', 'version'].forEach(k => { if (k in st && !str(st[k])) p.push(where + ': «' + k + '» пусто'); });
+  if ('sources' in st && !strs(st.sources, 1, 10)) p.push(where + ': sources — список строк');
+  const groups = new Set();
+  if ('groups' in st) {
+    if (!Array.isArray(st.groups) || !st.groups.length) p.push(where + ': groups — непустой список');
+    else st.groups.forEach((g, i) => {
+      if (!g || !str(g.id) || !str(g.title)) p.push(where + ': группа ' + (i + 1) + ' — нужны id и title');
+      else if (groups.has(g.id)) p.push(where + ': повтор группы «' + g.id + '»');
+      else groups.add(g.id);
+    });
+  }
+  if (!Array.isArray(st.cards) || st.cards.length < 1 || st.cards.length > 60) { p.push(where + ': cards — от 1 до 60 карточек'); return p; }
+  const ids = new Set();
+  st.cards.forEach((c, i) => {
+    const w = where + ', карточка ' + (i + 1);
+    if (!c || typeof c !== 'object') { p.push(w + ': должна быть объектом'); return; }
+    if (!str(c.id) || !ID_RE.test(c.id)) p.push(w + ': id — строчные латинские буквы, цифры и дефис');
+    else if (ids.has(c.id)) p.push(w + ': повтор id «' + c.id + '»');
+    else ids.add(c.id);
+    ['name', 'meaning'].forEach(k => { if (!str(c[k])) p.push(w + ': «' + k + '» пусто или нет'); });
+    if (str(c.meaning) && c.meaning.length > 60) p.push(w + ': смысл длиннее 60 знаков');
+    if (!strs(c.cloud, 1, 8)) p.push(w + ': облако — от 1 до 8 непустых строк');
+    ['sub', 'example'].forEach(k => { if (k in c && !str(c[k])) p.push(w + ': «' + k + '» пусто'); });
+    if ('fields' in c && !(Array.isArray(c.fields) && c.fields.length && c.fields.every(f => f && str(f.label) && str(f.text)))) p.push(w + ': fields — список { label, text }');
+    if ('group' in c && !groups.has(c.group)) p.push(w + ': группы «' + c.group + '» нет в groups');
+    if ('count' in c && !(Number.isInteger(c.count) && c.count > 0)) p.push(w + ': count — целое больше нуля');
+  });
+  return p;
+}
+
+function check(data) {
+  const p = [];
+  const ui = data.ui || {};
+  Object.keys(UI).forEach(k => {
+    const v = at(ui, k);
+    if (!str(v)) p.push('ui.' + k + ' пусто или нет');
+    else UI[k].forEach(ph => { if (!v.includes(ph)) p.push('ui.' + k + ': нет ' + ph); });
+  });
+  FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
+  if (!ui.coll || !strs(ui.coll.levels, 3, 3)) p.push('ui.coll.levels: нужно 3 названия уровней');
+
+  if (!Array.isArray(data.collections) || !data.collections.length) { p.push('collections: нужна хотя бы одна коллекция'); return p; }
+  const colIds = new Set();
+  data.collections.forEach((col, ci) => {
+    const w = 'коллекция ' + (ci + 1);
+    if (!col || !str(col.id) || !ID_RE.test(col.id)) { p.push(w + ': id — строчные латинские буквы, цифры и дефис'); return; }
+    if (colIds.has(col.id)) p.push(w + ': повтор id «' + col.id + '»');
+    colIds.add(col.id);
+    if (!str(col.title)) p.push(w + ': нет title');
+    if (!Array.isArray(col.sets) || !col.sets.length) { p.push(w + ': sets — непустой список'); return; }
+    const setIds = new Set(), orders = new Set();
+    col.sets.forEach((st, si) => {
+      const sw = col.id + ', набор ' + (si + 1) + (st && str(st.id) ? ' «' + st.id + '»' : '');
+      checkSet(st, sw).forEach(x => p.push(x));
+      if (st && str(st.id)) { if (setIds.has(st.id)) p.push(sw + ': повтор id набора'); setIds.add(st.id); }
+      if (st && Number.isInteger(st.order)) { if (orders.has(st.order)) p.push(sw + ': повтор order ' + st.order); orders.add(st.order); }
+    });
+  });
+  return p;
+}
+
+module.exports = check;
+module.exports.checkSet = checkSet;
