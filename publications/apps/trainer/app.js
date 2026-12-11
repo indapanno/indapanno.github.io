@@ -14,7 +14,10 @@
   var LEARNED_STEP = 3;                // сторона выучена с интервала 21 день
   var NEW_PER_DAY = 10;                // новых карточек в день
   var GOALS = [15, 20, 30, 45];        // дневная цель, минут; ниже 15 нельзя
-  var IDLE_MS = 60000;                 // без касаний дольше минуты — таймер на паузе
+  var IDLE_MS = 90000;                 // без касаний и клавиш дольше 90 секунд — таймер на паузе
+  // Время занятия идёт только на экранах, где вспоминают и сверяют: карточка (лицо, ответ) и сценарий (вопрос, разбор)
+  var TIMED_SCREENS = { front: true, answer: true, scn: true, scnres: true };
+  function countsTime(screenName) { return TIMED_SCREENS[screenName] === true; }
   var PRACTICE_MAX = 3;                // «Не помню» в одном занятии — не больше трёх повторов карточки
   var USER_SETS_MAX = 20;              // своих наборов
   var FILE_MAX = 200 * 1024;           // файл своего набора
@@ -290,7 +293,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, countsTime: countsTime, IDLE_MS: IDLE_MS, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
     dayPart: dayPart, bellSummary: bellSummary
   };
@@ -595,7 +598,7 @@
     var tickTimer = setInterval(function () {
       if (rollover() && screen && screen.name === 'today') { showToday(); return; }
       var visible = typeof document.visibilityState !== 'string' || document.visibilityState === 'visible';
-      if (!visible || Date.now() - lastAct > IDLE_MS) return;
+      if (!visible || !screen || !countsTime(screen.name) || Date.now() - lastAct > IDLE_MS) return;
       day.s++;
       ticks++;
       if (ticks % 5 === 0) db.saveDay(day);
@@ -1967,6 +1970,24 @@
         r3.appendChild(bs); r3.appendChild(bl);
         bk.appendChild(r3); bk.appendChild(m3);
         b.appendChild(bk);
+
+        var rs = h('div', 'tr-panel');
+        rs.appendChild(h('div', 'tr-panel-title', M.reset_title));
+        rs.appendChild(h('p', 'tr-note', M.reset_note));
+        var rb = btn('tr-btn tr-btn-danger', M.reset);
+        rb.addEventListener('click', function () {
+          confirmBox({
+            title: M.reset_title_q, text: M.reset_text, confirm: M.reset_ok, cancel: M.cancel, danger: true,
+            onConfirm: function () {
+              db.restore({});
+              today = dayNum(Date.now());
+              loadState();
+              showToday();
+            }
+          });
+        });
+        rs.appendChild(rb);
+        b.appendChild(rs);
         return first;
       });
     }

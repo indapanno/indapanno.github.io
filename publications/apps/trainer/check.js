@@ -48,7 +48,8 @@ const UI = {
   'bell.noticed': [], 'bell.top': ['{q}', '{a}', '{n}', '{t}'], 'bell.when': ['{a}', '{part}'], 'bell.store_note': [],
   'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': [],
   'my.official': [], 'my.extra_title': [], 'my.extra_note': [], 'my.extra_add': [], 'my.extra_added': [], 'my.extra_update': [],
-  'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}']
+  'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}'],
+  'my.reset_title': [], 'my.reset_note': [], 'my.reset': [], 'my.reset_title_q': [], 'my.reset_text': [], 'my.reset_ok': []
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
 const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'scenario', 'other'];

@@ -222,6 +222,17 @@ check('сценарии используют не меньше 8 наборов'
   }
 }
 
+// --- Таймер: только экраны занятия ---
+check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
+check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', undefined].every(n => !E.countsTime(n)));
+check('пауза без касаний — 90 секунд', E.IDLE_MS === 90000);
+// Все экраны из app.js известны тесту: новый экран должен осознанно попасть в список выше или в TIMED_SCREENS
+{
+  const names = Array.from(new Set((fs.readFileSync(path.join(DIR, 'app.js'), 'utf8').match(/setScreen\('([a-z_-]+)'/g) || []).map(x => x.slice(11, -1))));
+  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal'];
+  check('все экраны приложения учтены в правиле таймера', names.length > 10 && names.every(n => known.includes(n)), names.filter(n => !known.includes(n)).join(', '));
+}
+
 // --- Колокольчик ---
 check('части суток: 5 — утро, 12 — день, 17 — вечер, 23 и 4 — ночь', E.dayPart(5) === 'morning' && E.dayPart(12) === 'day' && E.dayPart(17) === 'evening' && E.dayPart(23) === 'night' && E.dayPart(4) === 'night');
 const ev = new Date(2026, 11, 10, 19, 0).getTime(), mo = new Date(2026, 11, 10, 8, 0).getTime();
