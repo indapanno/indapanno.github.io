@@ -233,7 +233,7 @@
   min-width: 0; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--tr-bd); text-align: center; line-height: 1.2;
   display: flex; flex-direction: column; align-items: center;
 }
-.app-trainer .tr-node-t { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-trainer .tr-node-t { max-width: 100%; font-size: 11px; font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
 .app-trainer .tr-node-n { font-size: 10px; color: var(--tr-tx2); }
 .app-trainer .tr-node-learned { border-color: var(--tr-ok); background: rgba(134, 184, 146, 0.18); }
 .app-trainer .tr-node-learning { border-color: var(--tr-pri); background: var(--tr-mean-bg); }
@@ -307,6 +307,62 @@
 .app-trainer.tr-icon .tr-ring-fg { stroke: var(--accent); }
 .app-trainer.tr-icon .tr-ring-done { stroke: var(--learned, #86B892); }
 .app-trainer.tr-icon .tr-ring-n { fill: var(--text); font-family: var(--font-display); font-weight: 700; }
+
+/* --- Сценарии --- */
+.app-trainer .tr-ctx { text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; font-size: 11px; }
+.app-trainer .tr-scn { padding: 16px; }
+.app-trainer .tr-scn-text { margin: 0; font-family: var(--font-display); font-size: 19px; line-height: 1.5; }
+.app-trainer .tr-scn-muted { font-size: 15px; color: var(--tr-tx2); }
+.app-trainer .tr-dots { display: flex; gap: 6px; }
+.app-trainer .tr-dot { flex: 1; height: 5px; border-radius: 3px; background: var(--tr-bd); }
+.app-trainer .tr-dot-now { background: var(--tr-pri); }
+.app-trainer .tr-dot-ok { background: var(--tr-ok); }
+.app-trainer .tr-dot-no { background: var(--tr-no); }
+.app-trainer .tr-done-q { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
+.app-trainer .tr-done-ok { background: rgba(134, 184, 146, 0.12); color: var(--tr-ok); }
+.app-trainer .tr-done-no { background: rgba(217, 130, 111, 0.12); color: var(--tr-no); }
+.app-trainer .tr-done-mark { flex: none; font-weight: 700; }
+.app-trainer .tr-ask { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.app-trainer .tr-ask-q { padding: 0; margin-bottom: 4px; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.3; }
+.app-trainer .tr-ask-hint { font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-trainer .tr-pick {
+  min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--tr-bd); background: var(--tr-el); color: var(--tr-tx);
+  font-size: 14px; line-height: 1.25; text-align: left;
+}
+.app-trainer .tr-pick-on { border: 2px solid var(--tr-pri); padding: 7px 13px; background: var(--tr-mean-bg); font-weight: 700; }
+.app-trainer .tr-res { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--tr-bd); background: var(--tr-el); display: flex; flex-direction: column; gap: 4px; }
+.app-trainer .tr-res-ok { border-color: var(--tr-ok); }
+.app-trainer .tr-res-no { border-color: var(--tr-no); }
+.app-trainer .tr-res-q { font-size: 12px; font-weight: 700; }
+.app-trainer .tr-res-ok .tr-res-q { color: var(--tr-ok); }
+.app-trainer .tr-res-no .tr-res-q { color: var(--tr-no); }
+.app-trainer .tr-res-a { font-size: 14px; line-height: 1.45; }
+.app-trainer .tr-res-why { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--tr-tx2); }
+.app-trainer .tr-textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
+
+/* --- Колокольчик --- */
+.app-trainer .tr-bell { gap: 10px; flex-wrap: wrap; }
+.app-trainer .tr-bell-ic { flex: none; color: var(--tr-ink); }
+.app-trainer .tr-mini {
+  flex: none; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--tr-bd); background: var(--tr-hl);
+  color: var(--tr-tx); font-size: 13px;
+}
+.app-trainer .tr-mini-pri { border: 0; background: var(--tr-pri); color: var(--tr-pritx); font-weight: 700; }
+.app-trainer .tr-bell-q { padding: 12px; gap: 8px; }
+.app-trainer .tr-bell-legend { padding: 0 6px; font-size: 14px; font-weight: 700; }
+.app-trainer .tr-pick-unsure { border-style: dashed; color: var(--tr-tx2); }
+.app-trainer .tr-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--tr-bd); background: var(--tr-el); }
+.app-trainer .tr-tab { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--tr-tx2); font-size: 14px; }
+.app-trainer .tr-tab-on { background: var(--tr-hl); color: var(--tr-tx); font-weight: 700; }
+.app-trainer .tr-insight { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--tr-dash); background: var(--tr-mean-bg); }
+.app-trainer .tr-insight p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
+.app-trainer .tr-bars { gap: 6px; padding: 10px 12px; }
+.app-trainer .tr-barrow { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.app-trainer .tr-barrow-l { flex: none; width: 140px; color: var(--tr-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-trainer .tr-barrow-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--tr-hl); overflow: hidden; }
+.app-trainer .tr-barrow-bar i { display: block; height: 8px; border-radius: 4px; background: var(--tr-pri); }
+.app-trainer .tr-barrow-n { flex: none; width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* --- Плашка --- */
 .app-trainer .tr-toast {

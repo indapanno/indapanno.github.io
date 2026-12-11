@@ -157,5 +157,45 @@ check('свои слова: пустой смысл, без облака, дли
 check('номера наборов: 5, 6, 7 → «5–7»; 1, 3 → «1, 3»; 2 → «2»', E.rangeText([7, 5, 6]) === '5–7' && E.rangeText([3, 1]) === '1, 3' && E.rangeText([2]) === '2');
 check('состояние стороны: новая, учится, выучена', E.sideState(null) === 'new' && E.sideState({ s: -1, d: 1 }) === 'learning' && E.sideState({ s: 3, d: 1 }) === 'learned');
 
+// --- Сценарии ---
+const askOne = { answer: ['domanassa'] }, askMany = { answer: ['dosa', 'moha'], multi: true }, askOk = { answer: ['alobha', 'adosa'], ok: ['amoha'], multi: true };
+check('ответ: один верный', E.checkAsk(['domanassa'], askOne) && !E.checkAsk(['dukkha'], askOne) && !E.checkAsk(['domanassa', 'dukkha'], askOne));
+check('ответ: несколько — нужны все, лишнее нельзя', E.checkAsk(['moha', 'dosa'], askMany) && !E.checkAsk(['dosa'], askMany) && !E.checkAsk(['dosa', 'moha', 'lobha'], askMany));
+check('ответ: допустимый (ok) можно выбрать и не выбирать', E.checkAsk(['alobha', 'adosa'], askOk) && E.checkAsk(['alobha', 'adosa', 'amoha'], askOk) && !E.checkAsk(['alobha', 'amoha'], askOk));
+let sn = E.scenarioNext(undefined, T, true);
+check('сценарий верно: через 7, потом 30, дальше 30', sn.d === T + 7 && E.scenarioNext(sn, T + 7, true).d === T + 37 && E.scenarioNext({ s: 1, d: 0 }, T, true).d === T + 30);
+check('сценарий с ошибкой: завтра, потом снова 7', E.scenarioNext(sn, T, false).d === T + 1 && E.scenarioNext({ s: -1, d: 0 }, T, true).d === T + 7);
+const ps = { 'c/a/1': { f: { s: 0, d: 1, n: 1 }, r: { s: 0, d: 1, n: 1 } }, 'c/a/2': { f: { s: 0, d: 1, n: 1 } } };
+check('набор пройден только когда у всех карточек обе стороны хоть раз «Помню»', E.setPassed(['c/a/1'], ps) && !E.setPassed(['c/a/1', 'c/a/2'], ps) && !E.setPassed([], ps));
+const sq = E.buildScenarioQueue({ scenarios: [{ key: 's1', sets: ['A'] }, { key: 's2', sets: ['B', 'A'] }, { key: 's3', sets: ['B'] }, { key: 's4', sets: ['A'] }, { key: 's5', sets: ['A'] }],
+  passed: { A: true }, st: { s1: { s: 0, d: T - 2 }, s4: { s: 0, d: T + 3 } }, today: T, newLeft: 1 });
+check('сценарии: пора — открытые и срок наступил; новые — с лимитом; закрытые не попадают',
+  JSON.stringify(sq) === JSON.stringify({ due: ['s1'], fresh: ['s2'] }), JSON.stringify(sq));
+const data0 = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+const col0 = data0.collections[0];
+const cardsOf = id => { const st = col0.sets.find(x => x.id === id); return st ? Object.fromEntries(st.cards.map(c => [c.id, true])) : null; };
+const cardsOfSet = id => { const st = col0.sets.find(x => x.id === id); return st ? new Set(st.cards.map(c => c.id)) : null; };
+let agree = 0;
+(col0.scenarios || []).forEach(x => { if (!E.scenarioProblem(x, cardsOf) && checkData.checkScenario(x, 'x', cardsOfSet).length === 0) agree++; });
+check('все сценарии коллекции проходят проверку app.js и check.js', agree === (col0.scenarios || []).length && agree >= 80, agree + ' из ' + (col0.scenarios || []).length);
+const badScn = [
+  { id: 'x', context: 'life', text: 't', explain: 'e', ask: [{ set: 'vedana-5', q: 'q', answer: ['nope'] }] },
+  { id: 'x', context: 'work', text: 't', explain: 'e', ask: [{ set: 'vedana-5', q: 'q', answer: ['sukha'] }] },
+  { id: 'x', context: 'life', text: 't', explain: 'e', ask: [{ set: 'vedana-5', q: 'q', answer: ['sukha', 'dukkha'] }] },
+  { id: 'x', context: 'life', text: 't', explain: 'e', ask: [] },
+  { id: 'x', context: 'life', text: 't', explain: 'e', ask: [{ set: 'nope', q: 'q', answer: ['sukha'] }] }
+];
+badScn.forEach((x, i) => check('плохой сценарий ' + (i + 1) + ' ловят оба', E.scenarioProblem(x, cardsOf) === true && checkData.checkScenario(x, 'x', cardsOfSet).length > 0));
+// Каждый сценарий спрашивает о разных наборах коллекции, а набор с вопросами существует
+const setsUsed = new Set();
+(col0.scenarios || []).forEach(x => x.ask.forEach(a => setsUsed.add(a.set)));
+check('сценарии используют не меньше 8 наборов', setsUsed.size >= 8, [...setsUsed].join(', '));
+
+// --- Колокольчик ---
+check('части суток: 5 — утро, 12 — день, 17 — вечер, 23 и 4 — ночь', E.dayPart(5) === 'morning' && E.dayPart(12) === 'day' && E.dayPart(17) === 'evening' && E.dayPart(23) === 'night' && E.dayPart(4) === 'night');
+const ev = new Date(2026, 11, 10, 19, 0).getTime(), mo = new Date(2026, 11, 10, 8, 0).getTime();
+const bs = E.bellSummary([{ t: ev, a: { r: 'dosa', d: 'mano' } }, { t: ev, a: { r: 'dosa' } }, { t: mo, a: { r: 'lobha' } }, { t: 1, a: { r: 'dosa' } }, { bad: 1 }], 1000);
+check('сводка колокольчика: считает за период, по ответам и частям суток', bs.total === 3 && bs.q.r.dosa === 2 && bs.q.r.lobha === 1 && bs.when.r.dosa.evening === 2 && bs.q.d.mano === 1, JSON.stringify(bs));
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

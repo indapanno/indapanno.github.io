@@ -39,10 +39,17 @@ const UI = {
   'my.own_import_title': [], 'my.own_import_text': ['{n}', '{c}'], 'my.own_import_ok': [], 'my.own_imported': ['{n}', '{c}'], 'my.own_err': [], 'my.own_err_empty': [],
   'my.backup_title': [], 'my.backup_note': [], 'my.backup_save': [], 'my.backup_load': [], 'my.backup_file': ['{date}'], 'my.backup_saved': [],
   'my.backup_title_q': [], 'my.backup_text': ['{date}'], 'my.backup_ok': [], 'my.backup_loaded': [], 'my.backup_err': [], 'my.cancel': [],
-  'my.issues.card': ['{n}']
+  'my.issues.card': ['{n}'], 'my.issues.scn': ['{n}'], 'today.scen': [],
+  'scn.label_life': [], 'scn.label_practice': [], 'scn.step': ['{i}', '{n}'], 'scn.one': [], 'scn.many': [], 'scn.check': [], 'scn.result': ['{ok}', '{n}'],
+  'scn.tomorrow_cards': [], 'scn.back_tomorrow': [], 'scn.back_in': ['{n}', '{d}'], 'scn.case_label': [], 'scn.optional': [], 'scn.case_ph': [], 'scn.case_note': [],
+  'scn.next': [], 'scn.coll_line': ['{n}', '{t}'], 'scn.locked': [],
+  'bell.tile': [], 'bell.tile_line': ['{n}'], 'bell.tile_act': [], 'bell.history_link': [], 'bell.locked': ['{list}'], 'bell.title': [], 'bell.note': [],
+  'bell.unsure': [], 'bell.skip': [], 'bell.save': [], 'bell.saved': [], 'bell.history': [], 'bell.week': [], 'bell.month': [], 'bell.empty': [],
+  'bell.noticed': [], 'bell.top': ['{q}', '{a}', '{n}', '{t}'], 'bell.when': ['{a}', '{part}'], 'bell.store_note': [],
+  'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': []
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
-const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'other'];
+const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'scenario', 'other'];
 const FORMS = ['minutes', 'days', 'sets', 'cards'];
 
 function at(obj, path) { return path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj); }
@@ -82,6 +89,42 @@ function checkSet(st, where) {
     if ('group' in c && !groups.has(c.group)) p.push(w + ': группы «' + c.group + '» нет в groups');
     if ('count' in c && !(Number.isInteger(c.count) && c.count > 0)) p.push(w + ': count — целое больше нуля');
   });
+  if ('scenarios' in st) {
+    if (!Array.isArray(st.scenarios)) p.push(where + ': scenarios — список');
+    else {
+      const sids = new Set();
+      st.scenarios.forEach((x, i) => {
+        checkScenario(x, where + ', сценарий ' + (i + 1), setId => (!setId || setId === st.id ? ids : null)).forEach(m => p.push(m));
+        if (x && str(x.id)) { if (sids.has(x.id)) p.push(where + ', сценарий ' + (i + 1) + ': повтор id'); sids.add(x.id); }
+      });
+    }
+  }
+  return p;
+}
+
+// Сценарий; cardsOf(setId) — множество id карточек набора или null. Возвращает список проблем
+function checkScenario(x, where, cardsOf) {
+  const p = [];
+  if (!x || typeof x !== 'object') return [where + ': должен быть объектом'];
+  if (!str(x.id) || !ID_RE.test(x.id)) p.push(where + ': id — строчные латинские буквы, цифры и дефис');
+  if (!['life', 'practice'].includes(x.context)) p.push(where + ': context — life или practice');
+  ['text', 'explain'].forEach(k => { if (!str(x[k])) p.push(where + ': «' + k + '» пусто или нет'); });
+  if ('prompt' in x && !str(x.prompt)) p.push(where + ': prompt пусто');
+  if (!Array.isArray(x.ask) || !x.ask.length || x.ask.length > 6) { p.push(where + ': ask — от 1 до 6 вопросов'); return p; }
+  x.ask.forEach((a, i) => {
+    const w = where + ', вопрос ' + (i + 1);
+    if (!a || !str(a.q)) { p.push(w + ': нет q'); return; }
+    const ids = cardsOf(a.set);
+    if (!ids) { p.push(w + ': нет набора «' + a.set + '»'); return; }
+    if (!Array.isArray(a.answer) || !a.answer.length) { p.push(w + ': answer — непустой список'); return; }
+    if ('ok' in a && !(Array.isArray(a.ok) && a.ok.length)) p.push(w + ': ok — непустой список');
+    const all = a.answer.concat(Array.isArray(a.ok) ? a.ok : []);
+    const seen = new Set();
+    all.forEach(id => { if (!ids.has(id)) p.push(w + ': нет карточки «' + id + '»'); if (seen.has(id)) p.push(w + ': повтор «' + id + '»'); seen.add(id); });
+    if ((a.answer.length > 1 || a.ok) && a.multi !== true) p.push(w + ': несколько ответов — нужен multi: true');
+    if ('multi' in a && a.multi !== true) p.push(w + ': multi — только true');
+    if ('why' in a && !str(a.why)) p.push(w + ': why пусто');
+  });
   return p;
 }
 
@@ -95,6 +138,7 @@ function check(data) {
   });
   FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
   if (!ui.coll || !strs(ui.coll.levels, 3, 3)) p.push('ui.coll.levels: нужно 3 названия уровней');
+  if (!ui.bell || !strs(ui.bell.marks, 3, 3)) p.push('ui.bell.marks: нужно 3 формы слова');
   ISSUES.forEach(k => { if (!ui.my || !ui.my.issues || !str(ui.my.issues[k])) p.push('ui.my.issues.' + k + ' пусто или нет'); });
   if (!data.sample_set) p.push('sample_set: нет образца своего набора');
   else checkSet(data.sample_set, 'sample_set').forEach(x => p.push(x));
@@ -115,6 +159,25 @@ function check(data) {
       if (st && str(st.id)) { if (setIds.has(st.id)) p.push(sw + ': повтор id набора'); setIds.add(st.id); }
       if (st && Number.isInteger(st.order)) { if (orders.has(st.order)) p.push(sw + ': повтор order ' + st.order); orders.add(st.order); }
     });
+    if ('bell' in col) {
+      if (!Array.isArray(col.bell) || !col.bell.length) p.push(col.id + ': bell — непустой список');
+      else col.bell.forEach((bq, i) => {
+        if (!bq || !str(bq.q) || !setIds.has(bq.set)) p.push(col.id + ', колокольчик ' + (i + 1) + ': нужны q и set существующего набора');
+      });
+    }
+    if ('scenarios' in col) {
+      if (!Array.isArray(col.scenarios)) p.push(col.id + ': scenarios — список');
+      else {
+        const cardSets = {};
+        col.sets.forEach(st => { if (st && str(st.id) && Array.isArray(st.cards)) cardSets[st.id] = new Set(st.cards.map(x => x && x.id)); });
+        const sids = new Set();
+        col.scenarios.forEach((x, i) => {
+          const w = col.id + ', сценарий ' + (i + 1) + (x && str(x.id) ? ' «' + x.id + '»' : '');
+          checkScenario(x, w, setId => cardSets[setId] || null).forEach(m => p.push(m));
+          if (x && str(x.id)) { if (sids.has(x.id)) p.push(w + ': повтор id'); sids.add(x.id); }
+        });
+      }
+    }
     if ('map' in col) {
       const m = col.map;
       if (!m || !str(m.title) || !Array.isArray(m.rows) || !m.rows.length) p.push(col.id + ': map — нужны title и непустой rows');
@@ -134,3 +197,4 @@ function check(data) {
 
 module.exports = check;
 module.exports.checkSet = checkSet;
+module.exports.checkScenario = checkScenario;

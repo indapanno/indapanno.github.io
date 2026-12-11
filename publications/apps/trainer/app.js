@@ -20,6 +20,10 @@
   var FILE_MAX = 200 * 1024;           // файл своего набора
   var OWN_MEANING_MAX = 60, OWN_WORD_MAX = 40, OWN_WORDS_MAX = 8;
   var USER_COLL = 'my';                // коллекция своих наборов
+  var SCN_INTERVALS = [7, 30];         // сценарий решён верно — через 7, потом через 30 дней; с ошибкой — завтра
+  var SCN_NEW_PER_DAY = 3;             // новых сценариев в день
+  var NOTES_MAX = 500;                 // записей «Ваш случай»
+  var BELL_MAX = 2000;                 // отметок колокольчика
   var ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
   // Номер дня по местному времени устройства (день начинается в полночь)
@@ -101,9 +105,9 @@
   function rollDay(rec, today) {
     var done = rec && Array.isArray(rec.done) ? rec.done.filter(function (x) { return typeof x === 'number' && x > today - 400 && x <= today; }) : [];
     if (rec && rec.d === today && typeof rec.s === 'number') {
-      return { d: today, s: Math.max(0, rec.s), nw: rec.nw > 0 ? rec.nw : 0, rv: rec.rv > 0 ? rec.rv : 0, gs: !!rec.gs, done: done };
+      return { d: today, s: Math.max(0, rec.s), nw: rec.nw > 0 ? rec.nw : 0, rv: rec.rv > 0 ? rec.rv : 0, ns: rec.ns > 0 ? rec.ns : 0, sc: rec.sc > 0 ? rec.sc : 0, gs: !!rec.gs, done: done };
     }
-    return { d: today, s: 0, nw: 0, rv: 0, gs: false, done: done };
+    return { d: today, s: 0, nw: 0, rv: 0, ns: 0, sc: 0, gs: false, done: done };
   }
   // Дни подряд: считаем назад от сегодня (если цель уже набрана) или от вчера
   function streak(done, today) {
@@ -153,7 +157,74 @@
       if ('group' in c && !groups[c.group]) p.push({ code: 'group', n: n });
       if ('count' in c && !(typeof c.count === 'number' && c.count % 1 === 0 && c.count > 0)) p.push({ code: 'count', n: n });
     });
+    // Сценарии своего набора: вопросы только по этому набору (поле set можно не писать)
+    if ('scenarios' in st) {
+      if (!Array.isArray(st.scenarios)) p.push({ code: 'scenario', s: 1 });
+      else {
+        var sids = {};
+        st.scenarios.forEach(function (x, i) {
+          var bad = scenarioProblem(x, function (setId) { return !setId || setId === st.id ? ids : null; });
+          if (!bad && sids[x.id]) bad = true;
+          if (bad) p.push({ code: 'scenario', s: i + 1 }); else sids[x.id] = true;
+        });
+      }
+    }
     return p;
+  }
+
+  // Сценарий: { id, context: life|practice, text, ask: [{ set?, q, answer: [id карточек], ok?, multi?, why? }], explain, prompt? }.
+  // cardsOf(setId) — словарь id карточек набора или null. Возвращает true, если в сценарии ошибка.
+  function scenarioProblem(x, cardsOf) {
+    var str = function (v) { return typeof v === 'string' && v.trim() !== ''; };
+    if (!x || typeof x !== 'object' || !str(x.id) || !ID_RE.test(x.id) || ['life', 'practice'].indexOf(x.context) === -1 || !str(x.text) || !str(x.explain)) return true;
+    if ('prompt' in x && !str(x.prompt)) return true;
+    if (!Array.isArray(x.ask) || !x.ask.length || x.ask.length > 6) return true;
+    return x.ask.some(function (a) {
+      if (!a || !str(a.q) || !Array.isArray(a.answer) || !a.answer.length) return true;
+      var ids = cardsOf(a.set);
+      if (!ids) return true;
+      var all = a.answer.concat(Array.isArray(a.ok) ? a.ok : []);
+      if ('ok' in a && (!Array.isArray(a.ok) || !a.ok.length)) return true;
+      var seen = {};
+      if (all.some(function (id) { var bad = typeof id !== 'string' || !ids[id] || seen[id]; seen[id] = true; return bad; })) return true;
+      if ((a.answer.length > 1 || a.ok) && a.multi !== true) return true;
+      if ('multi' in a && a.multi !== true) return true;
+      if ('why' in a && !str(a.why)) return true;
+      return false;
+    });
+  }
+
+  // Ответ на вопрос сценария верен, если выбраны все карточки ответа и ничего, кроме ответа и допустимых (ok)
+  function checkAsk(chosen, ask) {
+    var allowed = {};
+    ask.answer.concat(ask.ok || []).forEach(function (id) { allowed[id] = true; });
+    return ask.answer.every(function (id) { return chosen.indexOf(id) !== -1; }) && chosen.every(function (id) { return allowed[id]; });
+  }
+
+  // Повтор сценария: { s: шаг (−1 — с ошибкой), d: день показа }
+  function scenarioNext(st, today, ok) {
+    if (!ok) return { s: -1, d: today + 1 };
+    var s = !st || st.s < 0 ? 0 : Math.min(st.s + 1, SCN_INTERVALS.length - 1);
+    return { s: s, d: today + SCN_INTERVALS[s] };
+  }
+
+  // Набор пройден, если у каждой карточки обе стороны хоть раз отмечены «Помню»
+  function setPassed(cardKeys, srs) {
+    return cardKeys.length > 0 && cardKeys.every(function (k) { var r = srs[k]; return !!(r && r.f && r.f.n >= 1 && r.r && r.r.n >= 1); });
+  }
+
+  // Очередь сценариев: открытые (есть хотя бы один вопрос по пройденному набору), которым пора, затем новые — до newLeft.
+  // opt: { scenarios: [{ key, sets: [ключи наборов вопросов] }], passed: { ключ набора: true }, st: { key: { s, d } }, today, newLeft }
+  function buildScenarioQueue(opt) {
+    var due = [], fresh = [], st = opt.st || {};
+    opt.scenarios.forEach(function (x) {
+      if (!x.sets.some(function (k) { return opt.passed[k]; })) return;
+      var r = st[x.key];
+      if (r) { if (r.d <= opt.today) due.push({ key: x.key, d: r.d }); }
+      else fresh.push({ key: x.key });
+    });
+    due.sort(function (a, b) { return a.d - b.d; });
+    return { due: due.map(function (x) { return x.key; }), fresh: fresh.slice(0, Math.max(0, opt.newLeft || 0)).map(function (x) { return x.key; }) };
   }
 
   // Свои слова: { meaning, cloud: [..] } — смысл до 60 знаков, облако 1–8 слов до 40 знаков
@@ -178,11 +249,34 @@
     return out.join(', ');
   }
 
+  // Часть суток по часу: утро 5–11, день 12–16, вечер 17–22, ночь 23–4
+  function dayPart(hour) { return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'day' : hour >= 17 && hour < 23 ? 'evening' : 'night'; }
+  // Сводка отметок: items [{ t: мс, a: { вопрос: ответ } }] за период с since.
+  // Возвращает { total, q: { вопрос: { ответ: число } }, when: { вопрос: { ответ: { часть суток: число } } } }
+  function bellSummary(items, since) {
+    var out = { total: 0, q: {}, when: {} };
+    (items || []).forEach(function (it) {
+      if (!it || typeof it.t !== 'number' || it.t < since || !it.a || typeof it.a !== 'object') return;
+      out.total++;
+      var part = dayPart(new Date(it.t).getHours());
+      Object.keys(it.a).forEach(function (q) {
+        var a = it.a[q];
+        if (typeof a !== 'string') return;
+        out.q[q] = out.q[q] || {}; out.q[q][a] = (out.q[q][a] || 0) + 1;
+        out.when[q] = out.when[q] || {}; out.when[q][a] = out.when[q][a] || {};
+        out.when[q][a][part] = (out.when[q][a][part] || 0) + 1;
+      });
+    });
+    return out;
+  }
+
   var ENGINE = {
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, validateSet: validateSet, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText
+    cleanGoal: cleanGoal, validateSet: validateSet, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
+    dayPart: dayPart, bellSummary: bellSummary
   };
 
   // ===================== Помощники =====================
@@ -277,7 +371,7 @@
   // Плоский список карточек в порядке коллекций и наборов: { key, set, coll, setObj, card }.
   // userColl — коллекция своих наборов читателя (или null)
   function catalog(D, userColl) {
-    var cards = [], sets = [], byKey = {}, setByKey = {}, colls = (D.collections || []).slice();
+    var cards = [], sets = [], byKey = {}, setByKey = {}, scns = [], scnByKey = {}, colls = (D.collections || []).slice();
     if (userColl) colls.push(userColl);
     colls.forEach(function (col) {
       (col.sets || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function (st) {
@@ -289,14 +383,25 @@
           var c = { key: k, set: sk, coll: col, setObj: st, card: cd };
           cards.push(c); byKey[k] = c; entry.cards.push(c);
         });
+        // Сценарии своего набора: вопросы по этому набору
+        (st.scenarios || []).forEach(function (x) { addScn(col.id + '/' + st.id + '/' + x.id, col, x, function () { return sk; }); });
       });
+      (col.scenarios || []).forEach(function (x) { addScn(col.id + '/' + x.id, col, x, function (setId) { return col.id + '/' + setId; }); });
     });
-    return { cards: cards, sets: sets, byKey: byKey, setByKey: setByKey, colls: colls };
+    function addScn(key, col, x, setKeyOf) {
+      var asks = x.ask.map(function (a) {
+        return { setKey: setKeyOf(a.set), q: a.q, answer: a.answer, ok: a.ok || [], multi: !!a.multi, why: a.why || '' };
+      }).filter(function (a) { return setByKey[a.setKey]; });
+      if (!asks.length) return;
+      var o = { key: key, coll: col, sc: x, asks: asks };
+      scns.push(o); scnByKey[key] = o;
+    }
+    return { cards: cards, sets: sets, byKey: byKey, setByKey: setByKey, colls: colls, scns: scns, scnByKey: scnByKey };
   }
 
   // ===================== Хранилище (через ctx.storage, приставка terms-app:trainer:) =====================
 
-  var KEYS = ['srs', 'day', 'settings', 'own', 'usersets'];
+  var KEYS = ['srs', 'day', 'settings', 'own', 'usersets', 'scen', 'notes', 'bell'];
 
   function loadUserSets(ctx) {
     var r = ctx.storage.get('usersets:' + ctx.lang);
@@ -336,6 +441,27 @@
       },
       saveOwn: function (o) { if (Object.keys(o).length) S.set('own:' + L, { v: 1, c: o }); else S.remove('own:' + L); },
       saveUserSets: function (sets) { if (sets.length) S.set('usersets:' + L, { v: 1, sets: sets }); else S.remove('usersets:' + L); },
+      loadScen: function () {
+        var r = S.get('scen:' + L), out = {};
+        if (!r || typeof r !== 'object' || !r.c || typeof r.c !== 'object') return out;
+        Object.keys(r.c).forEach(function (k) { var x = r.c[k]; if (cat.scnByKey[k] && x && typeof x.s === 'number' && typeof x.d === 'number') out[k] = { s: x.s, d: x.d }; });
+        return out;
+      },
+      saveScen: function (c) { S.set('scen:' + L, { v: 1, c: c }); },
+      loadBell: function () {
+        var r = S.get('bell:' + L);
+        return r && Array.isArray(r.items) ? r.items.filter(function (x) { return x && typeof x.t === 'number' && x.a && typeof x.a === 'object'; }) : [];
+      },
+      addBell: function (answers) {
+        var items = this.loadBell();
+        items.push({ t: Date.now(), a: answers });
+        S.set('bell:' + L, { v: 1, items: items.slice(-BELL_MAX) });
+      },
+      addNote: function (key, text) {
+        var r = S.get('notes:' + L), items = r && Array.isArray(r.items) ? r.items : [];
+        items.push({ s: key, t: text, at: Date.now() });
+        S.set('notes:' + L, { v: 1, items: items.slice(-NOTES_MAX) });
+      },
       // Резервная копия: все записи тренажёра этого языка как есть
       dump: function () { var o = {}; KEYS.forEach(function (k) { var v = S.get(k + ':' + L); if (v !== null) o[k] = v; }); return o; },
       restore: function (o) { KEYS.forEach(function (k) { if (o[k] !== undefined && o[k] !== null && typeof o[k] === 'object') S.set(k + ':' + L, o[k]); else S.remove(k + ':' + L); }); }
@@ -380,7 +506,7 @@
   function Trainer(root, ctx) {
     var D = ctx.data, U = D.ui, lang = ctx.lang, RM = ctx.reducedMotion;
     var N = function (n) { return ctx.num(n); };
-    var cat, db, srs, day, settings, own;
+    var cat, db, srs, day, settings, own, scen;
     var today = dayNum(Date.now());
 
     // Состояние из хранилища (при запуске и после загрузки резервной копии)
@@ -392,6 +518,7 @@
       settings = db.loadSettings();
       if (!settings.active) settings.active = defaultActive(cat, srs);
       own = db.loadOwn();
+      scen = db.loadScen();
     }
     loadState();
 
@@ -554,6 +681,19 @@
     function queueNow() {
       return buildQueue({ cards: cat.cards, srs: srs, today: today, active: settings.active, newLeft: NEW_PER_DAY - day.nw, mixed: settings.mixed });
     }
+    function passedSets() {
+      var out = {};
+      cat.sets.forEach(function (e) { if (setPassed(e.cards.map(function (c) { return c.key; }), srs)) out[e.key] = true; });
+      return out;
+    }
+    function scnQueueNow() {
+      return buildScenarioQueue({ scenarios: cat.scns.map(function (x) { return { key: x.key, sets: x.asks.map(function (a) { return a.setKey; }) }; }),
+        passed: passedSets(), st: scen, today: today, newLeft: SCN_NEW_PER_DAY - day.ns });
+    }
+    function scnItems() {
+      var q = scnQueueNow();
+      return q.due.map(function (k) { return { kind: 'scn', key: k }; }).concat(q.fresh.map(function (k) { return { kind: 'scn', key: k, fresh: true }; }));
+    }
     // Порядок в занятии: просроченные первыми; внутри одного дня — вперемешку
     function sessionOrder(q) {
       var groups = {}, days = [];
@@ -561,7 +701,7 @@
       days.sort(function (a, b) { return a - b; });
       var out = [];
       days.forEach(function (d) { out = out.concat(shuffle(groups[d])); });
-      return out.concat(q.fresh);
+      return out.concat(q.fresh).concat(scnItems());
     }
 
     // Слова карточки: свои, если есть, иначе — слова Индапаньо (у своих наборов — слова из файла)
@@ -619,9 +759,12 @@
         if (act) { r2l.appendChild(document.createTextNode(' · ')); r2l.appendChild(h('span', 'tr-muted', act.set.title)); }
         r2.appendChild(r2l); r2.appendChild(h('b', '', N(q.fresh.length)));
         rows.appendChild(r2);
+        var nScn = scnItems().length;
+        var r3 = h('div', 'tr-row'); r3.appendChild(h('span', '', T.scen)); r3.appendChild(h('b', '', N(nScn)));
+        rows.appendChild(r3);
         panel.appendChild(rows);
         var start = null;
-        if (!q.reviews.length && !q.fresh.length) {
+        if (!q.reviews.length && !q.fresh.length && !nScn) {
           panel.appendChild(h('div', 'tr-empty-title', T.empty));
           panel.appendChild(h('p', 'tr-note', T.empty_hint));
         } else {
@@ -630,6 +773,7 @@
           panel.appendChild(start);
         }
         b.appendChild(panel);
+        b.appendChild(bellTile());
 
         b.appendChild(h('div', 'tr-label', T.collections));
         (D.collections || []).forEach(function (col) {
@@ -749,6 +893,14 @@
       setScreen('collection', function (b) {
         b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { showToday(); }), h('h1', 'tr-h1 tr-h1-top', col.title), null));
         if (col.map && Array.isArray(col.map.rows)) b.appendChild(collectionMap(col));
+        var cs = cat.scns.filter(function (x) { return x.coll.id === col.id; });
+        if (cs.length) {
+          var passed = passedSets();
+          var open = cs.filter(function (x) { return x.asks.some(function (a) { return passed[a.setKey]; }); }).length;
+          var line = h('p', 'tr-note tr-small tr-center', fill(U.scn.coll_line, { n: N(open), t: N(cs.length) }));
+          if (!open) line.appendChild(document.createTextNode(' ' + U.scn.locked));
+          b.appendChild(line);
+        }
         var entries = cat.sets.filter(function (e) { return e.coll.id === col.id; });
         var levels = [[], [], [], []];
         entries.forEach(function (e) { var lv = e.set.level >= 1 && e.set.level <= 3 ? e.set.level : 0; levels[lv].push(e); });
@@ -1079,7 +1231,9 @@
     function showItem() {
       if (!sess) { showToday(); return; }
       if (sess.i >= sess.items.length) { if (sess.onEnd) endSession(); else showDone(); return; }
-      var it = sess.items[sess.i], c = cat.byKey[it.key];
+      var it = sess.items[sess.i];
+      if (it.kind === 'scn') { showScenario(it); return; }
+      var c = cat.byKey[it.key];
       if (!c) { sess.i++; showItem(); return; }
       var w = words(c);
       setScreen('front', function (b) {
@@ -1169,6 +1323,157 @@
       showItem();
     }
 
+    // ===================== Сценарий =====================
+    function chipLabel(setKey, id) {
+      var c = cat.byKey[setKey + '/' + id];
+      return c ? words(c).meaning : id;
+    }
+    function chipFull(setKey, id) {
+      var c = cat.byKey[setKey + '/' + id];
+      return c ? words(c).meaning + ' (' + c.card.name + ')' : id;
+    }
+
+    function showScenario(it) {
+      var x = cat.scnByKey[it.key];
+      if (!x) { sess.i++; showItem(); return; }
+      if (!it.asks) {
+        var passed = passedSets();
+        it.asks = x.asks.filter(function (a) { return passed[a.setKey]; });
+        it.answers = [];
+        if (!it.asks.length) { sess.i++; showItem(); return; }
+      }
+      var S = U.scn, a = it.asks[it.answers.length], entry = cat.setByKey[a.setKey];
+      setScreen('scn', function (b) {
+        b.appendChild(sessionTop());
+        var row = h('div', 'tr-siderow');
+        row.appendChild(h('div', 'tr-chip tr-ctx', x.sc.context === 'practice' ? S.label_practice : S.label_life));
+        row.appendChild(timerChip());
+        b.appendChild(row);
+        var card = h('div', 'tr-panel tr-scn');
+        card.appendChild(h('p', 'tr-scn-text', x.sc.text));
+        b.appendChild(card);
+        var dots = h('div', 'tr-dots');
+        dots.setAttribute('aria-label', fill(S.step, { i: N(it.answers.length + 1), n: N(it.asks.length) }));
+        it.asks.forEach(function (q, i) {
+          var r = it.answers[i];
+          dots.appendChild(h('span', 'tr-dot' + (r ? (r.ok ? ' tr-dot-ok' : ' tr-dot-no') : i === it.answers.length ? ' tr-dot-now' : '')));
+        });
+        b.appendChild(dots);
+        it.answers.forEach(function (r, i) {
+          var q = it.asks[i];
+          var line = h('div', 'tr-done-q ' + (r.ok ? 'tr-done-ok' : 'tr-done-no'));
+          line.appendChild(h('span', 'tr-done-mark', r.ok ? '✓' : '✗'));
+          line.appendChild(h('span', '', r.chosen.map(function (id) { return chipLabel(q.setKey, id); }).join(', ')));
+          b.appendChild(line);
+        });
+        var fs = h('fieldset', 'tr-ask');
+        fs.appendChild(h('legend', 'tr-ask-q', a.q));
+        fs.appendChild(h('div', 'tr-ask-hint', entry.set.title + ' · ' + (a.multi ? S.many : S.one)));
+        var chips = h('div', 'tr-chips');
+        var chosen = [];
+        var check = btn('tr-btn tr-btn-pri', S.check);
+        check.disabled = true;
+        entry.cards.forEach(function (c) {
+          var id = c.card.id;
+          var ch = btn('tr-pick', words(c).meaning);
+          ch.setAttribute('aria-pressed', 'false');
+          ch.setAttribute('aria-label', words(c).meaning + ', ' + c.card.name);
+          ch.addEventListener('click', function () {
+            var i = chosen.indexOf(id);
+            if (a.multi) { if (i === -1) chosen.push(id); else chosen.splice(i, 1); }
+            else chosen = i === -1 ? [id] : [];
+            Array.prototype.forEach.call(chips.children, function (el, j) {
+              var on = chosen.indexOf(entry.cards[j].card.id) !== -1;
+              el.setAttribute('aria-pressed', on ? 'true' : 'false');
+              el.classList.toggle('tr-pick-on', on);
+            });
+            check.disabled = !chosen.length;
+          });
+          chips.appendChild(ch);
+        });
+        fs.appendChild(chips);
+        b.appendChild(fs);
+        var shownAt = Date.now();
+        check.addEventListener('click', function () {
+          if (!chosen.length || Date.now() - shownAt < 300) return;
+          it.answers.push({ chosen: chosen.slice(), ok: checkAsk(chosen, a) });
+          if (it.answers.length < it.asks.length) showScenario(it); else showScenarioResult(it);
+        });
+        b.appendChild(h('div', 'tr-actions')).appendChild(check);
+        return chips.firstChild;
+      });
+    }
+
+    function showScenarioResult(it) {
+      var x = cat.scnByKey[it.key], S = U.scn;
+      var okN = it.answers.filter(function (r) { return r.ok; }).length, allOk = okN === it.asks.length;
+      if (!it.applied) {
+        it.applied = true;
+        scen[it.key] = scenarioNext(scen[it.key], today, allOk);
+        db.saveScen(scen);
+        if (it.fresh) day.ns++;
+        day.sc++;
+        // Ошибки переносят карточки правильного ответа в очередь на завтра
+        var moved = false;
+        it.answers.forEach(function (r, i) {
+          if (r.ok) return;
+          it.asks[i].answer.forEach(function (id) {
+            var rec = srs[it.asks[i].setKey + '/' + id];
+            if (!rec) return;
+            ['f', 'r'].forEach(function (sd) { if (rec[sd] && rec[sd].d > today + 1) { rec[sd] = { s: rec[sd].s, d: today + 1, n: rec[sd].n, o: rec[sd].o }; moved = true; } });
+          });
+        });
+        if (moved) db.saveSrs(srs);
+        db.saveDay(day);
+      }
+      setScreen('scnres', function (b) {
+        var close = roundBtn(I_X, U.aria.end_session, function () { endSession(); });
+        b.appendChild(topBar(close, h('div', 'tr-queue', fill(S.result, { ok: N(okN), n: N(it.asks.length) })), null));
+        b.appendChild(h('p', 'tr-scn-text tr-scn-muted', x.sc.text));
+        it.asks.forEach(function (q, i) {
+          var r = it.answers[i];
+          var box = h('div', 'tr-res ' + (r.ok ? 'tr-res-ok' : 'tr-res-no'));
+          box.appendChild(h('div', 'tr-res-q', (r.ok ? '✓ ' : '✗ ') + q.q));
+          var ans = h('div', 'tr-res-a');
+          if (r.ok) ans.textContent = r.chosen.map(function (id) { return chipFull(q.setKey, id); }).join(', ');
+          else {
+            ans.appendChild(h('s', 'tr-muted', r.chosen.map(function (id) { return chipLabel(q.setKey, id); }).join(', ')));
+            ans.appendChild(document.createTextNode(' → '));
+            ans.appendChild(h('b', '', q.answer.map(function (id) { return chipFull(q.setKey, id); }).join(', ')));
+          }
+          box.appendChild(ans);
+          if (q.why && !r.ok) box.appendChild(h('p', 'tr-res-why', q.why));
+          b.appendChild(box);
+        });
+        var ex = h('div', 'tr-example');
+        ex.appendChild(h('p', '', x.sc.explain));
+        b.appendChild(ex);
+        var st = scen[it.key], days = st.d - today;
+        b.appendChild(h('p', 'tr-note tr-small', (allOk ? '' : S.tomorrow_cards + ' ') + (days <= 1 ? S.back_tomorrow : fill(S.back_in, { n: N(days), d: plural(days, U.forms.days, lang) }))));
+        var lab = h('label', 'tr-field');
+        var lt = h('span', 'tr-field-l', S.case_label);
+        lt.appendChild(h('span', 'tr-muted tr-small', ' · ' + S.optional));
+        lab.appendChild(lt);
+        var ta = h('textarea', 'tr-input tr-textarea');
+        ta.rows = 3; ta.maxLength = 1000;
+        ta.placeholder = x.sc.prompt || S.case_ph;
+        lab.appendChild(ta);
+        lab.appendChild(h('span', 'tr-muted tr-small', S.case_note));
+        b.appendChild(lab);
+        var next = btn('tr-btn tr-btn-pri', S.next);
+        next.addEventListener('click', function () {
+          var t = ta.value.trim();
+          if (t) db.addNote(it.key, t);
+          sess.i++;
+          checkGoal();
+          if (goalPending) { goalPending = false; day.gs = true; db.saveDay(day); showGoal(); return; }
+          showItem();
+        });
+        b.appendChild(h('div', 'tr-actions')).appendChild(next);
+        return next;
+      });
+    }
+
     function showDone() {
       sess = null;
       setScreen('done', function (b) {
@@ -1215,6 +1520,173 @@
       });
     }
 
+    // ===================== Колокольчик =====================
+    // Вопросы колокольчика из всех коллекций; открыты те, чей набор пройден
+    function bellQuestions() {
+      var passed = passedSets(), out = [];
+      cat.colls.forEach(function (col) {
+        (col.bell || []).forEach(function (bq) {
+          var key = col.id + '/' + bq.set, e = cat.setByKey[key];
+          if (e) out.push({ setKey: key, q: bq.q, entry: e, open: !!passed[key] });
+        });
+      });
+      return out;
+    }
+    function bellLockedText(qs) {
+      var names = qs.filter(function (x) { return !x.open; }).map(function (x) { return '«' + x.entry.set.title + '»'; });
+      return fill(U.bell.locked, { list: names.join(', ') });
+    }
+    function bellTile() {
+      var B = U.bell, qs = bellQuestions(), open = qs.filter(function (x) { return x.open; });
+      var tile = h('div', 'tr-tile tr-bell');
+      var ic = svg('svg', { viewBox: '0 0 22 22', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true', focusable: 'false', 'class': 'tr-bell-ic' });
+      ic.appendChild(svg('path', { d: 'M5 15V10a6 6 0 0 1 12 0v5l1.5 2h-15z' }));
+      ic.appendChild(svg('path', { d: 'M9 19a2 2 0 0 0 4 0' }));
+      tile.appendChild(ic);
+      var tb = h('span', 'tr-tile-body');
+      tb.appendChild(h('span', 'tr-tile-name', B.tile));
+      var today0 = new Date(); today0.setHours(0, 0, 0, 0);
+      var n = db.loadBell().filter(function (x) { return x.t >= today0.getTime(); }).length;
+      tb.appendChild(h('span', 'tr-tile-line', !qs.length ? '' : open.length ? fill(B.tile_line, { n: N(n) }) : bellLockedText(qs)));
+      tile.appendChild(tb);
+      if (open.length) {
+        var go = btn('tr-mini tr-mini-pri', B.tile_act);
+        go.addEventListener('click', function () { showBell(); });
+        tile.appendChild(go);
+      }
+      var hist = btn('tr-mini', B.history_link);
+      hist.addEventListener('click', function () { showBellHistory('week'); });
+      tile.appendChild(hist);
+      return tile;
+    }
+
+    function showBell() {
+      var B = U.bell, qs = bellQuestions().filter(function (x) { return x.open; });
+      if (!qs.length) { showBellHistory('week'); return; }
+      var answers = {};
+      setScreen('bell', function (b) {
+        b.appendChild(topBar(roundBtn(I_X, U.aria.back, function () { showToday(); }), h('div', 'tr-queue', B.tile), null));
+        var head = h('div', 'tr-set-head');
+        head.appendChild(h('h1', 'tr-h1', B.title));
+        head.appendChild(h('p', 'tr-note tr-center', B.note));
+        b.appendChild(head);
+        var save = btn('tr-btn tr-btn-pri', B.save);
+        save.disabled = true;
+        var first = null;
+        qs.forEach(function (x) {
+          var fs = h('fieldset', 'tr-panel tr-bell-q');
+          fs.appendChild(h('legend', 'tr-bell-legend', x.q));
+          var chips = h('div', 'tr-chips');
+          var opts = x.entry.cards.map(function (c) { return { id: c.card.id, label: words(c).meaning, name: c.card.name }; });
+          opts.push({ id: '?', label: B.unsure, unsure: true });
+          opts.forEach(function (o) {
+            var ch = btn('tr-pick' + (o.unsure ? ' tr-pick-unsure' : ''), o.label);
+            ch.setAttribute('aria-pressed', 'false');
+            if (o.name) ch.setAttribute('aria-label', o.label + ', ' + o.name);
+            ch.addEventListener('click', function () {
+              answers[x.setKey] = answers[x.setKey] === o.id ? undefined : o.id;
+              if (answers[x.setKey] === undefined) delete answers[x.setKey];
+              Array.prototype.forEach.call(chips.children, function (el, j) {
+                var on = answers[x.setKey] === opts[j].id;
+                el.classList.toggle('tr-pick-on', on);
+                el.setAttribute('aria-pressed', on ? 'true' : 'false');
+              });
+              save.disabled = !Object.keys(answers).length;
+            });
+            chips.appendChild(ch);
+            if (!first) first = ch;
+          });
+          fs.appendChild(chips);
+          b.appendChild(fs);
+        });
+        var row = h('div', 'tr-actions tr-actions-2');
+        var skip = btn('tr-btn tr-btn-sec', B.skip);
+        skip.addEventListener('click', function () { showToday(); });
+        save.addEventListener('click', function () {
+          if (!Object.keys(answers).length) return;
+          db.addBell(answers);
+          showBellHistory('week');
+          toast(B.saved);
+        });
+        row.appendChild(skip); row.appendChild(save);
+        b.appendChild(row);
+        return first;
+      });
+    }
+
+    function showBellHistory(period) {
+      var B = U.bell;
+      setScreen('bellhist', function (b) {
+        b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { showToday(); }), h('h1', 'tr-h1 tr-h1-top', B.history), null));
+        var since = Date.now() - (period === 'month' ? 30 : 7) * 864e5;
+        var sum = bellSummary(db.loadBell(), since);
+        var tabs = h('div', 'tr-tabs');
+        tabs.setAttribute('role', 'tablist');
+        var first = null;
+        [['week', B.week], ['month', B.month]].forEach(function (t) {
+          var on = t[0] === period;
+          var tb = btn('tr-tab' + (on ? ' tr-tab-on' : ''), on ? t[1] + ' · ' + N(sum.total) + ' ' + plural(sum.total, B.marks, lang) : t[1]);
+          tb.setAttribute('role', 'tab');
+          tb.setAttribute('aria-selected', on ? 'true' : 'false');
+          tb.addEventListener('click', function () { if (!on) showBellHistory(t[0]); });
+          tabs.appendChild(tb);
+          if (on) first = tb;
+        });
+        b.appendChild(tabs);
+        var qs = bellQuestions();
+        if (!sum.total) {
+          b.appendChild(h('p', 'tr-note', qs.some(function (x) { return x.open; }) ? B.empty : bellLockedText(qs)));
+        } else {
+          // Замечено: самый частый ответ и часть суток, когда он особенно част
+          var lines = [];
+          qs.forEach(function (x) {
+            var counts = sum.q[x.setKey];
+            if (!counts) return;
+            var top = Object.keys(counts).filter(function (k) { return k !== '?'; }).sort(function (a, c) { return counts[c] - counts[a]; })[0];
+            if (!top) return;
+            var c = cat.byKey[x.setKey + '/' + top], label = c ? words(c).meaning : top;
+            var tot = Object.keys(counts).reduce(function (n, k) { return n + counts[k]; }, 0);
+            lines.push(fill(B.top, { q: x.q, a: label, n: N(counts[top]), t: N(tot) }));
+            var parts = sum.when[x.setKey][top], best = null;
+            Object.keys(parts).forEach(function (pt) { if (!best || parts[pt] > parts[best]) best = pt; });
+            if (counts[top] >= 3 && best && parts[best] * 2 > counts[top]) lines.push(fill(B.when, { a: label, part: B.parts[best] }));
+          });
+          if (lines.length) {
+            var ins = h('div', 'tr-insight');
+            ins.appendChild(h('div', 'tr-label tr-accent', B.noticed));
+            lines.forEach(function (l) { ins.appendChild(h('p', '', l)); });
+            b.appendChild(ins);
+          }
+          qs.forEach(function (x) {
+            var counts = sum.q[x.setKey];
+            if (!counts) return;
+            var box = h('div', 'tr-panel tr-bars');
+            box.appendChild(h('div', 'tr-panel-title', x.q));
+            var keys = Object.keys(counts).sort(function (a, c) { return counts[c] - counts[a]; });
+            var max = counts[keys[0]];
+            keys.forEach(function (k) {
+              var c = cat.byKey[x.setKey + '/' + k];
+              var row = h('div', 'tr-barrow');
+              row.appendChild(h('span', 'tr-barrow-l', k === '?' ? B.unsure : c ? words(c).meaning : k));
+              var bar = h('span', 'tr-barrow-bar'), bi = h('i');
+              bi.style.width = Math.round(counts[k] / max * 100) + '%';
+              bar.appendChild(bi); row.appendChild(bar);
+              row.appendChild(h('span', 'tr-barrow-n', N(counts[k])));
+              box.appendChild(row);
+            });
+            b.appendChild(box);
+          });
+        }
+        b.appendChild(h('p', 'tr-note tr-small tr-center', B.store_note));
+        if (qs.some(function (x) { return x.open; })) {
+          var go = btn('tr-btn tr-btn-pri', B.tile_act);
+          go.addEventListener('click', function () { showBell(); });
+          b.appendChild(go);
+        }
+        return first;
+      });
+    }
+
     // ===================== Занятия (настройки) =====================
     function showSettings() {
       var Sx = U.settings;
@@ -1252,6 +1724,7 @@
     function issueText(x) {
       var I = U.my.issues;
       var t = I[x.code] || I.other;
+      if (x.s) return fill(I.scn, { n: N(x.s) }) + ' ' + t;
       return x.n ? fill(I.card, { n: N(x.n) }) + ' ' + t : t;
     }
     function builtInSetIds() {
