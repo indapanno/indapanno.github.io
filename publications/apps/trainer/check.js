@@ -21,8 +21,28 @@ const UI = {
   'goal.finish': [], 'goal.continue': [],
   'coll.active': [], 'coll.set_line': ['{n}', '{t}'], 'coll.pick': [], 'coll.picked': ['{name}'],
   'set_stats.learned': [], 'set_stats.learning': [], 'set_stats.fresh': [],
-  'card.line': ['{n}', '{g}'], 'card.learned': ['{n}', '{t}']
+  'card.line': ['{n}', '{g}'], 'card.learned': ['{n}', '{t}'],
+  'aria.settings': [], 'aria.set_map': [], 'today.my_action': [], 'coll.pick_note': [], 'coll.active_note': [],
+  'setp.mode_title': [], 'setp.mode_order': [], 'setp.mode_order_note': [], 'setp.mode_mixed': [], 'setp.mode_mixed_note': [], 'setp.map': [],
+  'setp.hint_levels': ['{list}'],
+  'map.hint': [], 'map.state.learned': [], 'map.state.learning': [], 'map.state.new': [], 'map.card.learned': [], 'map.card.learning': [], 'map.card.new': [],
+  'map.other': [], 'map.note': [],
+  'view.next': ['{date}'], 'view.repeat': [], 'view.edit': [], 'view.restore': [], 'view.restore_file': [],
+  'own.title': [], 'own.note': [], 'own.meaning_label': [], 'own.cloud_label': [], 'own.word_aria': ['{n}'], 'own.add_word': [], 'own.remove_word': [],
+  'own.save': [], 'own.cancel': [], 'own.err_meaning': [], 'own.err_cloud': [], 'own.saved': [], 'own.restored': [],
+  'settings.title': [], 'settings.goal_title': [], 'settings.goal_note': [], 'settings.goal_opt': ['{n}'], 'settings.saved': ['{n}'],
+  'my.coll': [], 'my.title': [], 'my.none': [], 'my.upload_title': [], 'my.upload_note': [], 'my.choose': [], 'my.sample': [], 'my.sample_file': [],
+  'my.loaded': ['{name}', '{n}', '{c}'], 'my.replaced': ['{name}'], 'my.copied': ['{name}'], 'my.replace_title': ['{name}'], 'my.replace_text': [], 'my.replace_ok': [],
+  'my.err_json': [], 'my.err_big': [], 'my.err_set': ['{list}'], 'my.err_full': [],
+  'my.delete': [], 'my.delete_title': ['{name}'], 'my.delete_text': [], 'my.delete_ok': [], 'my.deleted': [],
+  'my.own_title': [], 'my.own_count': ['{n}', '{c}'], 'my.own_none': [], 'my.own_export': [], 'my.own_import': [], 'my.own_file': [], 'my.own_exported': [],
+  'my.own_import_title': [], 'my.own_import_text': ['{n}', '{c}'], 'my.own_import_ok': [], 'my.own_imported': ['{n}', '{c}'], 'my.own_err': [], 'my.own_err_empty': [],
+  'my.backup_title': [], 'my.backup_note': [], 'my.backup_save': [], 'my.backup_load': [], 'my.backup_file': ['{date}'], 'my.backup_saved': [],
+  'my.backup_title_q': [], 'my.backup_text': ['{date}'], 'my.backup_ok': [], 'my.backup_loaded': [], 'my.backup_err': [], 'my.cancel': [],
+  'my.issues.card': ['{n}']
 };
+// Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
+const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'other'];
 const FORMS = ['minutes', 'days', 'sets', 'cards'];
 
 function at(obj, path) { return path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj); }
@@ -75,6 +95,9 @@ function check(data) {
   });
   FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
   if (!ui.coll || !strs(ui.coll.levels, 3, 3)) p.push('ui.coll.levels: нужно 3 названия уровней');
+  ISSUES.forEach(k => { if (!ui.my || !ui.my.issues || !str(ui.my.issues[k])) p.push('ui.my.issues.' + k + ' пусто или нет'); });
+  if (!data.sample_set) p.push('sample_set: нет образца своего набора');
+  else checkSet(data.sample_set, 'sample_set').forEach(x => p.push(x));
 
   if (!Array.isArray(data.collections) || !data.collections.length) { p.push('collections: нужна хотя бы одна коллекция'); return p; }
   const colIds = new Set();
@@ -92,6 +115,19 @@ function check(data) {
       if (st && str(st.id)) { if (setIds.has(st.id)) p.push(sw + ': повтор id набора'); setIds.add(st.id); }
       if (st && Number.isInteger(st.order)) { if (orders.has(st.order)) p.push(sw + ': повтор order ' + st.order); orders.add(st.order); }
     });
+    if ('map' in col) {
+      const m = col.map;
+      if (!m || !str(m.title) || !Array.isArray(m.rows) || !m.rows.length) p.push(col.id + ': map — нужны title и непустой rows');
+      else m.rows.forEach((r, ri) => {
+        const rw = col.id + ', карта, ряд ' + (ri + 1);
+        if (!r || !str(r.title) || !Array.isArray(r.nodes) || !r.nodes.length) { p.push(rw + ': нужны title и непустой nodes'); return; }
+        if ('chain' in r && r.chain !== true) p.push(rw + ': chain — только true');
+        r.nodes.forEach((n, ni) => {
+          if (!n || !str(n.title) || !Array.isArray(n.sets) || !n.sets.length) p.push(rw + ', узел ' + (ni + 1) + ': нужны title и непустой sets');
+          else n.sets.forEach(id => { if (!setIds.has(id)) p.push(rw + ', узел «' + n.title + '»: нет набора «' + id + '»'); });
+        });
+      });
+    }
   });
   return p;
 }

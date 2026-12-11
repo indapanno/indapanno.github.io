@@ -122,5 +122,40 @@ check('check.js ловит пустое облако, повтор id, пуст�
 const okSet = checkData.checkSet({ id: 'my-set', title: 'Мой', cards: [{ id: 'one', name: 'один', meaning: 'смысл', cloud: ['слово'] }] }, 'свой');
 check('check.js: минимальный свой набор проходит', okSet.length === 0, okSet.join('; '));
 
+// --- Свои наборы: проверка в app.js совпадает с check.js ---
+const samples = [
+  okSetSample(),
+  Object.assign(okSetSample(), { id: 'Bad Id' }),
+  Object.assign(okSetSample(), { level: 5 }),
+  Object.assign(okSetSample(), { order: 0 }),
+  Object.assign(okSetSample(), { intro: ' ' }),
+  Object.assign(okSetSample(), { groups: [] }),
+  Object.assign(okSetSample(), { cards: [] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] }] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'x'.repeat(61), cloud: ['w'] }] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: ['w'], group: 'nope' }] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: ['w'], fields: [{ label: 'x' }] }] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: ['w'] }, { id: 'a', name: 'n', meaning: 'm', cloud: ['w'] }] }),
+  Object.assign(okSetSample(), { cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: ['w'], count: 1.5 }] }),
+  [1, 2], null, 'набор'
+];
+samples.forEach((smp, i) => {
+  const a = E.validateSet(smp).length === 0, b = checkData.checkSet(smp, 'x').length === 0;
+  check('свой набор ' + (i + 1) + ': app.js и check.js согласны (' + (a ? 'годен' : 'с ошибками') + ')', a === b, 'app.js: ' + a + ', check.js: ' + b);
+});
+check('образец своего набора проходит проверку app.js', E.validateSet(JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8')).sample_set).length === 0);
+function okSetSample() {
+  return { id: 'my-set', title: 'Мой', level: 1, order: 2, intro: 'a', groups: [{ id: 'g', title: 'G' }],
+    cards: [{ id: 'one', name: 'один', meaning: 'смысл', cloud: ['слово'], group: 'g', fields: [{ label: 'L', text: 'T' }], count: 2 }] };
+}
+
+// --- Свои слова, номера наборов, стороны ---
+check('свои слова: обрезаются пробелы, пустые слова убираются', JSON.stringify(E.cleanOwnEntry({ meaning: ' смысл ', cloud: [' а ', '', 'б'] })) === JSON.stringify({ meaning: 'смысл', cloud: ['а', 'б'] }));
+check('свои слова: пустой смысл, без облака, длинное слово, 9 слов — отбрасываются',
+  E.cleanOwnEntry({ meaning: ' ', cloud: ['а'] }) === null && E.cleanOwnEntry({ meaning: 'м', cloud: [] }) === null
+  && E.cleanOwnEntry({ meaning: 'м', cloud: ['x'.repeat(41)] }) === null && E.cleanOwnEntry({ meaning: 'м', cloud: Array(9).fill('a') }) === null);
+check('номера наборов: 5, 6, 7 → «5–7»; 1, 3 → «1, 3»; 2 → «2»', E.rangeText([7, 5, 6]) === '5–7' && E.rangeText([3, 1]) === '1, 3' && E.rangeText([2]) === '2');
+check('состояние стороны: новая, учится, выучена', E.sideState(null) === 'new' && E.sideState({ s: -1, d: 1 }) === 'learning' && E.sideState({ s: 3, d: 1 }) === 'learned');
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;
