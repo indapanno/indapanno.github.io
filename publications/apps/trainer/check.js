@@ -46,11 +46,28 @@ const UI = {
   'bell.tile': [], 'bell.tile_line': ['{n}'], 'bell.tile_act': [], 'bell.history_link': [], 'bell.locked': ['{list}'], 'bell.title': [], 'bell.note': [],
   'bell.unsure': [], 'bell.skip': [], 'bell.save': [], 'bell.saved': [], 'bell.history': [], 'bell.week': [], 'bell.month': [], 'bell.empty': [],
   'bell.noticed': [], 'bell.top': ['{q}', '{a}', '{n}', '{t}'], 'bell.when': ['{a}', '{part}'], 'bell.store_note': [],
-  'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': []
+  'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': [],
+  'my.official': [], 'my.extra_title': [], 'my.extra_note': [], 'my.extra_add': [], 'my.extra_added': [], 'my.extra_update': [],
+  'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}']
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
 const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'scenario', 'other'];
 const FORMS = ['minutes', 'days', 'sets', 'cards'];
+
+// Отпечаток набора: cyrb53 от JSON с ключами по алфавиту (тот же, что в app.js)
+function canonical(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+function setHash(st) {
+  const s = canonical(st);
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
 
 function at(obj, path) { return path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj); }
 
@@ -60,7 +77,7 @@ function checkSet(st, where) {
   if (!st || typeof st !== 'object' || Array.isArray(st)) return [where + ': набор должен быть объектом'];
   if (!str(st.id) || !ID_RE.test(st.id)) p.push(where + ': id — строчные латинские буквы, цифры и дефис');
   if (!str(st.title)) p.push(where + ': нет title');
-  if ('level' in st && ![1, 2, 3].includes(st.level)) p.push(where + ': level — 1, 2 или 3');
+  if ('level' in st && ![1, 2, 3, 4].includes(st.level)) p.push(where + ': level — от 1 до 4');
   if ('order' in st && !(Number.isInteger(st.order) && st.order > 0)) p.push(where + ': order — целое больше нуля');
   ['intro', 'practice', 'version'].forEach(k => { if (k in st && !str(st[k])) p.push(where + ': «' + k + '» пусто'); });
   if ('sources' in st && !strs(st.sources, 1, 10)) p.push(where + ': sources — список строк');
@@ -137,13 +154,34 @@ function check(data) {
     else UI[k].forEach(ph => { if (!v.includes(ph)) p.push('ui.' + k + ': нет ' + ph); });
   });
   FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
-  if (!ui.coll || !strs(ui.coll.levels, 3, 3)) p.push('ui.coll.levels: нужно 3 названия уровней');
+  if (!ui.coll || !strs(ui.coll.levels, 4, 4)) p.push('ui.coll.levels: нужно 4 названия уровней');
   if (!ui.bell || !strs(ui.bell.marks, 3, 3)) p.push('ui.bell.marks: нужно 3 формы слова');
   ISSUES.forEach(k => { if (!ui.my || !ui.my.issues || !str(ui.my.issues[k])) p.push('ui.my.issues.' + k + ' пусто или нет'); });
   if (!data.sample_set) p.push('sample_set: нет образца своего набора');
   else checkSet(data.sample_set, 'sample_set').forEach(x => p.push(x));
 
   if (!Array.isArray(data.collections) || !data.collections.length) { p.push('collections: нужна хотя бы одна коллекция'); return p; }
+  // Наборы Индапаньо для добавления одним касанием: как свои наборы, с kind, без order; отпечаток каждого — в official_hashes
+  const builtIn = new Set();
+  data.collections.forEach(col => (col && Array.isArray(col.sets) ? col.sets : []).forEach(st => { if (st && str(st.id)) builtIn.add(st.id); }));
+  if ('extra_sets' in data) {
+    const hashes = new Set(Array.isArray(data.official_hashes) ? data.official_hashes : []);
+    if (!Array.isArray(data.official_hashes) || !data.official_hashes.every(h => typeof h === 'string' && /^[0-9a-f]{14}$/.test(h))) p.push('official_hashes: список отпечатков (14 шестнадцатеричных знаков)');
+    if (!Array.isArray(data.extra_sets) || !data.extra_sets.length) p.push('extra_sets: непустой список');
+    else {
+      const ex = new Set();
+      data.extra_sets.forEach((st, i) => {
+        const w = 'extra_sets, набор ' + (i + 1) + (st && str(st.id) ? ' «' + st.id + '»' : '');
+        checkSet(st, w).forEach(x => p.push(x));
+        if (!st || typeof st !== 'object') return;
+        if (st.kind !== 'trainer-set') p.push(w + ': kind — «trainer-set»');
+        if ('order' in st) p.push(w + ': order не нужен (тренажёр удаляет его при загрузке)');
+        if (builtIn.has(st.id)) p.push(w + ': id совпадает с готовым набором');
+        if (ex.has(st.id)) p.push(w + ': повтор id'); ex.add(st.id);
+        if (!hashes.has(setHash(st))) p.push(w + ': отпечатка ' + setHash(st) + ' нет в official_hashes');
+      });
+    }
+  }
   const colIds = new Set();
   data.collections.forEach((col, ci) => {
     const w = 'коллекция ' + (ci + 1);
@@ -198,3 +236,4 @@ function check(data) {
 module.exports = check;
 module.exports.checkSet = checkSet;
 module.exports.checkScenario = checkScenario;
+module.exports.setHash = setHash;

@@ -128,7 +128,7 @@
     if (!st || typeof st !== 'object' || Array.isArray(st)) return [{ code: 'object' }];
     if (!str(st.id) || !ID_RE.test(st.id)) p.push({ code: 'id' });
     if (!str(st.title)) p.push({ code: 'title' });
-    if ('level' in st && [1, 2, 3].indexOf(st.level) === -1) p.push({ code: 'level' });
+    if ('level' in st && [1, 2, 3, 4].indexOf(st.level) === -1) p.push({ code: 'level' });
     if ('order' in st && !(typeof st.order === 'number' && st.order % 1 === 0 && st.order > 0)) p.push({ code: 'order' });
     ['intro', 'practice', 'version'].forEach(function (k) { if (k in st && !str(st[k])) p.push({ code: 'empty' }); });
     if ('sources' in st && !strs(st.sources, 1, 10)) p.push({ code: 'sources' });
@@ -170,6 +170,22 @@
       }
     }
     return p;
+  }
+
+  // Отпечаток набора: cyrb53 от JSON с ключами по алфавиту. Так тренажёр узнаёт набор Индапаньо, загруженный из файла
+  function canonical(v) {
+    if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canonical(v[k]); }).join(',') + '}';
+    return JSON.stringify(v);
+  }
+  function setHash(st) {
+    var s = canonical(st), h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) { var ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    var out = (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+    while (out.length < 14) out = '0' + out;
+    return out;
   }
 
   // Сценарий: { id, context: life|practice, text, ask: [{ set?, q, answer: [id карточек], ok?, multi?, why? }], explain, prompt? }.
@@ -274,7 +290,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, validateSet: validateSet, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
     dayPart: dayPart, bellSummary: bellSummary
   };
@@ -410,7 +426,12 @@
   }
   function userCollection(ctx) {
     var sets = loadUserSets(ctx);
-    return sets.length ? { id: USER_COLL, title: ctx.data.ui.my.coll, sets: sets, user: true } : null;
+    if (!sets.length) return null;
+    // Наборы Индапаньо среди своих: отпечаток совпал с одним из official_hashes
+    var known = {}, official = {};
+    (ctx.data.official_hashes || []).forEach(function (x) { known[x] = true; });
+    sets.forEach(function (st) { if (known[setHash(st)]) official[st.id] = true; });
+    return { id: USER_COLL, title: ctx.data.ui.my.coll, sets: sets, user: true, official: official };
   }
 
   function store(ctx, cat) {
@@ -711,9 +732,11 @@
     }
     function srcLabel(c, w) {
       if (w.own) return h('div', 'tr-src tr-src-own', U.session.src_own);
-      if (c.coll.user) return null;
+      if (c.coll.user && !isOfficial(c.coll, c.setObj)) return null;
       return h('div', 'tr-src', U.session.src_monk);
     }
+
+    function isOfficial(col, st) { return !!(col && col.official && col.official[st.id]); }
 
     // ===================== «Сегодня» =====================
     function showToday() {
@@ -881,6 +904,7 @@
       bi.style.width = (s.total ? s.learned / s.total * 100 : 0) + '%';
       bar.appendChild(bi); t.appendChild(bar);
       var line = h('span', 'tr-set-line', fill(U.coll.set_line, { n: N(s.learned), t: N(s.total) }));
+      if (isOfficial(e.coll, e.set)) line.appendChild(document.createTextNode(' · ' + U.my.official));
       if (e.key === settings.active) { line.appendChild(document.createTextNode(' · ')); line.appendChild(h('span', 'tr-accent', U.coll.active)); }
       t.appendChild(line);
       t.addEventListener('click', function () { showSet(e.key); });
@@ -902,10 +926,10 @@
           b.appendChild(line);
         }
         var entries = cat.sets.filter(function (e) { return e.coll.id === col.id; });
-        var levels = [[], [], [], []];
-        entries.forEach(function (e) { var lv = e.set.level >= 1 && e.set.level <= 3 ? e.set.level : 0; levels[lv].push(e); });
+        var levels = [[], [], [], [], []];
+        entries.forEach(function (e) { var lv = e.set.level >= 1 && e.set.level <= 4 ? e.set.level : 0; levels[lv].push(e); });
         var first = null;
-        [1, 2, 3, 0].forEach(function (lv) {
+        [1, 2, 3, 4, 0].forEach(function (lv) {
           if (!levels[lv].length) return;
           var g = h('div', 'tr-level');
           if (lv) g.appendChild(h('div', 'tr-label', U.coll.levels[lv - 1]));
@@ -937,7 +961,10 @@
         var mapBtn = roundBtn(I_GRID, U.aria.set_map, function () { showSetMap(key); });
         b.appendChild(topBar(back, null, mapBtn));
         var head = h('div', 'tr-set-head');
-        if (e.set.level >= 1 && e.set.level <= 3) head.appendChild(h('span', 'tr-badge', U.coll.levels[e.set.level - 1]));
+        var badges = h('div', 'tr-badges');
+        if (e.set.level >= 1 && e.set.level <= 4) badges.appendChild(h('span', 'tr-badge', U.coll.levels[e.set.level - 1]));
+        if (isOfficial(e.coll, e.set)) badges.appendChild(h('span', 'tr-badge tr-badge-official', U.my.official));
+        if (badges.children.length) head.appendChild(badges);
         head.appendChild(h('h1', 'tr-h1', e.set.title));
         b.appendChild(head);
         var hint = levelHint(e);
@@ -1764,12 +1791,52 @@
           if (idx >= 0) sets[idx] = st; else sets.push(st);
           db.saveUserSets(sets);
           loadState();
+          var known = (D.official_hashes || []).indexOf(setHash(st)) !== -1;
           showMine(copied ? fill(M.copied, { name: st.title }) : idx >= 0 ? fill(M.replaced, { name: st.title })
-            : fill(M.loaded, { name: st.title, n: N(st.cards.length), c: plural(st.cards.length, U.forms.cards, lang) }));
+            : fill(known ? M.recognized : M.loaded, { name: st.title, n: N(st.cards.length), c: plural(st.cards.length, U.forms.cards, lang) }));
         }
         if (idx >= 0) confirmBox({ title: fill(M.replace_title, { name: st.title }), text: M.replace_text, confirm: M.replace_ok, cancel: M.cancel, onConfirm: apply });
         else apply();
       });
+    }
+
+    // «Наборы Индапаньо»: углублённые наборы из данных тренажёра — добавить одним касанием
+    function extraPanel() {
+      var M = U.my, sets = loadUserSets(ctx), col = userCollection(ctx);
+      var p = h('div', 'tr-panel');
+      p.appendChild(h('div', 'tr-panel-title', M.extra_title));
+      p.appendChild(h('p', 'tr-note', M.extra_note));
+      var msg = msgBox();
+      D.extra_sets.forEach(function (st) {
+        var row = h('div', 'tr-extra');
+        var body = h('div', 'tr-extra-body');
+        body.appendChild(h('div', 'tr-extra-title', st.title));
+        var lv = st.level >= 1 && st.level <= 4 ? U.coll.levels[st.level - 1] : '';
+        body.appendChild(h('div', 'tr-extra-line', fill(M.extra_line, { level: lv, n: N(st.cards.length), c: plural(st.cards.length, U.forms.cards, lang) })));
+        row.appendChild(body);
+        var have = sets.filter(function (x) { return x.id === st.id; })[0];
+        var same = have && col && isOfficial(col, have) && setHash(have) === setHash(st);
+        var b2 = btn('tr-btn tr-btn-sec tr-btn-mini', same ? M.extra_added : have ? M.extra_update : M.extra_add);
+        if (same) b2.disabled = true;
+        else b2.addEventListener('click', function () { addExtra(st, msg); });
+        row.appendChild(b2);
+        p.appendChild(row);
+      });
+      p.appendChild(msg);
+      return p;
+    }
+    function addExtra(src, msg) {
+      var M = U.my, sets = loadUserSets(ctx), st = JSON.parse(JSON.stringify(src)), idx = -1;
+      sets.forEach(function (x, i) { if (x.id === st.id) idx = i; });
+      if (idx === -1 && sets.length >= USER_SETS_MAX) { msg.say(M.err_full, true); return; }
+      function apply() {
+        if (idx >= 0) sets[idx] = st; else sets.push(st);
+        db.saveUserSets(sets);
+        loadState();
+        showMine(fill(M.extra_loaded, { name: st.title, n: N(st.cards.length), c: plural(st.cards.length, U.forms.cards, lang) }));
+      }
+      if (idx >= 0) confirmBox({ title: fill(M.replace_title, { name: st.title }), text: M.replace_text, confirm: M.replace_ok, cancel: M.cancel, onConfirm: apply });
+      else apply();
     }
 
     function askDeleteSet(e) {
@@ -1856,6 +1923,8 @@
           mine.forEach(function (e) { var t = setTile(e); lv.appendChild(t); if (!first) first = t; });
           b.appendChild(lv);
         } else b.appendChild(h('p', 'tr-note', M.none));
+
+        if (Array.isArray(D.extra_sets) && D.extra_sets.length) b.appendChild(extraPanel());
 
         var up = h('div', 'tr-panel');
         up.appendChild(h('div', 'tr-panel-title', M.upload_title));

@@ -116,7 +116,7 @@ app.langs.forEach(lang => {
 // Проверка самой проверки
 const bad = checkData({ ui: {}, collections: [{ id: 'X', title: 'x', sets: [] }] });
 check('check.js ловит пустой интерфейс и плохой id коллекции', bad.some(x => /ui\.title/.test(x)) && bad.some(x => /коллекция 1: id/.test(x)), bad.slice(0, 5).join('; '));
-const badSet = checkData.checkSet({ id: 's', title: 't', level: 4, cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: [] }, { id: 'a', name: '', meaning: 'm', cloud: ['w'], group: 'g' }] }, 'набор');
+const badSet = checkData.checkSet({ id: 's', title: 't', level: 5, cards: [{ id: 'a', name: 'n', meaning: 'm', cloud: [] }, { id: 'a', name: '', meaning: 'm', cloud: ['w'], group: 'g' }] }, 'набор');
 check('check.js ловит пустое облако, повтор id, пустое название, неизвестную группу, уровень',
   ['облако', 'повтор id', '«name»', 'группы «g»', 'level'].every(w => badSet.some(x => x.includes(w))), badSet.join('; '));
 const okSet = checkData.checkSet({ id: 'my-set', title: 'Мой', cards: [{ id: 'one', name: 'один', meaning: 'смысл', cloud: ['слово'] }] }, 'свой');
@@ -190,6 +190,37 @@ badScn.forEach((x, i) => check('плохой сценарий ' + (i + 1) + ' л
 const setsUsed = new Set();
 (col0.scenarios || []).forEach(x => x.ask.forEach(a => setsUsed.add(a.set)));
 check('сценарии используют не меньше 8 наборов', setsUsed.size >= 8, [...setsUsed].join(', '));
+
+// --- Наборы Индапаньо: отпечатки и файлы для скачивания ---
+{
+  const data = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+  const extra = data.extra_sets || [];
+  check('есть углублённые наборы Индапаньо', extra.length >= 5);
+  extra.forEach(st => {
+    check('набор «' + st.id + '» проходит проверку app.js', E.validateSet(st).length === 0, JSON.stringify(E.validateSet(st)));
+    check('отпечаток «' + st.id + '» одинаков в app.js и check.js', E.setHash(st) === checkData.setHash(st));
+    check('отпечаток «' + st.id + '» есть в official_hashes', data.official_hashes.indexOf(E.setHash(st)) !== -1);
+  });
+  const one = extra[0];
+  if (one) {
+    const rev = v => Array.isArray(v) ? v.map(rev) : v && typeof v === 'object' ? Object.keys(v).reverse().reduce((o, k) => { o[k] = rev(v[k]); return o; }, {}) : v;
+    const reordered = rev(one);
+    check('отпечаток не зависит от порядка ключей и пробелов', E.setHash(reordered) === E.setHash(one) && E.setHash(JSON.parse(JSON.stringify(one, null, 4))) === E.setHash(one));
+    const changed = JSON.parse(JSON.stringify(one)); changed.cards[0].meaning += '!';
+    check('изменённый набор даёт другой отпечаток', E.setHash(changed) !== E.setHash(one));
+  }
+  const SETS_DIR = path.join(ROOT, 'publications', 'trainer-sets');
+  if (fs.existsSync(SETS_DIR)) {
+    const files = fs.readdirSync(SETS_DIR).filter(f => f.endsWith('.json'));
+    check('файлов наборов столько же, сколько наборов Индапаньо', files.length === extra.length, files.length + ' / ' + extra.length);
+    extra.forEach(st => {
+      const fn = path.join(SETS_DIR, st.id + '.json');
+      let obj = null;
+      try { obj = JSON.parse(fs.readFileSync(fn, 'utf8')); } catch (e) { /* нет файла */ }
+      check('файл ' + st.id + '.json совпадает с набором в данных', obj && E.setHash(obj) === E.setHash(st));
+    });
+  }
+}
 
 // --- Колокольчик ---
 check('части суток: 5 — утро, 12 — день, 17 — вечер, 23 и 4 — ночь', E.dayPart(5) === 'morning' && E.dayPart(12) === 'day' && E.dayPart(17) === 'evening' && E.dayPart(23) === 'night' && E.dayPart(4) === 'night');
