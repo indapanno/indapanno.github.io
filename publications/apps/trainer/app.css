@@ -315,7 +315,7 @@
 .app-trainer .tr-scn-muted { font-size: 15px; color: var(--tr-tx2); }
 .app-trainer .tr-dots { display: flex; gap: 6px; }
 .app-trainer .tr-dot { flex: 1; height: 5px; border-radius: 3px; background: var(--tr-bd); }
-.app-trainer .tr-dot-now { background: var(--tr-pri); }
+.app-trainer .tr-dot-now { background: var(--tr-tx2); }
 .app-trainer .tr-dot-ok { background: var(--tr-ok); }
 .app-trainer .tr-dot-no { background: var(--tr-no); }
 .app-trainer .tr-done-q { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; }
