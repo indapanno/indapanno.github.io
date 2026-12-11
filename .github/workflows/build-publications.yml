@@ -10,6 +10,7 @@ on:
       - 'publications/covers/**'
       - 'publications/gallery/**'
       - 'publications/apps/**'
+      - 'publications/trainer-sets/**'
       - 'js/app-launcher.js'
       - 'css/app-launcher.css'
       - 'css/publications.css'

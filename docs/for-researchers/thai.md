@@ -42,10 +42,13 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── theme.js              # ตัวสลับธีม: ปุ่ม `#theme-switch` คีย์ `terms-theme` ใน localStorage
 │   ├── publication-widgets.js # บทความ: popover ที่ลิงก์ไปคำศัพท์ และการจำเครื่องหมายของเช็กลิสต์ (localStorage `terms-pub-check:…`)
 │   ├── gallery.js            # แกลเลอรีของหน้า «เกี่ยวกับพระอินทปัญโญ» และตัวเสริม «แกลเลอรี»: หน้าต่างดูภาพ (<dialog> ลูกศร การปัด)
+│   ├── figure-zoom.js        # ตัวเสริม «รูปภาพ»: ขยายภาพในหน้าต่างดู (แว่นขยาย ดับเบิลคลิก ถ่างนิ้ว แผนที่ย่อ)
 │   ├── app-launcher.js       # ตัวเสริม «แอป»: เปิดแอปในหน้าต่าง <dialog> ทะเบียน window.PubApps ที่เก็บข้อมูล terms-app:… หน้าข้อผิดพลาด
 │   ├── push-config.js, push.js, push-onesignal.js   # การสมัครรับแจ้งเตือน (ดู «มีอะไรใหม่ และการแจ้งเตือน»)
 │   ├── search.js, burger-menu.js,
 │   │   footer-counter.js, term-count.js, thai-numerals.js
+│   ├── copy-iast.js          # การ์ดคำศัพท์: คัดลอก IAST เมื่อคลิกที่การถอดเสียง
+│   └── info-tooltip.js       # หัวข้อที่มีคำอธิบาย «i»: เปิดด้วยการคลิกที่หัวข้อทั้งหมด
 ├── css/
 │   ├── style.css
 │   ├── learned.css            # สไตล์เครื่องหมาย «เรียนแล้ว» และหน้า «ความคืบหน้าของฉัน»
@@ -53,6 +56,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── bundle.css             # สไตล์ชุดเนื้อหาที่เกี่ยวข้อง
 │   ├── publications.css       # สไตล์บทความ
 │   ├── gallery.css            # แกลเลอรีและหน้าต่างดูภาพ: หน้า «เกี่ยวกับพระอินทปัญโญ» และตัวเสริม «แกลเลอรี»
+│   ├── figure-zoom.css        # ตัวเสริม «รูปภาพ»: ปุ่มแว่นขยายและหน้าต่างขยายภาพ
 │   └── app-launcher.css       # ตัวเสริม «แอป»: การ์ดในบทความ หน้าต่างเต็มจอ หน้าข้อผิดพลาด
 ├── favicon.ico
 ├── index.html                  # สร้างอัตโนมัติ: หน้าแรกของรายการคำศัพท์ภาษารัสเซีย ที่อยู่ «/»
@@ -86,6 +90,8 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── gallery/                # ภาพของแกลเลอรีในบทความ (jpg, jpeg, png ไม่เกิน 1 MB) ใส่ด้วยมือ
 │   │   └── thumbs/             # สร้างอัตโนมัติ: ภาพย่อกว้าง 600 px และบันทึก .sources.json (บอท commit)
 │   ├── apps/<ชื่อ>/            # แอปของตัวเสริม «แอป»: app.json, app.js, app.css, data_<ภาษา>.json, check.js ใส่ด้วยมือ ห้ามมีไฟล์ .md
+│   ├── trainer-sets/<id>.json  # ชุดข้อมูลเชิงลึกของพระอินทปัญโญสำหรับ «เครื่องฝึกการแยกแยะ» (ไฟล์ให้ดาวน์โหลด ชุดเดียวกันอยู่ใน data_ru.json ดู docs/apps/trainer.md)
+│   ├── pdf/<ชื่อ>.pdf           # PDF ของบทความสำหรับพิมพ์ ใส่ด้วยมือ
 │   ├── index.html              # สร้างอัตโนมัติ: หน้าแรกของรายการภาษารัสเซีย ที่อยู่ «/publications/»
 │   ├── publications_ru.html    # สร้างอัตโนมัติ: หน้าแจ้งย้าย → «/publications/»
 │   ├── publications_ru_2.html, publications_thai.html, …   # สร้างอัตโนมัติ
@@ -115,16 +121,23 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │       ├── state_<ru|thai>.json      # snapshot ของสิ่งที่ประกาศแล้ว — บอตเขียน
 │       ├── digests/<วันที่>_<ภาษา>.json # ข้อมูลสรุป — บอตเขียน
 │       └── template/_layout_ru.html, _layout_thai.html   # โครงหน้า แก้ด้วยมือ
-└── docs/for-researchers/ru.md, thai.md   # เอกสารฉบับนี้ (Pages ไม่เผยแพร่ อ่านบน GitHub)
+└── docs/                       # Pages ไม่เผยแพร่ (_config.yml) อ่านบน GitHub
+    ├── for-researchers/ru.md, thai.md   # เอกสารฉบับนี้
+    ├── apps/<ชื่อ>.md           # คำอธิบายและบันทึกเวอร์ชันของแต่ละแอป (paticcasamuppada, trainer)
+    └── changelog.md            # บันทึกเวอร์ชันของเว็บ
 
 .github/
 ├── scripts/site-config.js     # โมดูลที่อยู่ของเว็บไซต์ และแม่แบบหน้าแจ้งย้าย
+├── scripts/set-version.js     # เปลี่ยนเวอร์ชันของเว็บ: node .github/scripts/set-version.js X.Y.Z
+├── scripts/site-version.js    # กฎร่วมของบรรทัดเวอร์ชันท้ายหน้า
+├── scripts/test-version.js    # เวอร์ชันท้ายทุกหน้าและเทมเพลตตรงกับ SITE_VERSION (ในทั้งสามบิลด์)
 ├── scripts/build-terms.js     # สคริปต์ Node สำหรับ build คำศัพท์
 ├── scripts/build-bundles.js   # สคริปต์ Node สำหรับ build ชุดเนื้อหาที่เกี่ยวข้อง
 ├── scripts/test-bundles.js    # ชุดทดสอบของ build-bundles.js (รันใน workflow ก่อน build)
 ├── scripts/build-publications.js  # สคริปต์ Node สำหรับ build บทความ
 ├── scripts/test-publications.js   # ชุดทดสอบของ build-publications.js (รันใน workflow ก่อน build)
 ├── scripts/test-widgets.js    # ตรวจ js/publication-widgets.js และ js/app-launcher.js การเชื่อมเข้าโครงหน้า สไตล์ และกฎของแอปใน publications/apps/ แบบเบา (รันใน workflow ก่อน build)
+├── scripts/test-trainer.js    # เทสต์ «เครื่องฝึกการแยกแยะ»: กลไก ข้อมูล ชุดของพระอินทปัญโญและลายนิ้วมือ ไฟล์ใน trainer-sets/ (ในบิลด์บทความ)
 ├── scripts/test-links.js      # ตรวจลิงก์ของเว็บไซต์ที่ build แล้ว (รันด้วยมือ)
 ├── scripts/test-seo.js        # ตรวจ canonical, hreflang, sitemap, robots.txt (รันด้วยมือ)
 ├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources (รันใน workflow ก่อน build)
@@ -139,7 +152,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
     ├── build-terms.yml        # trigger: push เข้า json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js หรือสั่งด้วยมือ (Actions → Build terms → Run workflow)
     ├── build-bundles.yml      # trigger: push เข้า _src/bundle/**, build-bundles.js, site-config.js และหลัง build คำศัพท์
     ├── news.yml               # 19:00 ตามเวลามอสโก (ru) และกรุงเทพฯ (thai): ตัวตั้งเวลา cron-job.org + ตารางเวลาสำรองของ GitHub (สรุป + แจ้งเตือน) สั่งด้วยมือได้; push เข้า _src/news/template/**, build-news.js, test-news.js, site-config.js — build เฉพาะหน้า
-    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
+    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
 ```
 
 ที่อยู่เดิมของโปรเจกต์คือ `https://indapanno.github.io/buddhism/share/terms/…` (repository `buddhism`)

@@ -14,6 +14,8 @@
 - Аналитика: GoatCounter (внешний счётчик, без cookies).
 - Личные данные читателя: отметки «Изучен / Не изучен» хранятся только в `localStorage` браузера и на сервер не отправляются (см. раздел «Отметки «Изучен» и страница «Мой прогресс»»).
 - Уведомления: веб-пуш через OneSignal (сменный поставщик), по желанию читателя; у поставщика хранятся только язык и три галочки категорий (см. «Что нового и уведомления»).
+- Приложения публикаций (тренажёры) хранят прогресс только в браузере читателя (`localStorage`, приставка `terms-app:<имя>:`), на сервер ничего не уходит.
+- Версия сайта: одна, в подвале всех страниц; источник — `SITE_VERSION` в `site-config.js`, журнал — `docs/changelog.md` (см. «Версия сайта»).
 
 ## Структура репозитория
 
@@ -41,11 +43,14 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── lang.js               # язык страницы (`<html lang>` → `TermsLang.get()`), ссылки-переключатель `#lang-switch`, запись `terms-lang`
 │   ├── theme.js              # переключатель темы: кнопки `#theme-switch`, ключ `terms-theme` в localStorage
 │   ├── publication-widgets.js # публикации: поповер у ссылок на термины, память отметок чек-листов (localStorage `terms-pub-check:…`)
-│   ├── gallery.js            # галерея «О монахе» и обогатителя «Галерея»: окно просмотра фото (<dialog>, стрелки, свайп)
+│   ├── gallery.js            # галерея «О монахе» и обогатителя «Галерея»: окно просмотра фото (<dialog>, стрелки, свайп); у фото с тёмной версией (data-dark) — фото своей темы
+│   ├── figure-zoom.js        # обогатитель «Рисунок»: увеличение в окне просмотра (лупа, двойной щелчок, щипок, мини-карта)
 │   ├── app-launcher.js       # обогатитель «Приложение»: запуск приложения в окне <dialog>, реестр window.PubApps, хранилище terms-app:…, экран ошибки
 │   ├── push-config.js, push.js, push-onesignal.js   # подписка на уведомления (см. «Что нового и уведомления»)
 │   ├── search.js, burger-menu.js,
 │   │   footer-counter.js, term-count.js, thai-numerals.js
+│   ├── copy-iast.js          # карточка термина: копирование IAST по клику на транслитерацию
+│   └── info-tooltip.js       # заголовки с подсказкой «i»: раскрытие по клику на весь заголовок
 ├── css/
 │   ├── style.css
 │   ├── learned.css            # стили отметок «Изучен» и страницы «Мой прогресс»
@@ -53,6 +58,7 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── bundle.css             # стили связанных материалов
 │   ├── publications.css       # стили публикаций
 │   ├── gallery.css            # галерея и окно просмотра фото: страница «О монахе» и обогатитель «Галерея»
+│   ├── figure-zoom.css        # обогатитель «Рисунок»: кнопка-лупа и окно увеличения
 │   ├── app-launcher.css       # обогатитель «Приложение»: карточка в статье, окно на весь экран, экран ошибки
 │   ├── news.css               # стили «Что нового»
 │   └── push.css               # стили колокольчика и карточки подписки
@@ -87,10 +93,12 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── bundles_ru_2.html, bundles_thai.html, …
 │   └── bundle_<N>_<ru|thai>[_P].html
 ├── publications/               # «Публикации» (см. раздел ниже)
-│   ├── covers/                 # обложки и картинки статей (jpg, jpeg, png), вручную, бот их не трогает
-│   ├── gallery/                # фото галерей статей (jpg, jpeg, png, до 1 МБ), вручную
+│   ├── covers/                 # обложки и рисунки статей (jpg, jpeg, png), вручную, бот их не трогает; тёмные версии «имя-dark.*», крупные «имя-2x.*»
+│   ├── gallery/                # фото галерей статей (jpg, jpeg, png, до 1 МБ), вручную; тёмные версии «имя-dark.*»
 │   │   └── thumbs/             # ГЕНЕРИРУЕТСЯ: превью 600 px и учёт .sources.json (бот коммитит)
 │   ├── apps/<имя>/             # приложения для обогатителя «Приложение»: app.json, app.js, app.css, data_<язык>.json, check.js; вручную, без .md
+│   ├── trainer-sets/<id>.json  # углублённые наборы Индапаньо для «Тренажёра различения» (файлы для скачивания; те же наборы — в data_ru.json, см. docs/apps/trainer.md)
+│   ├── pdf/<имя>.pdf           # PDF-версии статей для печати, вручную (ссылки — из статей)
 │   ├── index.html              # ГЕНЕРИРУЕТСЯ: первая страница русского списка, адрес «/publications/»
 │   ├── publications_ru.html    # ГЕНЕРИРУЕТСЯ: заглушка → «/publications/»
 │   ├── publications_ru_2.html, publications_thai.html, …   # ГЕНЕРИРУЕТСЯ
@@ -117,16 +125,23 @@ indapanno.github.io/                  # корень репозитория = к
 │       ├── state_<ru|thai>.json      # снимок объявленного — пишет бот
 │       ├── digests/<дата>_<язык>.json # данные сводок — пишет бот
 │       └── template/_layout_ru.html, _layout_thai.html   # каркасы страниц, вручную
-└── docs/for-researchers/ru.md, thai.md   # этот документ (Pages его не публикует, читается на GitHub)
+└── docs/                       # Pages не публикует (_config.yml), читается на GitHub
+    ├── for-researchers/ru.md, thai.md   # этот документ
+    ├── apps/<имя>.md           # описание и журнал версий каждого приложения публикаций (paticcasamuppada, trainer)
+    └── changelog.md            # журнал версий сайта
 
 .github/
-├── scripts/site-config.js     # единый модуль адресов сайта и шаблон заглушки
+├── scripts/site-config.js     # единый модуль адресов сайта, шаблон заглушки и версия сайта SITE_VERSION
+├── scripts/set-version.js     # смена версии сайта: node .github/scripts/set-version.js X.Y.Z (site-config.js, шаблоны, подвалы всех страниц)
+├── scripts/site-version.js    # общие правила строки версии в подвале (для set-version.js и test-version.js)
+├── scripts/test-version.js    # версия в подвале всех страниц и шаблонов совпадает с SITE_VERSION (в трёх сборках)
 ├── scripts/build-terms.js     # Node-скрипт сборки терминов
 ├── scripts/build-bundles.js   # Node-скрипт сборки связанных материалов
 ├── scripts/test-bundles.js    # автотесты build-bundles.js (запускаются в workflow перед сборкой)
 ├── scripts/build-publications.js  # Node-скрипт сборки публикаций
 ├── scripts/test-publications.js   # автотесты build-publications.js (запускаются в workflow перед сборкой)
 ├── scripts/test-widgets.js    # лёгкие проверки js/publication-widgets.js и js/app-launcher.js, их подключения и стилей, правил приложений в publications/apps/ (запускаются в workflow перед сборкой)
+├── scripts/test-trainer.js    # тесты «Тренажёра различения»: мотор, данные, наборы Индапаньо и их отпечатки, файлы trainer-sets/ (в workflow публикаций)
 ├── scripts/test-links.js      # проверка ссылок собранного сайта (запускается вручную)
 ├── scripts/test-seo.js        # проверка canonical, hreflang, sitemap, robots.txt (запускается вручную)
 ├── scripts/test-terms.js      # автотесты build-terms.js: smoke-проверки сборки, JSON-LD, og:image, check-sources (в workflow перед сборкой)
@@ -138,10 +153,10 @@ indapanno.github.io/                  # корень репозитория = к
 ├── scripts/push/              # рассылка пушей: send.js, text.js (тексты), onesignal.js (поставщик)
 ├── scripts/test-push.js       # автотесты рассылки (сеть подменена)
 └── workflows/
-    ├── build-terms.yml        # триггер: push в json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js или ручной запуск (Actions → Build terms → Run workflow)
-    ├── build-bundles.yml      # триггер: push в _src/bundle/**, build-bundles.js, site-config.js; после сборки терминов
-    ├── news.yml               # 19:00 по Москве (ru) и Бангкоку (thai): таймер cron-job.org + запасное расписание GitHub (сводка + пуши), ручной запуск; push в _src/news/template/**, build-news.js, test-news.js, site-config.js — только страницы
-    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, css/publications.css, js/publication-widgets.js, build-publications.js, test-publications.js, test-widgets.js, site-config.js; после сборки терминов или вручную
+    ├── build-terms.yml        # триггер: push в json/**, _src/templates/**, render-term.js, pagination.js, thai-numerals.js, build-terms.js, test-terms.js, check-sources.js, site-config.js или ручной запуск (Actions → Build terms → Run workflow)
+    ├── build-bundles.yml      # триггер: push в _src/bundle/**, pagination.js, build-bundles.js, site-config.js; после сборки терминов и публикаций
+    ├── news.yml               # 19:00 по Москве (ru) и Бангкоку (thai): таймер cron-job.org + запасное расписание GitHub (сводка + пуши), ручной запуск; push в _src/news/template/**, pagination.js, build-news.js, test-news.js, site-config.js — только страницы
+    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, css/app-launcher.css, js/publication-widgets.js, js/app-launcher.js, pagination.js, build-publications.js, test-publications.js, test-widgets.js, test-trainer.js, site-config.js; после сборки терминов или вручную
 ```
 
 Прежний адрес проекта — `https://indapanno.github.io/buddhism/share/terms/…` (репозиторий
@@ -153,7 +168,9 @@ indapanno.github.io/                  # корень репозитория = к
 `new/`, `sitemap.xml`, `sitemap_publications.xml`, `sitemap_bundles.xml` и `sitemap_news.xml` — вывод сборки. Ручная правка переживёт
 до следующей сборки, после которой будет перезаписана. Редактируются вручную только
 `_src/**`, `json/<id>_*.json`, `js/*.js`, `css/*.css`, `schema/*.json`, `how/how-to-*.html`,
-`my/progress_*.html`, `404.html`, `robots.txt`, `docs/**`, `publications/covers/**`, `img/**`, манифесты и `OneSignalSDKWorker.js`.
+`my/progress_*.html`, `about/**`, `404.html`, `robots.txt`, `docs/**`, `publications/covers/**`, `publications/gallery/*` (кроме `thumbs/`),
+`publications/apps/**`, `publications/trainer-sets/**`, `publications/pdf/**`, `img/**`, манифесты и `OneSignalSDKWorker.js`.
+Исключение — строка версии в подвале: её во всех страницах и шаблонах меняет только `set-version.js`.
 `terms/`, `index.html`, `nav_*.html` и `sitemap.xml` — вывод сборки терминов;
 `bundle/` и `sitemap_bundles.xml` — связанных материалов; `publications/*.html` и `sitemap_publications.xml` —
 публикаций; `new/`, `sitemap_news.xml`, `_src/news/state_*.json` и `_src/news/digests/` — «Что нового». Сборка всех видов страниц выполняется только на
@@ -485,13 +502,13 @@ draft-07 (без сторонних библиотек, доступна и в �
 
 **Доп. инфо.** Пояснение к непростому слову, которого нет среди терминов. Выглядит и работает как ссылка на термин с поповером (тот же бабл, те же правила открытия и закрытия), но в бабле только заголовок и толкование — без ссылки «Подробнее». Заголовок — само слово с заглавной буквы (в тайской статье — как есть) или начальная форма из `data-title`, если в тексте слово в другой форме. Слово доступно с клавиатуры (Enter или пробел). Без JavaScript толкование видно во всплывающей подсказке браузера. Допустимо в тексте, пунктах чек-листа и ответах «вопросов и ответов».
 
-**Галерея.** Та же галерея, что на странице «О монахе» (`css/gallery.css`, `js/gallery.js`; подключаются только на статьях с галереей): сетка превью (2 колонки на телефоне, 3 — от 640 px), просмотр фото во весь экран с листанием, первые 6 фото и кнопка «Показать все фото (N)». Описание — подпись под превью и в окне просмотра; место и дата — в окне просмотра через запятую. Описание, место и дата необязательны и пишутся свободным текстом. Фото кладутся в `publications/gallery/` (jpg, jpeg, png, до 1 МБ, длинная сторона около 1600 px); превью шириной 600 px делает сборка на GitHub (ImageMagick) в `publications/gallery/thumbs/` и пересоздаёт только при изменении фото (учёт по хешу в `.sources.json`), превью удалённых фото убирает. Без ImageMagick (например, при сборке у себя) показывается само фото и пишется предупреждение.
+**Галерея.** Та же галерея, что на странице «О монахе» (`css/gallery.css`, `js/gallery.js`; подключаются только на статьях с галереей): сетка превью (2 колонки на телефоне, 3 — от 640 px), просмотр фото во весь экран с листанием, первые 6 фото и кнопка «Показать все фото (N)». Описание — подпись под превью и в окне просмотра; место и дата — в окне просмотра через запятую. Описание, место и дата необязательны и пишутся свободным текстом. Фото кладутся в `publications/gallery/` (jpg, jpeg, png, до 1 МБ, длинная сторона около 1600 px); превью шириной 600 px делает сборка на GitHub (ImageMagick) в `publications/gallery/thumbs/` и пересоздаёт только при изменении фото (учёт по хешу в `.sources.json`), превью удалённых фото убирает. Без ImageMagick (например, при сборке у себя) показывается само фото и пишется предупреждение. Для тёмной темы рядом можно положить `имя-dark.jpg` того же размера: сборка ставит два превью (видно одно — по теме сайта), а окно просмотра открывает фото своей темы (атрибут `data-dark` у ссылки); у фото без тёмной версии разметка прежняя.
 
 **Приложение.** Интерактивное приложение прямо в статье, без своей страницы и без iframe (нечего индексировать, просмотры не двоятся). Имя приложения одно для всех языков (как id термина), язык берётся из статьи.
 - Файлы: `publications/apps/<имя>/` — `app.json` (`name`, `version`, `title` и `description` на языках, `langs`, необязательный `nojs` — текст «без JavaScript»), `app.js`, `app.css`, `data_<язык>.json` (`app`, `lang`, `version` и любые данные приложения), необязательный `check.js`. Файлов `.md` в `publications/apps/` нет: из-за `_config.yml` GitHub Pages сделал бы их страницами; описание и версии приложения — в `docs/apps/<имя>.md`.
 - Сборка: проверяет файлы, `app.json` и общие поля данных (имя, язык, версия совпадает с `app.json`); правила самих данных проверяет функция из `check.js` приложения (`module.exports = (data, { lang, all }) => [список проблем]`, `all` — данные всех языков). Выводит карточку (название и описание из `app.json` на языке статьи, строка прогресса, кнопка «Запустить» / «เริ่ม»; без JavaScript — «Для приложения нужен JavaScript» или `nojs`), встраивает данные в `<script type="application/json" data-app-data="<имя>">` («<» экранирован) и подключает `css/app-launcher.css`, `js/app-launcher.js` и файлы приложения (`?v=<версия>`) **только** к статьям с приложением. Своя сборка для каждого нового приложения не нужна.
 - Запуск (`js/app-launcher.js`): по кнопке открывает нативный `<dialog>` на весь экран (`position: fixed; inset: 0`, без `vh`), блокирует прокрутку статьи, монтирует приложение. Закрытие — кнопка приложения, Esc, «Назад» браузера; фокус возвращается на кнопку карточки. Если приложение не загрузилось или упало — экран ошибки («что случилось» и «что делать», контакт: канал в Максе / OpenChat в LINE), статья остаётся целой. Если `localStorage` недоступен (частный режим) — полоска «Прогресс не сохранится…», приложение работает без сохранения.
-- Контракт: `window.PubApps.register('<имя>', { mount(root, ctx) { … return { unmount() {} }; }, status(ctx), cardIcon(ctx) })`; `status` (необязательно) — `{ text, started }` для строки прогресса и надписи «Продолжить» на карточке, `cardIcon` (необязательно) — элемент значка карточки. `ctx` = `{ name, lang, data, version, storage: { available, get, set, remove }, num(n), reducedMotion, close(), track(event), reportError(err), rereadArticle() }`. `storage` — `localStorage` с приставкой `terms-app:<имя>:` (значения в JSON); `track('done')` → событие GoatCounter `app/<имя>/done`, запуск launcher считает сам (`app/<имя>/launch`); `num` — числа тайскими цифрами в тайской статье; `rereadArticle` закрывает окно и прокручивает страницу к началу. У корня приложения (`.app-<имя>`) launcher ставит атрибут `data-app-theme` (`light` или `dark`) по теме сайта — стили светлой темы пишутся как `.app-<имя>[data-app-theme="light"]`. Описание и версии каждого приложения — в `docs/apps/<имя>.md`.
+- Контракт: `window.PubApps.register('<имя>', { mount(root, ctx) { … return { unmount() {} }; }, status(ctx), cardIcon(ctx) })`; `status` (необязательно) — `{ text, started }` для строки прогресса и надписи «Продолжить» на карточке, плюс необязательные `node` (оформленная строка вместо текста), `compact` (скрыть описание карточки) и `button` (своя надпись на кнопке), `cardIcon` (необязательно) — элемент значка карточки. `ctx` = `{ name, lang, data, version, storage: { available, get, set, remove }, num(n), reducedMotion, close(), track(event), reportError(err), rereadArticle() }`. `storage` — `localStorage` с приставкой `terms-app:<имя>:` (значения в JSON); `track('done')` → событие GoatCounter `app/<имя>/done`, запуск launcher считает сам (`app/<имя>/launch`); `num` — числа тайскими цифрами в тайской статье; `rereadArticle` закрывает окно и прокручивает страницу к началу. У корня приложения (`.app-<имя>`) launcher ставит атрибут `data-app-theme` (`light` или `dark`) по теме сайта — стили светлой темы пишутся как `.app-<имя>[data-app-theme="light"]`. Описание и версии каждого приложения — в `docs/apps/<имя>.md`. Сейчас приложений два: `paticcasamuppada` — тренажёр 12 звеньев (статьи `vzaimozavisimoe-vozniknovenie`, `patitchasamupbat`), и `trainer` — «Тренажёр различения» (статья `trenazher-razlicheniya`; свои наборы, наборы Индапаньо, сценарии, колокольчик).
 - Правила для любого приложения (проверяет `test-widgets.js`): каждое правило `app.css` начинается с `.app-<имя>` (имена `@keyframes` — с `app-<имя>`); в `app.js` нет `fetch`, `XMLHttpRequest`, `WebSocket`, `import`, внешних адресов, `eval`, `innerHTML`, прямого `localStorage` (только `ctx.storage`); синтаксис проходит `node --check`.
 
 **Плитка публикации.** Берёт обложку, заголовок и лид из JSON публикации, на которую ссылается (`data-publication` — имя статьи), и выглядит как плитка в списке. Только того же языка, что статья. Можно вставить несколько плиток; обёртка пустая.
@@ -557,10 +574,10 @@ draft-07 (без сторонних библиотек, доступна и в �
 длиннее 400 символов; текст статьи короче 300 символов; обложка уже 1200 px или
 пропорция заметно не 1,91:1; файл в `_src/publications/html/` без JSON (не публикуется).
 
-**Сборка.** `build-publications.yml` запускается: при push в `_src/publications/**`, `publications/covers/**`, `publications/gallery/**`, `publications/apps/**`, `css/publications.css`,
-`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css` и в скрипты `build-publications.js`, `test-publications.js`, `test-widgets.js` и `site-config.js`; после каждой успешной
+**Сборка.** `build-publications.yml` запускается: при push в `_src/publications/**`, `publications/covers/**`, `publications/gallery/**`, `publications/apps/**`, `publications/trainer-sets/**`, `css/publications.css`,
+`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css`, `js/pagination.js` и в скрипты `build-publications.js`, `test-publications.js`, `test-widgets.js`, `test-trainer.js` и `site-config.js`; после каждой успешной
 сборки терминов (`workflow_run`: ссылки на термины перепроверяются); вручную. Сначала
-автотесты (`test-publications.js` и `test-widgets.js`), затем `build-publications.js` целиком пересобирает `publications/*.html`
+автотесты (`test-publications.js`, `test-widgets.js`, `test-trainer.js`) и проверка версии в подвалах (`test-version.js`), затем `build-publications.js` целиком пересобирает `publications/*.html`
 (устаревшие страницы исчезают, `covers/`, фото `gallery/` и `apps/` не трогаются) и превью галерей
 `publications/gallery/thumbs/` (ImageMagick ставится в workflow, если его нет в образе); бот коммитит
 страницы, превью и `sitemap_publications.xml` с `[skip ci]`. Скрипт только читает термины и пишет только в эти места. HTML-фрагмент
@@ -777,6 +794,7 @@ draft-07 (без сторонних библиотек, доступна и в �
   пропустить (ссылка не обязательна к переходу); автоматической проверки на стороне
   PR ещё нет (см. «Направления развития»).
 - Отметки «Изучен» живут только в браузере читателя. Автоматической синхронизации между устройствами нет: перенос вручную, через файл на странице «Мой прогресс». Если браузер очищен, а файл не скачан, отметки потеряны.
+- Прогресс приложений публикаций (тренажёров) тоже живёт только в браузере. Перенос — резервной копией внутри приложения («Мои наборы и данные» в «Тренажёре различения»); очистка данных браузера стирает прогресс.
 - Пуши в Chrome (и других браузерах на Chromium) на компьютере приходят, только пока браузер запущен (окна могут быть закрыты); пуш, отправленный при закрытом браузере, придёт при следующем запуске (OneSignal хранит его до 3 дней). На macOS уведомления от Chrome должны быть разрешены в «Настройках системы → Уведомления». На iPhone/iPad пуши работают только для сайта, добавленного на экран «Домой». Расписание GitHub Actions может запускаться с большим опозданием.
 
 ## Направления развития

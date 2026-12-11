@@ -1086,15 +1086,23 @@
       });
     }
 
+    // Подписанная часть карточки: маленькая подпись («смысл», «облако») над содержимым
+    function part(label, node) {
+      var p = h('div', 'tr-part');
+      p.appendChild(h('div', 'tr-part-l', label));
+      p.appendChild(node);
+      return p;
+    }
+
     // Карточка целиком (ответ, просмотр с карты)
     function cardBody(c, w) {
       var card = h('div', 'tr-card tr-card-back');
       card.appendChild(h('div', 'tr-term tr-term-back', c.card.name));
       if (c.card.sub) card.appendChild(h('div', 'tr-sub', c.card.sub));
-      card.appendChild(h('div', 'tr-mean', w.meaning));
+      card.appendChild(part(U.session.ph_meaning, h('div', 'tr-mean', w.meaning)));
       var cl = h('div', 'tr-cloud');
       w.cloud.forEach(function (x) { cl.appendChild(h('span', 'tr-word', x)); });
-      card.appendChild(cl);
+      card.appendChild(part(U.session.ph_cloud, cl));
       if (c.card.fields && c.card.fields.length) {
         var f = h('dl', 'tr-fields');
         c.card.fields.forEach(function (x) { f.appendChild(h('dt', '', x.label)); f.appendChild(h('dd', '', x.text)); });
@@ -1278,8 +1286,8 @@
           holders.appendChild(h('div', 'tr-ph', U.session.ph_meaning));
           holders.appendChild(h('div', 'tr-ph tr-ph-tall', U.session.ph_cloud));
         } else {
-          card.appendChild(h('div', 'tr-mean tr-mean-big', w.meaning));
-          card.appendChild(cloudNode(w.cloud));
+          card.appendChild(part(U.session.ph_meaning, h('div', 'tr-mean tr-mean-big', w.meaning)));
+          card.appendChild(part(U.session.ph_cloud, cloudNode(w.cloud)));
           holders.appendChild(h('div', 'tr-ph tr-ph-tall', U.session.ph_name));
           if (c.card.sub) holders.appendChild(h('div', 'tr-ph', U.session.ph_sub));
         }
