@@ -12,12 +12,16 @@
 
   var INTERVALS = [1, 3, 7, 21, 60];   // дни между повторами
   var LEARNED_STEP = 3;                // сторона выучена с интервала 21 день
-  var NEW_PER_DAY = 10;                // новых карточек в день
+  var NEW_PER_DAY = 10;                // порция дня: новых карточек
+  var MORE_NEW = 5;                    // «Заниматься дальше»: ещё столько новых за раз (без потолка)
+  var MORE_SCN = 2;                    // и до стольких новых сценариев
+  var AHEAD_MAX = 20;                  // «Повторить наперёд»: карточек за раз
   var GOALS = [15, 20, 30, 45];        // дневная цель, минут; ниже 15 нельзя
-  var IDLE_MS = 90000;                 // без касаний и клавиш дольше 90 секунд — таймер на паузе
-  // Время занятия идёт только на экранах, где вспоминают и сверяют: карточка (лицо, ответ) и сценарий (вопрос, разбор)
-  var TIMED_SCREENS = { front: true, answer: true, scn: true, scnres: true };
-  function countsTime(screenName) { return TIMED_SCREENS[screenName] === true; }
+  // Время занятия идёт только на экранах, где вспоминают и сверяют. Без касаний, прокрутки и клавиш таймер встаёт
+  // на паузу: на вопросе карточки через 15 с, на ответе через 30 с, в сценарии (вопрос и разбор) через 45 с
+  var IDLE_BY_SCREEN = { front: 15000, answer: 30000, scn: 45000, scnres: 45000 };
+  function countsTime(screenName) { return Object.prototype.hasOwnProperty.call(IDLE_BY_SCREEN, screenName); }
+  function idleMs(screenName) { return countsTime(screenName) ? IDLE_BY_SCREEN[screenName] : 0; }
   var PRACTICE_MAX = 3;                // «Не помню» в одном занятии — не больше трёх повторов карточки
   var USER_SETS_MAX = 20;              // своих наборов
   var FILE_MAX = 200 * 1024;           // файл своего набора
@@ -103,14 +107,16 @@
     return out;
   }
 
-  // День: { d: номер дня, s: секунды живого времени, nw: новых сегодня, rv: ответов сегодня, gs: показан ли экран минимума,
+  // День: { d: номер дня, s: секунды живого времени, nw: новых сегодня, rv: ответов сегодня, ns / sc: новых / всех сценариев сегодня,
+  //         ex / xs: сколько новых карточек / сценариев добавлено сверх порции («Заниматься дальше»), gs: показан ли экран минимума,
   //         done: [номера дней, когда цель набрана] }
   function rollDay(rec, today) {
     var done = rec && Array.isArray(rec.done) ? rec.done.filter(function (x) { return typeof x === 'number' && x > today - 400 && x <= today; }) : [];
+    var pos = function (v) { return typeof v === 'number' && v > 0 ? v : 0; };
     if (rec && rec.d === today && typeof rec.s === 'number') {
-      return { d: today, s: Math.max(0, rec.s), nw: rec.nw > 0 ? rec.nw : 0, rv: rec.rv > 0 ? rec.rv : 0, ns: rec.ns > 0 ? rec.ns : 0, sc: rec.sc > 0 ? rec.sc : 0, gs: !!rec.gs, done: done };
+      return { d: today, s: Math.max(0, rec.s), nw: pos(rec.nw), rv: pos(rec.rv), ns: pos(rec.ns), sc: pos(rec.sc), ex: pos(rec.ex), xs: pos(rec.xs), gs: !!rec.gs, done: done };
     }
-    return { d: today, s: 0, nw: 0, rv: 0, ns: 0, sc: 0, gs: false, done: done };
+    return { d: today, s: 0, nw: 0, rv: 0, ns: 0, sc: 0, ex: 0, xs: 0, gs: false, done: done };
   }
   // Дни подряд: считаем назад от сегодня (если цель уже набрана) или от вчера
   function streak(done, today) {
@@ -243,7 +249,69 @@
       else fresh.push({ key: x.key });
     });
     due.sort(function (a, b) { return a.d - b.d; });
-    return { due: due.map(function (x) { return x.key; }), fresh: fresh.slice(0, Math.max(0, opt.newLeft || 0)).map(function (x) { return x.key; }) };
+    return { due: due.map(function (x) { return x.key; }), fresh: fresh.slice(0, Math.max(0, opt.newLeft || 0)).map(function (x) { return x.key; }),
+      unseen: fresh.length };
+  }
+
+  // Есть ли в наборе новые (ещё не начатые) карточки
+  function hasNew(cardKeys, srs) { return cardKeys.some(function (k) { return !(srs[k] && srs[k].f); }); }
+  // Выбранный набор начат целиком — следующий выбирается сам: сначала следующий по порядку в той же коллекции,
+  // затем любой по порядку с начала. sets: [{ key, coll, cards: [ключи] }]. Новых нигде нет — набор остаётся прежним
+  function nextActive(sets, srs, current) {
+    var cur = null, i;
+    for (i = 0; i < sets.length; i++) if (sets[i].key === current) { cur = i; break; }
+    if (cur !== null && hasNew(sets[cur].cards, srs)) return current;
+    if (cur !== null) {
+      for (i = cur + 1; i < sets.length; i++) if (sets[i].coll === sets[cur].coll && hasNew(sets[i].cards, srs)) return sets[i].key;
+    }
+    for (i = 0; i < sets.length; i++) if (hasNew(sets[i].cards, srs)) return sets[i].key;
+    return cur !== null ? current : (sets.length ? sets[0].key : null);
+  }
+
+  // «Повторить наперёд»: начатые стороны, срок которых ещё не пришёл, — самые близкие первыми.
+  // Расписание это не меняет: «Помню» оставляет срок, «Не помню» — честный сигнал, карточка вернётся завтра
+  function aheadQueue(cards, srs, today, limit) {
+    var out = [];
+    cards.forEach(function (c, i) {
+      var rec = srs[c.key];
+      if (!rec) return;
+      ['f', 'r'].forEach(function (sd) { if (rec[sd] && rec[sd].d > today) out.push({ key: c.key, side: sd, due: rec[sd].d, i: i }); });
+    });
+    out.sort(function (a, b) { return a.due - b.due || a.i - b.i || (a.side === 'f' ? -1 : 1); });
+    return out.slice(0, Math.max(0, limit)).map(function (x) { return { key: x.key, side: x.side, ahead: true }; });
+  }
+
+  // Режим тестера: «завтра» без ожидания — все дни и время в записях тренажёра сдвигаются на n дней назад
+  function shiftDays(dump, n) {
+    var o = JSON.parse(JSON.stringify(dump || {})), ms = n * 864e5;
+    var num = function (v) { return typeof v === 'number' && isFinite(v); };
+    if (o.srs && o.srs.c) Object.keys(o.srs.c).forEach(function (k) {
+      ['f', 'r'].forEach(function (sd) { var x = o.srs.c[k] && o.srs.c[k][sd]; if (x) { if (num(x.d)) x.d -= n; if (num(x.o)) x.o -= n; } });
+    });
+    if (o.day) { if (num(o.day.d)) o.day.d -= n; if (Array.isArray(o.day.done)) o.day.done = o.day.done.map(function (d) { return num(d) ? d - n : d; }); }
+    if (o.scen && o.scen.c) Object.keys(o.scen.c).forEach(function (k) { if (o.scen.c[k] && num(o.scen.c[k].d)) o.scen.c[k].d -= n; });
+    if (o.bell && Array.isArray(o.bell.items)) o.bell.items.forEach(function (x) { if (x && num(x.t)) x.t -= ms; });
+    if (o.notes && Array.isArray(o.notes.items)) o.notes.items.forEach(function (x) { if (x && num(x.at)) x.at -= ms; });
+    return o;
+  }
+  // Режим тестера: отметить карточки пройденными — у каждой обе стороны хоть раз «Помню» (открывает сценарии и колокольчик)
+  function markPassed(cardKeys, srs, today) {
+    cardKeys.forEach(function (k) {
+      var rec = srs[k] || {};
+      ['f', 'r'].forEach(function (sd) {
+        var x = rec[sd];
+        if (!x) rec[sd] = { s: 0, d: today + 1, n: 1, o: today - 1 };
+        else if (!(x.n >= 1)) rec[sd] = remember(x, today);
+      });
+      if (typeof rec.f.o !== 'number') rec.f.o = today - 1;
+      srs[k] = rec;
+    });
+    return srs;
+  }
+  // Режим тестера: начать все карточки — прямая сторона каждой новой карточки как после первого «Помню»
+  function markStarted(cardKeys, srs, today) {
+    cardKeys.forEach(function (k) { if (!(srs[k] && srs[k].f)) srs[k] = { f: { s: 0, d: today + 1, n: 1, o: today } }; });
+    return srs;
   }
 
   // Свои слова: { meaning, cloud: [..] } — смысл до 60 знаков, облако 1–8 слов до 40 знаков
@@ -337,7 +405,9 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, countsTime: countsTime, IDLE_MS: IDLE_MS, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
+    shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
     dayPart: dayPart, bellSummary: bellSummary,
     cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
@@ -362,6 +432,14 @@
     var e = document.createElementNS(SVGNS, tag);
     Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
     return e;
+  }
+  // Текст с выделением: **жирное** → <b>; разметку не вставляем, только узлы текста
+  function richText(node, text) {
+    String(text).split(/\*\*/).forEach(function (part, i) {
+      if (!part) return;
+      node.appendChild(i % 2 ? h('b', '', part) : document.createTextNode(part));
+    });
+    return node;
   }
   function fill(t, o) {
     return String(t).replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : m; });
@@ -538,15 +616,6 @@
     };
   }
 
-  // Выбранный набор по умолчанию: первый, где ещё есть новые карточки
-  function defaultActive(cat, srs) {
-    for (var i = 0; i < cat.sets.length; i++) {
-      var e = cat.sets[i];
-      if (e.cards.some(function (c) { return !(srs[c.key] && srs[c.key].f); })) return e.key;
-    }
-    return cat.sets.length ? cat.sets[0].key : null;
-  }
-
   function setStats(entry, srs) {
     var st = { learned: 0, learning: 0, fresh: 0, total: entry.cards.length };
     entry.cards.forEach(function (c) {
@@ -586,7 +655,7 @@
       srs = db.loadSrs().c;
       day = db.loadDay(today);
       settings = db.loadSettings();
-      if (!settings.active) settings.active = defaultActive(cat, srs);
+      ensureActive(true);
       own = db.loadOwn();
       scen = db.loadScen();
     }
@@ -620,6 +689,11 @@
     function onPointer() { lastAct = Date.now(); keyboard = false; }
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPointer, true);
+    // Прокрутка — тоже действие: читаем длинный ответ или разбор, таймер идёт
+    function onScroll() { lastAct = Date.now(); }
+    body.addEventListener('scroll', onScroll, { passive: true });
+    wrap.addEventListener('wheel', onScroll, { passive: true });
+    wrap.addEventListener('touchmove', onScroll, { passive: true });
     function focusTo(el) { if (el) { try { el.focus({ preventScroll: true }); } catch (e) { /* ничего */ } } }
     function focusQuiet(el) { focusTo(keyboard && el ? el : wrap); }
 
@@ -644,7 +718,7 @@
     var tickTimer = setInterval(function () {
       if (rollover() && screen && screen.name === 'today') { showToday(); return; }
       var visible = typeof document.visibilityState !== 'string' || document.visibilityState === 'visible';
-      if (!visible || !screen || !countsTime(screen.name) || Date.now() - lastAct > IDLE_MS) return;
+      if (!visible || !screen || !countsTime(screen.name) || Date.now() - lastAct > idleMs(screen.name)) return;
       day.s++;
       ticks++;
       if (ticks % 5 === 0) db.saveDay(day);
@@ -698,13 +772,16 @@
       b.addEventListener('click', fn);
       return b;
     }
+    // Плашка; **так** в тексте — жирным (главное: что изменилось и название)
     function toast(text) {
       var old = wrap.querySelector('.tr-toast');
       if (old && old.parentNode) old.parentNode.removeChild(old);
-      var t = h('div', 'tr-toast' + (RM ? '' : ' tr-toast-anim'), text);
+      var long = /\*\*/.test(String(text));   // плашка с названием висит дольше: её надо успеть прочитать
+      var t = h('div', 'tr-toast' + (RM ? '' : long ? ' tr-toast-anim tr-toast-long' : ' tr-toast-anim'));
+      richText(t, text);
       t.setAttribute('role', 'status');
       wrap.appendChild(t);
-      timers.push(setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2600));
+      timers.push(setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, long ? 4000 : 2600));
     }
     // Сообщение под кнопками (ошибка или успех) — остаётся до следующего действия
     function msgBox() {
@@ -748,17 +825,65 @@
     }
 
     // --- Очередь ---
+    // Выбранный набор начат целиком — следующий выбирается сам и запоминается сразу (без перезапуска).
+    // quiet — при запуске: без сообщения о смене набора
+    var switched = null;   // { from, to } — показать на «Сегодня» один раз
+    function ensureActive(quiet) {
+      var prev = settings.active;
+      var nx = nextActive(cat.sets.map(function (e) { return { key: e.key, coll: e.coll.id, cards: e.cards.map(function (c) { return c.key; }) }; }), srs, prev);
+      if (nx === prev) return;
+      settings.active = nx;
+      db.saveSettings(settings);
+      if (!quiet && prev && cat.setByKey[prev] && nx) switched = { from: prev, to: nx };
+    }
     function queueNow() {
-      return buildQueue({ cards: cat.cards, srs: srs, today: today, active: settings.active, newLeft: NEW_PER_DAY - day.nw, mixed: settings.mixed });
+      ensureActive();
+      return buildQueue({ cards: cat.cards, srs: srs, today: today, active: settings.active, newLeft: NEW_PER_DAY + day.ex - day.nw, mixed: settings.mixed });
+    }
+    function newInActive() {
+      var e = cat.setByKey[settings.active];
+      return e ? e.cards.filter(function (c) { return !(srs[c.key] && srs[c.key].f); }).length : 0;
+    }
+    function anyNew() { return cat.cards.some(function (c) { return !(srs[c.key] && srs[c.key].f); }); }
+    // Что даст «Заниматься дальше», когда очередь дня пройдена: новые из выбранного набора (+ сценарии),
+    // новые сценарии, повтор наперёд; null — заниматься нечем (карточек нет)
+    function moreInfo() {
+      ensureActive();
+      var nNew = newInActive();
+      var unseen = buildScenarioQueue({ scenarios: scnList(), passed: passedSets(), st: scen, today: today, newLeft: 0 }).unseen;
+      if (nNew > 0) return { kind: 'new', n: Math.min(MORE_NEW, nNew), scn: Math.min(MORE_SCN, unseen), set: cat.setByKey[settings.active].set.title };
+      if (unseen > 0) return { kind: 'scn', n: Math.min(MORE_SCN, unseen), scn: Math.min(MORE_SCN, unseen) };
+      var ah = aheadQueue(cat.cards, srs, today, AHEAD_MAX).length;
+      return ah ? { kind: 'ahead', n: ah } : null;
+    }
+    function startMore(info) {
+      if (!info) { showToday(); return; }
+      if (info.kind === 'ahead') { startSession(aheadQueue(cat.cards, srs, today, AHEAD_MAX)); return; }
+      // Порция сверх дневной: ровно столько новых и сценариев, сколько обещано на кнопке
+      if (info.kind === 'new') day.ex = Math.max(day.ex, day.nw + info.n - NEW_PER_DAY);
+      if (info.scn) day.xs = Math.max(day.xs, day.ns + info.scn - SCN_NEW_PER_DAY);
+      db.saveDay(day);
+      startSession(sessionOrder(queueNow()));
+    }
+    // Кнопка продолжения: надпись и подпись — что именно будет
+    function moreButton(info, cls) {
+      var T = U.today, b = btn(cls || 'tr-btn tr-btn-pri tr-btn-2l');
+      b.appendChild(h('span', 'tr-btn-main', info.kind === 'ahead' ? T.ahead : T.more));
+      var sub = info.kind === 'new' ? fill(T.more_new, { n: N(info.n), w: plural(info.n, U.forms.new, lang), set: info.set })
+        : info.kind === 'scn' ? fill(T.more_scn, { n: N(info.n), s: plural(info.n, U.forms.scenarios, lang) })
+        : fill(T.ahead_sub, { n: N(info.n), c: plural(info.n, U.forms.cards, lang) });
+      b.appendChild(h('span', 'tr-btn-sub', sub));
+      b.addEventListener('click', function () { startMore(info); });
+      return b;
     }
     function passedSets() {
       var out = {};
       cat.sets.forEach(function (e) { if (setPassed(e.cards.map(function (c) { return c.key; }), srs)) out[e.key] = true; });
       return out;
     }
+    function scnList() { return cat.scns.map(function (x) { return { key: x.key, sets: x.asks.map(function (a) { return a.setKey; }) }; }); }
     function scnQueueNow() {
-      return buildScenarioQueue({ scenarios: cat.scns.map(function (x) { return { key: x.key, sets: x.asks.map(function (a) { return a.setKey; }) }; }),
-        passed: passedSets(), st: scen, today: today, newLeft: SCN_NEW_PER_DAY - day.ns });
+      return buildScenarioQueue({ scenarios: scnList(), passed: passedSets(), st: scen, today: today, newLeft: SCN_NEW_PER_DAY + day.xs - day.ns });
     }
     function scnItems() {
       var q = scnQueueNow();
@@ -822,29 +947,67 @@
         var lastMin = Math.floor(day.s / 60);
         onTick = function () { var m = Math.floor(day.s / 60); if (m !== lastMin) { lastMin = m; paintGoal(); } };
 
-        var q = queueNow();
+        var q = queueNow(), nScn = scnItems().length;
+        var act = cat.setByKey[settings.active], fresh = anyNew();
+        // Строка: сколько осталось; когда всё сделано — сколько сделано сегодня, с галочкой
+        function row(label, doneLabel, left, done, extra) {
+          var r = h('div', 'tr-row' + (extra ? ' tr-row-note' : '')), top = extra ? h('div', 'tr-row-top') : r;
+          var l = h('span', '', left > 0 || !done ? label : doneLabel);
+          return { r: r, top: top, l: l, val: left > 0 || !done ? h('b', '', N(left)) : h('b', 'tr-ok', N(done) + ' ✓') };
+        }
+        function addRow(x, extra) {
+          x.top.appendChild(x.l); x.top.appendChild(x.val);
+          if (x.top !== x.r) { x.r.appendChild(x.top); x.r.appendChild(extra); }
+          rows.appendChild(x.r);
+        }
         var rows = h('div', 'tr-rows');
-        var r1 = h('div', 'tr-row'); r1.appendChild(h('span', '', T.review)); r1.appendChild(h('b', '', N(q.reviews.length)));
-        rows.appendChild(r1);
-        var r2 = h('div', 'tr-row'), r2l = h('span', '', T.new);
-        var act = cat.setByKey[settings.active];
-        if (act) { r2l.appendChild(document.createTextNode(' · ')); r2l.appendChild(h('span', 'tr-muted', act.set.title)); }
-        r2.appendChild(r2l); r2.appendChild(h('b', '', N(q.fresh.length)));
-        rows.appendChild(r2);
-        var nScn = scnItems().length;
-        var r3 = h('div', 'tr-row'); r3.appendChild(h('span', '', T.scen)); r3.appendChild(h('b', '', N(nScn)));
-        rows.appendChild(r3);
+        addRow(row(T.review, T.reviewed, q.reviews.length, Math.max(0, day.rv - day.nw)));
+        var note = null;
+        if (switched && act && switched.to === act.key && cat.setByKey[switched.from]) {
+          note = h('div', 'tr-row-sub');
+          note.appendChild(document.createTextNode(fill(T.switched, { name: cat.setByKey[switched.from].set.title }) + ' '));
+          var chg = btn('tr-link', T.change);
+          chg.addEventListener('click', function () { showCollection(act.coll.id); });
+          note.appendChild(chg);
+        }
+        var r2 = row(T.new, T.new, q.fresh.length, day.nw, note);
+        if (fresh && act && q.fresh.length) { r2.l.appendChild(document.createTextNode(' · ')); r2.l.appendChild(h('span', 'tr-muted', act.set.title)); }
+        if (!fresh && !q.fresh.length) r2.val = h('span', 'tr-muted', T.all_started);
+        addRow(r2, note);
+        addRow(row(T.scen, T.scen, nScn, day.sc));
         panel.appendChild(rows);
-        var start = null;
-        if (!q.reviews.length && !q.fresh.length && !nScn) {
-          panel.appendChild(h('div', 'tr-empty-title', T.empty));
-          panel.appendChild(h('p', 'tr-note', T.empty_hint));
-        } else {
+        var start = null, info = null;
+        if (q.reviews.length || q.fresh.length || nScn) {
           start = btn('tr-btn tr-btn-pri', T.start);
           start.addEventListener('click', function () { startSession(sessionOrder(queueNow())); });
           panel.appendChild(start);
-        }
+        } else if ((info = moreInfo())) {
+          panel.appendChild(h('div', 'tr-today-next', info.kind === 'ahead' ? T.ahead_title : T.more_title));
+          start = moreButton(info);
+          panel.appendChild(start);
+          if (info.kind !== 'scn') panel.appendChild(h('p', 'tr-note tr-small', info.kind === 'ahead' ? T.ahead_note : T.more_note));
+          if (info.kind === 'new' && act) {
+            var other = btn('tr-link tr-link-row', T.other_set);
+            other.addEventListener('click', function () { showCollection(act.coll.id); });
+            panel.appendChild(other);
+          }
+        } else panel.appendChild(h('div', 'tr-empty-title', T.empty));
         b.appendChild(panel);
+        if (switched) {
+          if (act && switched.to === act.key) toast(fill(U.coll.picked, { name: act.set.title }));
+          switched = null;
+        }
+        // Все карточки начаты — где взять новые наборы
+        if (info && info.kind === 'ahead') {
+          var nsTile = btn('tr-tile');
+          var nb = h('span', 'tr-tile-body');
+          nb.appendChild(h('span', 'tr-tile-name', T.new_sets));
+          nb.appendChild(h('span', 'tr-tile-line', T.new_sets_line));
+          nsTile.appendChild(nb);
+          nsTile.appendChild(icon(I_CHEV, 18));
+          nsTile.addEventListener('click', function () { showMine(); });
+          b.appendChild(nsTile);
+        }
         b.appendChild(bellTile());
 
         b.appendChild(h('div', 'tr-label', T.collections));
@@ -871,8 +1034,9 @@
         var mt = h('span', 'tr-tile-name', U.my.coll);
         if (mine.length) mt.appendChild(h('span', 'tr-muted', ' · ' + N(mine.length)));
         mb.appendChild(mt);
+        mb.appendChild(h('span', 'tr-tile-line', T.my_line));
         my.appendChild(mb);
-        my.appendChild(h('span', 'tr-accent tr-tile-act', T.my_action));
+        my.appendChild(icon(I_CHEV, 18));
         my.addEventListener('click', function () { showMine(); });
         b.appendChild(my);
         return start;
@@ -1282,7 +1446,7 @@
 
     function startSession(items, onEnd) {
       if (!items.length) { showToday(); return; }
-      sess = { items: items, i: 0, counts: {}, onEnd: onEnd || null };
+      sess = { items: items, i: 0, counts: {}, onEnd: onEnd || null, rv: 0, nw: 0, sc: 0 };
       showItem();
     }
     function sessionLeft() { return sess ? sess.items.length - sess.i : 0; }
@@ -1357,13 +1521,16 @@
         if (it.side === 'r') card.className += ' tr-card-r';
         b.appendChild(card);
         var row = h('div', 'tr-actions tr-actions-2');
-        var no = btn('tr-btn tr-btn-no');
+        // Подпись — только когда она что-то сообщает; без подписи слово стоит по центру кнопки
+        var no = btn('tr-btn tr-btn-no tr-btn-2l');
         no.appendChild(h('span', 'tr-btn-main', U.session.not_yet));
-        no.appendChild(h('span', 'tr-btn-sub', U.session.next_tomorrow));
-        var yes = btn('tr-btn tr-btn-ok');
+        var again = (sess.counts[it.key + '|' + it.side] || 0) < PRACTICE_MAX;
+        var noSub = it.practice ? (again ? U.session.again_end : '') : U.session.next_tomorrow;
+        if (noSub) no.appendChild(h('span', 'tr-btn-sub', noSub));
+        var yes = btn('tr-btn tr-btn-ok tr-btn-2l');
         yes.appendChild(h('span', 'tr-btn-main', U.session.remembered));
-        var nd = it.practice ? null : nextDays(st);
-        yes.appendChild(h('span', 'tr-btn-sub', nd === null ? ' ' : nd === 1 ? U.session.next_tomorrow
+        var nd = it.practice || it.ahead ? null : nextDays(st);
+        if (nd !== null) yes.appendChild(h('span', 'tr-btn-sub', nd === 1 ? U.session.next_tomorrow
           : fill(U.session.next_in, { n: N(nd), d: plural(nd, U.forms.days, lang) })));
         var busy = false, shownAt = Date.now();
         function answer(ok) {
@@ -1384,8 +1551,10 @@
       var rec = {};
       if (srs[it.key]) { rec.f = srs[it.key].f; if (srs[it.key].r) rec.r = srs[it.key].r; }
       if (!it.practice) {
-        if (it.fresh && !rec.f) day.nw++;
-        rec[it.side] = ok ? remember(rec[it.side], today) : forget(rec[it.side], today);
+        var isNew = it.fresh && !rec.f;
+        if (isNew) { day.nw++; sess.nw++; } else sess.rv++;
+        // Повтор наперёд: «Помню» срок не меняет; «Не помню» — карточка вернётся завтра
+        if (!(it.ahead && ok)) rec[it.side] = ok ? remember(rec[it.side], today) : forget(rec[it.side], today);
         if (rec.f) { srs[it.key] = rec; db.saveSrs(srs); }
         day.rv++;
         db.saveDay(day);
@@ -1497,6 +1666,7 @@
         db.saveScen(scen);
         if (it.fresh) day.ns++;
         day.sc++;
+        if (sess) sess.sc++;
         // Ошибки переносят карточки правильного ответа в очередь на завтра
         var moved = false;
         it.answers.forEach(function (r, i) {
@@ -1558,18 +1728,36 @@
       });
     }
 
+    // Итог занятия: «Повторили 18 карточек, новых — 10, сценариев — 2.»
+    function sessSummary(x) {
+      var S = U.session, parts = [];
+      if (x.rv) parts.push(fill(S.sum_rv, { n: N(x.rv), c: plural(x.rv, U.forms.cards, lang) }));
+      if (x.nw) parts.push(fill(S.sum_nw, { n: N(x.nw), w: plural(x.nw, U.forms.new_acc, lang) }));
+      if (x.sc) parts.push(fill(S.sum_sc, { n: N(x.sc), s: plural(x.sc, U.forms.scenarios, lang) }));
+      if (!parts.length) return '';
+      var t = parts.join(', ');
+      return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+    }
+    // Конец порции — не тупик: сразу можно заниматься дальше
     function showDone() {
+      var x = sess || { rv: 0, nw: 0, sc: 0 };
       sess = null;
       setScreen('done', function (b) {
         b.appendChild(topBar(roundBtn(I_X, U.aria.end_session, function () { showToday(); }), null, null));
         var box = h('div', 'tr-panel tr-done');
+        var m = Math.floor(day.s / 60);
+        box.appendChild(ring(120, day.s / goalSec(), fill(U.today.minutes, { n: N(m), g: N(settings.goal) }), N(m), 10));
         box.appendChild(h('h1', 'tr-h1', U.session.done_title));
-        box.appendChild(h('p', 'tr-note', U.session.done_text));
-        var back = btn('tr-btn tr-btn-pri', U.session.done_back);
+        var left = Math.max(1, settings.goal - m);
+        var goalLine = day.s >= goalSec() ? U.session.done_goal : fill(U.session.done_left, { n: N(left), m: plural(left, U.forms.minutes, lang) });
+        box.appendChild(h('p', 'tr-note', (sessSummary(x) + ' ' + goalLine).trim()));
+        var info = moreInfo(), first = null;
+        if (info) { first = moreButton(info); box.appendChild(first); }
+        var back = btn(info ? 'tr-btn tr-btn-sec' : 'tr-btn tr-btn-pri', U.session.done_back);
         back.addEventListener('click', function () { showToday(); });
         box.appendChild(back);
         b.appendChild(box);
-        return back;
+        return first || back;
       });
     }
 
@@ -1595,12 +1783,19 @@
         var row = h('div', 'tr-actions tr-actions-2');
         var fin = btn('tr-btn tr-btn-sec', G.finish);
         fin.addEventListener('click', function () { var cb = sess && sess.onEnd; saveAll(); sess = null; if (cb) cb(); else showToday(); });
-        var cont = btn('tr-btn tr-btn-pri', G.continue);
-        cont.addEventListener('click', function () { showItem(); });
-        if (!sess || sess.i >= sess.items.length) cont.hidden = true;
-        row.appendChild(fin); row.appendChild(cont);
+        var cont = null;
+        if (sess && sess.i < sess.items.length) {
+          cont = btn('tr-btn tr-btn-pri', G.continue);
+          cont.addEventListener('click', function () { showItem(); });
+        } else {
+          // Очередь кончилась вместе с минимумом — продолжить всё равно можно
+          var info = !sess || !sess.onEnd ? moreInfo() : null;
+          if (info) { sess = null; cont = moreButton(info); }
+        }
+        row.appendChild(fin);
+        if (cont) row.appendChild(cont);
         b.appendChild(row);
-        return cont.hidden ? fin : cont;
+        return cont || fin;
       });
     }
 
@@ -1801,6 +1996,85 @@
         p.appendChild(grid);
         b.appendChild(p);
         remPanels(b, remMessage);
+        if (tester) b.appendChild(testerPanel());
+        return first;
+      });
+    }
+
+    // ===================== Режим тестера =====================
+    // Включается ссылкой ?trainer-tester=1 и хранится в этом браузере; открывает то, что иначе ждёт дней и недель
+    var tester = !!ctx.storage.get('tester');
+    try { if (/[?&]trainer-tester=1\b/.test(String(location.search || ''))) { ctx.storage.set('tester', 1); tester = true; } } catch (e) { /* без адреса — как есть */ }
+    function testerBtn(title, sub, fn) {
+      var b = btn('tr-tbtn');
+      b.appendChild(h('b', '', title));
+      b.appendChild(h('span', 'tr-tbtn-sub', sub));
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function allKeys() { return cat.cards.map(function (c) { return c.key; }); }
+    function testerPanel() {
+      var X = U.tester, p = h('div', 'tr-panel tr-tester');
+      var head = h('div', 'tr-tester-head');
+      head.appendChild(h('div', 'tr-panel-title', X.title));
+      head.appendChild(h('span', 'tr-tester-tag', X.tag));
+      p.appendChild(head);
+      p.appendChild(h('p', 'tr-note tr-small', X.note));
+      p.appendChild(testerBtn(X.day, X.day_sub, function () {
+        saveAll();
+        db.restore(shiftDays(db.dump(), 1));
+        today = dayNum(Date.now());
+        loadState();
+        showSettings();
+        toast(X.day_done);
+      }));
+      p.appendChild(testerBtn(X.pass, X.pass_sub, function () { showTesterSets(); }));
+      p.appendChild(testerBtn(X.start_all, X.start_all_sub, function () {
+        confirmBox({ title: X.start_all_q, text: X.start_all_text, confirm: X.start_all_ok, cancel: U.my.cancel, onConfirm: function () {
+          markStarted(allKeys(), srs, today); db.saveSrs(srs); ensureActive(true);
+          showSettings(); toast(X.start_all_done);
+        } });
+      }));
+      p.appendChild(testerBtn(X.goal, X.goal_sub, function () {
+        day.s = Math.max(day.s, goalSec()); db.saveDay(day);
+        checkGoal();
+        if (goalPending) { goalPending = false; day.gs = true; db.saveDay(day); showGoal(); } else { showSettings(); toast(X.goal_done); }
+      }));
+      var row = h('div', 'tr-actions tr-actions-2');
+      var reset = btn('tr-btn tr-btn-danger', X.reset);
+      reset.addEventListener('click', function () {
+        confirmBox({ title: U.my.reset_title_q, text: U.my.reset_text, confirm: U.my.reset_ok, cancel: U.my.cancel, danger: true, onConfirm: function () {
+          db.restore({}); today = dayNum(Date.now()); loadState(); showToday();
+        } });
+      });
+      var off = btn('tr-btn tr-btn-sec', X.off);
+      off.addEventListener('click', function () { ctx.storage.remove('tester'); tester = false; showSettings(); toast(X.off_done); });
+      row.appendChild(reset); row.appendChild(off);
+      p.appendChild(row);
+      return p;
+    }
+    function showTesterSets() {
+      var X = U.tester;
+      setScreen('tester', function (b) {
+        b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { showSettings(); }), h('h1', 'tr-h1 tr-h1-top', X.pass_title), null));
+        b.appendChild(h('p', 'tr-note', X.pass_note));
+        var passed = passedSets(), first = null;
+        cat.sets.forEach(function (e) {
+          var ok = !!passed[e.key];
+          var t = btn('tr-tile' + (ok ? ' tr-tile-done' : ''));
+          var tb = h('span', 'tr-tile-body');
+          tb.appendChild(h('span', 'tr-tile-name', e.set.title));
+          tb.appendChild(h('span', 'tr-tile-line', ok ? X.passed : fill(X.cards, { n: N(e.cards.length), c: plural(e.cards.length, U.forms.cards, lang) })));
+          t.appendChild(tb);
+          if (ok) t.appendChild(h('b', 'tr-ok', '✓'));
+          t.addEventListener('click', function () {
+            if (ok) return;
+            markPassed(e.cards.map(function (c) { return c.key; }), srs, today); db.saveSrs(srs); ensureActive(true);
+            showTesterSets(); toast(fill(X.pass_done, { name: e.set.title }));
+          });
+          b.appendChild(t);
+          if (!first) first = t;
+        });
         return first;
       });
     }

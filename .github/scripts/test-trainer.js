@@ -170,7 +170,7 @@ check('набор пройден только когда у всех карто�
 const sq = E.buildScenarioQueue({ scenarios: [{ key: 's1', sets: ['A'] }, { key: 's2', sets: ['B', 'A'] }, { key: 's3', sets: ['B'] }, { key: 's4', sets: ['A'] }, { key: 's5', sets: ['A'] }],
   passed: { A: true }, st: { s1: { s: 0, d: T - 2 }, s4: { s: 0, d: T + 3 } }, today: T, newLeft: 1 });
 check('сценарии: пора — открытые и срок наступил; новые — с лимитом; закрытые не попадают',
-  JSON.stringify(sq) === JSON.stringify({ due: ['s1'], fresh: ['s2'] }), JSON.stringify(sq));
+  JSON.stringify(sq) === JSON.stringify({ due: ['s1'], fresh: ['s2'], unseen: 2 }), JSON.stringify(sq));
 const data0 = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
 const col0 = data0.collections[0];
 const cardsOf = id => { const st = col0.sets.find(x => x.id === id); return st ? Object.fromEntries(st.cards.map(c => [c.id, true])) : null; };
@@ -224,13 +224,81 @@ check('сценарии используют не меньше 8 наборов'
 
 // --- Таймер: только экраны занятия ---
 check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
-check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', undefined].every(n => !E.countsTime(n)));
-check('пауза без касаний — 90 секунд', E.IDLE_MS === 90000);
+check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', undefined].every(n => !E.countsTime(n)));
+check('пауза без касаний: вопрос карточки 15 с, ответ 30 с, сценарий 45 с', E.idleMs('front') === 15000 && E.idleMs('answer') === 30000 && E.idleMs('scn') === 45000 && E.idleMs('scnres') === 45000 && E.idleMs('today') === 0);
 // Все экраны из app.js известны тесту: новый экран должен осознанно попасть в список выше или в TIMED_SCREENS
 {
   const names = Array.from(new Set((fs.readFileSync(path.join(DIR, 'app.js'), 'utf8').match(/setScreen\('([a-z_-]+)'/g) || []).map(x => x.slice(11, -1))));
-  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal'];
+  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester'];
   check('все экраны приложения учтены в правиле таймера', names.length > 10 && names.every(n => known.includes(n)), names.filter(n => !known.includes(n)).join(', '));
+}
+
+// --- 1.9: занятие без тупиков ---
+{
+  const sets = [
+    { key: 'c/a', coll: 'c', cards: ['c/a/1', 'c/a/2'] },
+    { key: 'c/b', coll: 'c', cards: ['c/b/1'] },
+    { key: 'c/z', coll: 'c', cards: ['c/z/1'] },
+    { key: 'my/x', coll: 'my', cards: ['my/x/1'] }
+  ];
+  const st = k => ({ f: { s: 0, d: T + 1, n: 1, o: T } });
+  let srs1 = {};
+  check('набор с новыми остаётся выбранным', E.nextActive(sets, srs1, 'c/a') === 'c/a');
+  srs1 = { 'c/a/1': st(), 'c/a/2': st() };
+  check('набор начат целиком — следующий по порядку в той же коллекции', E.nextActive(sets, srs1, 'c/a') === 'c/b');
+  srs1['c/b/1'] = st(); srs1['c/z/1'] = st();
+  check('коллекция начата целиком — следующий набор из других', E.nextActive(sets, srs1, 'c/a') === 'my/x');
+  check('после конца списка — снова с начала (первый с новыми)', E.nextActive(sets, { 'my/x/1': st() }, 'my/x') === 'c/a');
+  srs1['my/x/1'] = st();
+  check('новых нигде нет — набор не меняется', E.nextActive(sets, srs1, 'c/b') === 'c/b');
+  check('первый запуск — первый набор с новыми', E.nextActive(sets, { 'c/a/1': st(), 'c/a/2': st() }, null) === 'c/b');
+  check('набор пропал (удалили) — первый с новыми', E.nextActive(sets, {}, 'my/gone') === 'c/a');
+  check('hasNew', E.hasNew(['c/a/1'], {}) && !E.hasNew(['c/a/1'], { 'c/a/1': st() }));
+
+  // Порция сверх дневной: очередь отдаёт ровно newLeft новых
+  const cards2 = [];
+  for (let i = 1; i <= 20; i++) cards2.push({ key: 'c/a/' + i, set: 'c/a' });
+  const day1 = E.rollDay({ d: T, s: 600, nw: 10, rv: 30, ns: 3, sc: 3, ex: 0, xs: 0, done: [] }, T);
+  check('день помнит добавленное сверх порции (ex, xs)', day1.ex === 0 && day1.xs === 0 && E.rollDay({ d: T, s: 1, ex: 5, xs: 2 }, T).ex === 5);
+  check('новый день — добавленное сверх порции обнуляется', E.rollDay({ d: T - 1, s: 1, ex: 5, xs: 2 }, T).ex === 0);
+  const s10 = {}; for (let i = 1; i <= 10; i++) s10['c/a/' + i] = st();
+  let q2 = E.buildQueue({ cards: cards2, srs: s10, today: T, active: 'c/a', newLeft: 10 + 0 - 10, mixed: {} });
+  check('порция дня взята — новых больше нет', q2.fresh.length === 0);
+  q2 = E.buildQueue({ cards: cards2, srs: s10, today: T, active: 'c/a', newLeft: 10 + E.MORE_NEW - 10, mixed: {} });
+  check('«Заниматься дальше» — ещё 5 новых', q2.fresh.length === 5 && q2.fresh[0].key === 'c/a/11', JSON.stringify(q2.fresh));
+
+  // Повтор наперёд
+  const sA = { 'c/a/1': { f: { s: 2, d: T + 5, n: 3, o: T - 10 }, r: { s: 1, d: T + 2, n: 2 } }, 'c/a/2': { f: { s: 0, d: T, n: 1, o: T - 1 } }, 'c/a/3': { f: { s: 1, d: T + 3, n: 2, o: T - 4 } } };
+  const ah = E.aheadQueue(cards2, sA, T, 20);
+  check('повтор наперёд: только стороны, срок которых не пришёл, ближайшие первыми',
+    JSON.stringify(ah.map(x => x.key + x.side)) === JSON.stringify(['c/a/1r', 'c/a/3f', 'c/a/1f']) && ah.every(x => x.ahead), JSON.stringify(ah));
+  check('повтор наперёд: не больше лимита', E.aheadQueue(cards2, sA, T, 2).length === 2);
+  check('повтор наперёд: пусто, если ничего не начато', E.aheadQueue(cards2, {}, T, 20).length === 0);
+
+  // Сценарий, решённый сегодня, сегодня не возвращается (ни верно, ни с ошибкой)
+  const scs = [{ key: 's1', sets: ['A'] }, { key: 's2', sets: ['A'] }];
+  let stS = { s1: E.scenarioNext(undefined, T, true) };
+  let sq2 = E.buildScenarioQueue({ scenarios: scs, passed: { A: true }, st: stS, today: T, newLeft: 5 });
+  check('решённый верно сценарий сегодня не возвращается', !sq2.due.includes('s1') && !sq2.fresh.includes('s1') && sq2.fresh[0] === 's2');
+  stS = { s1: E.scenarioNext(undefined, T, false) };
+  sq2 = E.buildScenarioQueue({ scenarios: scs, passed: { A: true }, st: stS, today: T, newLeft: 5 });
+  check('сценарий с ошибкой сегодня не возвращается, завтра — да', !sq2.due.includes('s1') && !sq2.fresh.includes('s1')
+    && E.buildScenarioQueue({ scenarios: scs, passed: { A: true }, st: stS, today: T + 1, newLeft: 5 }).due[0] === 's1');
+  check('очередь сценариев знает, сколько новых ещё не видели', sq2.unseen === 1);
+
+  // Режим тестера
+  const dump = { srs: { v: 1, c: { k: { f: { s: 0, d: T + 1, n: 1, o: T }, r: { s: 0, d: T + 2, n: 1 } } } },
+    day: { d: T, s: 100, done: [T - 1, T] }, scen: { v: 1, c: { s1: { s: 0, d: T + 7 } } },
+    bell: { v: 1, items: [{ t: 1000 * 864e5, a: {} }] }, notes: { v: 1, items: [{ s: 'x', t: 'y', at: 500 * 864e5 }] }, settings: { goal: 15 } };
+  const sh = E.shiftDays(dump, 1);
+  check('день вперёд: сдвигаются дни карточек, дня, сценариев и время отметок',
+    sh.srs.c.k.f.d === T && sh.srs.c.k.f.o === T - 1 && sh.srs.c.k.r.d === T + 1 && sh.day.d === T - 1 && sh.day.done[1] === T - 1
+    && sh.scen.c.s1.d === T + 6 && sh.bell.items[0].t === 999 * 864e5 && sh.notes.items[0].at === 499 * 864e5 && sh.settings.goal === 15);
+  check('день вперёд: исходные записи не меняются', dump.srs.c.k.f.d === T + 1);
+  const mp = E.markPassed(['c/a/1', 'c/a/2'], { 'c/a/1': { f: { s: -1, d: T + 1, n: 0 } } }, T);
+  check('пройти набор: обе стороны хоть раз «Помню» — набор пройден', E.setPassed(['c/a/1', 'c/a/2'], mp));
+  const ms = E.markStarted(['c/a/1', 'c/a/2'], { 'c/a/1': { f: { s: 3, d: T + 9, n: 5, o: T - 30 } } }, T);
+  check('начать все: начатые не трогаем, новые — как после первого «Помню»', ms['c/a/1'].f.s === 3 && ms['c/a/2'].f.s === 0 && ms['c/a/2'].f.d === T + 1);
 }
 
 // --- Колокольчик ---

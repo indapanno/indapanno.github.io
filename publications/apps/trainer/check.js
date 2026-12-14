@@ -11,18 +11,21 @@ const UI = {
   title: [], tagline: [], credit: ['{link}'], credit_name: [], credit_url: [],
   'aria.close': [], 'aria.back': [], 'aria.end_session': [], 'aria.timer': ['{n}', '{m}', '{g}'],
   'today.title': [], 'today.minutes': ['{n}', '{g}'], 'today.left': ['{n}', '{m}'], 'today.goal_done': [], 'today.streak': ['{n}', '{d}'],
-  'today.review': [], 'today.new': [], 'today.start': [], 'today.empty': [], 'today.empty_hint': [], 'today.no_new': [], 'today.collections': [],
+  'today.review': [], 'today.new': [], 'today.start': [], 'today.empty': [], 'today.collections': [], 'today.reviewed': [], 'today.all_started': [], 'today.switched': ['{name}'], 'today.change': [],
+  'today.more_title': [], 'today.more': [], 'today.more_new': ['{n}', '{w}', '{set}'], 'today.more_scn': ['{n}', '{s}'], 'today.more_note': [], 'today.other_set': [],
+  'today.ahead_title': [], 'today.ahead': [], 'today.ahead_sub': ['{n}', '{c}'], 'today.ahead_note': [], 'today.new_sets': [], 'today.new_sets_line': [], 'today.my_line': [],
   'today.coll_line': ['{s}', '{n}', '{t}'],
   'session.queue': ['{n}'], 'session.forward': [], 'session.reverse': [], 'session.side': ['{i}'], 'session.show_answer': [], 'session.show_name': [],
   'session.hint_forward': [], 'session.hint_reverse': [], 'session.ph_meaning': [], 'session.ph_cloud': [], 'session.ph_name': [], 'session.ph_sub': [],
   'session.not_yet': [], 'session.remembered': [], 'session.next_tomorrow': [], 'session.next_in': ['{n}', '{d}'], 'session.again_later': ['{name}'],
-  'session.src_monk': [], 'session.src_own': [], 'session.example': [], 'session.done_title': [], 'session.done_text': [], 'session.done_back': [],
+  'session.src_monk': [], 'session.src_own': [], 'session.example': [], 'session.done_title': [], 'session.done_back': [], 'session.again_end': [],
+  'session.sum_rv': ['{n}', '{c}'], 'session.sum_nw': ['{n}', '{w}'], 'session.sum_sc': ['{n}', '{s}'], 'session.done_goal': [], 'session.done_left': ['{n}', '{m}'],
   'goal.title': [], 'goal.minutes': [], 'goal.summary': ['{n}', '{c}'], 'goal.tomorrow': ['{n}', '{c}'], 'goal.streak': ['{n}', '{d}'], 'goal.phrase': [],
   'goal.finish': [], 'goal.continue': [],
   'coll.active': [], 'coll.set_line': ['{n}', '{t}'], 'coll.pick': [], 'coll.picked': ['{name}'],
   'set_stats.learned': [], 'set_stats.learning': [], 'set_stats.fresh': [],
   'card.line': ['{n}', '{g}'], 'card.learned': ['{n}', '{t}'],
-  'aria.settings': [], 'aria.set_map': [], 'today.my_action': [], 'coll.pick_note': [], 'coll.active_note': [],
+  'aria.settings': [], 'aria.set_map': [], 'coll.pick_note': [], 'coll.active_note': [],
   'setp.mode_title': [], 'setp.mode_order': [], 'setp.mode_order_note': [], 'setp.mode_mixed': [], 'setp.mode_mixed_note': [], 'setp.map': [],
   'setp.hint_levels': ['{list}'],
   'map.hint': [], 'map.state.learned': [], 'map.state.learning': [], 'map.state.new': [], 'map.card.learned': [], 'map.card.learning': [], 'map.card.new': [],
@@ -54,11 +57,15 @@ const UI = {
   'remind.push.bell_title': [], 'remind.push.bell_body': [], 'remind.push.study_title': [], 'remind.push.study_body': [],
   'my.official': [], 'my.extra_title': [], 'my.extra_note': [], 'my.extra_add': [], 'my.extra_added': [], 'my.extra_update': [],
   'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}'],
-  'my.reset_title': [], 'my.reset_note': [], 'my.reset': [], 'my.reset_title_q': [], 'my.reset_text': [], 'my.reset_ok': []
+  'my.reset_title': [], 'my.reset_note': [], 'my.reset': [], 'my.reset_title_q': [], 'my.reset_text': [], 'my.reset_ok': [],
+  'tester.title': [], 'tester.tag': [], 'tester.note': [], 'tester.day': [], 'tester.day_sub': [], 'tester.day_done': [], 'tester.pass': [], 'tester.pass_sub': [],
+  'tester.pass_title': [], 'tester.pass_note': [], 'tester.passed': [], 'tester.cards': ['{n}', '{c}'], 'tester.pass_done': ['{name}'],
+  'tester.start_all': [], 'tester.start_all_sub': [], 'tester.start_all_q': [], 'tester.start_all_text': [], 'tester.start_all_ok': [], 'tester.start_all_done': [],
+  'tester.goal': [], 'tester.goal_sub': [], 'tester.goal_done': [], 'tester.reset': [], 'tester.off': [], 'tester.off_done': []
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
 const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'scenario', 'other'];
-const FORMS = ['minutes', 'days', 'sets', 'cards'];
+const FORMS = ['minutes', 'days', 'sets', 'cards', 'scenarios', 'new', 'new_acc'];
 
 // Отпечаток набора: cyrb53 от JSON с ключами по алфавиту (тот же, что в app.js)
 function canonical(v) {

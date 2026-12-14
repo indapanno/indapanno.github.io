@@ -384,6 +384,7 @@
   font-size: 13px; line-height: 1.35; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none;
 }
 .app-trainer .tr-toast-anim { animation: app-trainer-toast 2.6s ease both; }
+.app-trainer .tr-toast-long { animation-duration: 4s; border-radius: 14px; }
 @keyframes app-trainer-toast {
   0% { opacity: 0; transform: translate(-50%, 8px); }
   10%, 85% { opacity: 1; transform: translate(-50%, 0); }
@@ -409,3 +410,24 @@
 /* Подписи частей карточки: «смысл», «облако» — те же слова, что на заглушках лицевой стороны */
 .app-trainer .tr-part { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
 .app-trainer .tr-part-l { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tr-tx2); }
+
+/* --- 1.9: занятие без тупиков --- */
+.app-trainer .tr-ok { color: var(--tr-ok); }
+.app-trainer .tr-row-note { flex-direction: column; gap: 4px; border: 1px solid var(--tr-dash); }
+.app-trainer .tr-row-top { display: flex; justify-content: space-between; gap: 10px; }
+.app-trainer .tr-row-sub { font-size: 12px; line-height: 1.4; color: var(--tr-tx2); }
+.app-trainer .tr-row-sub .tr-link { min-height: 32px; padding: 0 2px; font-size: 12px; }
+.app-trainer .tr-today-next { font-size: 14px; font-weight: 700; line-height: 1.4; }
+.app-trainer .tr-link-row { align-self: flex-start; padding: 0; }
+.app-trainer .tr-done .tr-btn { align-self: stretch; }
+/* Режим тестера */
+.app-trainer .tr-tester { border-style: dashed; border-color: var(--tr-pri); }
+.app-trainer .tr-tester-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-trainer .tr-tester-tag { padding: 3px 8px; border-radius: 999px; background: var(--tr-hl); color: var(--tr-ink); font-size: 11px; font-weight: 700; }
+.app-trainer .tr-tbtn {
+  width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--tr-dash); background: var(--tr-hl); color: var(--tr-tx);
+  font-size: 14px; line-height: 1.35; text-align: left; display: flex; flex-direction: column; gap: 2px;
+}
+.app-trainer .tr-tbtn-sub { font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-tile-done { opacity: 0.75; }
+.app-trainer .tr-tile-done > .tr-ok { flex: none; font-size: 18px; }
