@@ -1,0 +1,51 @@
+name: Trainer reminders
+
+# Напоминания тренажёра различения (колокольчик и «Занятие ждёт»): раз в час уходят тем, у кого время
+# напоминания пришлось на этот час (ТЗ: claude/TZ_trainer.md, «Напоминания»; скрипт .github/scripts/push/remind.js).
+# Ничего не собирает и не коммитит: только читает данные тренажёра и шлёт уведомления через OneSignal.
+on:
+  # Основной запуск — внешний таймер cron-job.org каждый час в :05 (ручной запуск через API, mode=all).
+  # Расписание GitHub — запасное: бывает с опозданием. Двойной рассылки нет: ключ OneSignal одинаков в пределах часа.
+  schedule:
+    - cron: '35 * * * *'
+  # Ручной запуск (Actions → Trainer reminders → Run workflow)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'test — только тестерам; all — всем; none — ничего не отправлять'
+        type: choice
+        options: [test, all, none]
+        default: test
+      hour:
+        description: 'Час UTC 0–23 (пусто — текущий)'
+        required: false
+        default: ''
+
+# Запуски идут по очереди
+concurrency:
+  group: trainer-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run tests
+        run: node .github/scripts/test-push.js
+
+      - name: Send reminders
+        env:
+          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+          PUSH_MODE: ${{ github.event_name == 'schedule' && 'all' || github.event.inputs.mode }}
+          REMIND_HOUR: ${{ github.event.inputs.hour }}
+        run: node .github/scripts/push/remind.js

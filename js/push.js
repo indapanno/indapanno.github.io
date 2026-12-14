@@ -2,7 +2,9 @@
 // карточка «Хотите узнавать о новых публикациях?» в конце статьи.
 // Поставщик подключается модулем js/push-<provider>.js (window.PushProvider, интерфейс — в push-onesignal.js);
 // модуль и SDK поставщика грузятся только по клику или если в этом браузере отмечено «подписан».
-// В браузере хранится только: подписан ли и три галочки (localStorage «push-state»).
+// В браузере хранится только: подписан ли, три галочки и кому ещё нужна подписка (localStorage «push-state»).
+// Подписку могут держать и приложения (напоминания тренажёра): window.SitePush, через ctx.push в app-launcher.js.
+// Тогда «Отключить уведомления» выключает только сводки «Что нового» (метка c = 0), а подписка остаётся.
 // Тестер: открыть любую страницу с ?push-tester=1 (до подписки) — подписка получит тег tester.
 (function () {
   'use strict';
@@ -20,6 +22,7 @@
       enable: 'Включить уведомления', disable: 'Отключить уведомления',
       ask: 'Браузер спросит разрешение — нажмите «Разрешить».',
       busy: 'Подключаем…', saved: 'Сохранено', enabled: 'Готово: уведомления включены.', disabled: 'Уведомления отключены.',
+      disabledKeep: 'Сводки «Что нового» отключены. Напоминания тренажёра остаются — их выключают в самом тренажёре.',
       error: 'Не удалось включить, попробуйте позже.', errorSave: 'Не удалось сохранить, попробуйте позже.',
       oneAtLeast: 'Оставьте хотя бы один пункт.',
       denied: 'Уведомления запрещены в настройках браузера. Чтобы разрешить: значок слева от адреса сайта → Уведомления → Разрешить, затем обновите страницу.',
@@ -35,6 +38,7 @@
       enable: 'เปิดการแจ้งเตือน', disable: 'ปิดการแจ้งเตือน',
       ask: 'เบราว์เซอร์จะขออนุญาต — กด «อนุญาต»',
       busy: 'กำลังเชื่อมต่อ…', saved: 'บันทึกแล้ว', enabled: 'เรียบร้อย: เปิดการแจ้งเตือนแล้ว', disabled: 'ปิดการแจ้งเตือนแล้ว',
+      disabledKeep: 'ปิดการแจ้งเตือน «มีอะไรใหม่» แล้ว การเตือนของแบบฝึกยังเปิดอยู่ ปิดได้ในแบบฝึก',
       error: 'เปิดไม่สำเร็จ โปรดลองอีกครั้งภายหลัง', errorSave: 'บันทึกไม่สำเร็จ โปรดลองอีกครั้งภายหลัง',
       oneAtLeast: 'โปรดเลือกอย่างน้อยหนึ่งหัวข้อ',
       denied: 'การแจ้งเตือนถูกปิดในการตั้งค่าเบราว์เซอร์ หากต้องการเปิด: กดไอคอนทางซ้ายของที่อยู่เว็บ → การแจ้งเตือน → อนุญาต แล้วโหลดหน้าใหม่',
@@ -52,15 +56,24 @@
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   var supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   var iosHint = isIOS && !standalone && !supported;
-  if (!supported && !iosHint) return; // браузер не умеет веб-пуш: колокольчика нет
+  var NONE = { terms: false, bundles: false, publications: false };
+  if (!supported) {
+    // Браузер не умеет веб-пуш: колокольчика нет; приложениям — только что подсказать
+    window.SitePush = { supported: false, iosHint: iosHint, lang: LANG, denied: function () { return false; } };
+    if (!iosHint) return;
+  }
 
   // --- Состояние в браузере ---
   function readState() {
     try {
       var s = JSON.parse(localStorage.getItem('push-state') || 'null');
-      if (s && s.cats) return { subscribed: !!s.subscribed, cats: { terms: s.cats.terms !== false, bundles: s.cats.bundles !== false, publications: s.cats.publications !== false } };
+      if (s && s.cats) return {
+        subscribed: !!s.subscribed,
+        cats: { terms: s.cats.terms !== false, bundles: s.cats.bundles !== false, publications: s.cats.publications !== false },
+        keep: Array.isArray(s.keep) ? s.keep.filter(function (x) { return typeof x === 'string' && x; }) : []
+      };
     } catch (e) { /* нет хранилища или повреждено — по умолчанию */ }
-    return { subscribed: false, cats: { terms: true, bundles: true, publications: true } };
+    return { subscribed: false, cats: { terms: true, bundles: true, publications: true }, keep: [] };
   }
   function saveState() {
     try { localStorage.setItem('push-state', JSON.stringify(state)); } catch (e) { /* без хранилища работает до перезагрузки */ }
@@ -83,6 +96,43 @@
     });
     return providerReady;
   }
+
+  // --- Подписка для приложений (тренажёр): держать, менять метки, отпустить ---
+  if (supported) {
+    var keepFeature = function (name, on) {
+      var i = state.keep.indexOf(name);
+      if (on && i === -1) state.keep.push(name);
+      if (!on && i !== -1) state.keep.splice(i, 1);
+      saveState();
+    };
+    window.SitePush = {
+      supported: true, iosHint: false, lang: LANG,
+      denied: function () { return denied(); },
+      // Подписан ли этот браузер у поставщика (неважно, ради сводок или приложения)
+      status: function () { return provider().then(function (p) { return p.status(); }); },
+      // Держать подписку ради приложения name и записать его метки; при необходимости — спросить разрешение
+      keep: function (name, tags) {
+        return provider().then(function (p) {
+          return p.status().then(function (s) {
+            if (s.subscribed) return null;
+            return p.subscribe(LANG, state.subscribed ? state.cats : NONE);
+          }).then(function () { keepFeature(name, true); return p.addTags(tags); });
+        });
+      },
+      setTags: function (tags) { return provider().then(function (p) { return p.addTags(tags); }); },
+      removeTags: function (keys) { return provider().then(function (p) { return p.removeTags(keys); }); },
+      // Приложению подписка больше не нужна: убрать его метки; если и сводки выключены — отписать браузер
+      release: function (name, keys) {
+        return provider().then(function (p) {
+          return p.removeTags(keys).then(function () {
+            keepFeature(name, false);
+            if (!state.subscribed && !state.keep.length) return p.unsubscribe();
+          });
+        });
+      }
+    };
+  }
+  if (!supported && !iosHint) return;
 
   // --- Колокольчик ---
   var header = document.querySelector('.site-header');
@@ -180,8 +230,9 @@
         render(denied() ? '' : T.error);
       });
     } else {
-      provider().then(function (p) { return p.unsubscribe(); }).then(function () {
-        state.subscribed = false; saveState(); paintBell(); render(T.disabled, true);
+      var keepOn = state.keep.length > 0;
+      provider().then(function (p) { return keepOn ? p.setCategories(LANG, NONE) : p.unsubscribe(); }).then(function () {
+        state.subscribed = false; saveState(); paintBell(); render(keepOn ? T.disabledKeep : T.disabled, true);
         var b = card.querySelector('.push-btn'); if (b) b.focus();
       }, function () {
         btn.disabled = false; setStatus(T.errorSave);
@@ -211,11 +262,11 @@
   paintBell();
 
   // --- Сверка с поставщиком у тех, кто отмечен «подписан» ---
-  if (state.subscribed) {
-    if (denied()) { state.subscribed = false; saveState(); paintBell(); }
+  if (state.subscribed || state.keep.length) {
+    if (denied()) { state.subscribed = false; state.keep = []; saveState(); paintBell(); }
     else if (supported) {
       provider().then(function (p) { return p.status(); }).then(function (s) {
-        if (!s.subscribed) { state.subscribed = false; saveState(); paintBell(); if (!card.hidden) render(); }
+        if (!s.subscribed) { state.subscribed = false; state.keep = []; saveState(); paintBell(); if (!card.hidden) render(); }
       }, function () { /* поставщик недоступен — оставляем как есть */ });
     }
   }

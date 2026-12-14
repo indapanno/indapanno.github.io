@@ -1,7 +1,9 @@
 'use strict';
 // Рассылка пушей по сводке за день (ТЗ push_TZ.md, разделы 5, 8, 9).
-// Подписчики делятся на 7 групп по точному совпадению тегов c_terms / c_bundles / c_publications
-// (комбинации трёх галочек) — каждый получает ровно одно уведомление со своим текстом.
+// Подписчики делятся на 7 групп по метке c — сумме галочек (термины 1, связки 2, публикации 4; 0 — сводки
+// выключены, подписка держится ради напоминаний тренажёра) — каждый получает ровно одно уведомление со своим текстом.
+// Переход: у кого ещё старые три метки c_terms / c_bundles / c_publications (метки c нет), попадает в ту же
+// группу по ним — вторая ветка фильтра (OR). Её можно убрать, когда все подписчики заходили на сайт после перехода.
 // Защита от повторов: отметка sent в данных сводки + ключ идемпотентности OneSignal
 // (одинаковый при повторе: OneSignal не отправит ту же группу дважды; «повторить» дошлёт недошедшие).
 // В тестовом режиме ключ уникален для каждого запуска (nonce): тест можно повторять сколько угодно.
@@ -48,9 +50,11 @@ function planSends(digest, lang, opts) {
     CATS.forEach((k, i) => { categories[k] = !!(mask & (1 << i)); });
     const m = message(digest, lang, categories);
     if (!m) continue;
-    const filters = [{ field: 'tag', key: 'lang', relation: '=', value: lang }]
-      .concat(CATS.map(k => ({ field: 'tag', key: 'c_' + k, relation: '=', value: categories[k] ? '1' : '0' })));
-    if (test) filters.push({ field: 'tag', key: 'tester', relation: '=', value: '1' });
+    const common = [{ field: 'tag', key: 'lang', relation: '=', value: lang }];
+    if (test) common.push({ field: 'tag', key: 'tester', relation: '=', value: '1' });
+    const filters = common.concat([{ field: 'tag', key: 'c', relation: '=', value: String(mask) }], [{ operator: 'OR' }], common,
+      [{ field: 'tag', key: 'c', relation: 'not_exists' }],
+      CATS.map(k => ({ field: 'tag', key: 'c_' + k, relation: '=', value: categories[k] ? '1' : '0' })));
     const combo = CATS.map(k => (categories[k] ? 1 : 0)).join('');
     plan.push({
       lang, categories, title: m.title, body: m.body, url: m.url, tag: topicOf(digest.date, lang, nonce), test, filters,
@@ -109,7 +113,7 @@ function latestDigestDate(root, lang) {
   return dates.length ? dates[dates.length - 1] : null;
 }
 
-module.exports = { planSends, run, providerName, uuidFrom, latestDigestDate };
+module.exports = { planSends, run, providerName, uuidFrom, latestDigestDate, readConfig, defaultProvider, REPO_ROOT };
 
 if (require.main === module) {
   const { todayIn } = require('../build-news.js');

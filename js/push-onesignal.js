@@ -4,13 +4,33 @@
 //   subscribe(lang, categories) — спросить разрешение, подписать, записать теги
 //   unsubscribe()
 //   setCategories(lang, categories) — обновить теги
+//   addTags(tags) / removeTags(keys) — свои метки приложений (напоминания тренажёра)
 // categories = { terms: bool, bundles: bool, publications: bool }.
-// Теги поставщика: lang (ru|thai), c_terms / c_bundles / c_publications ('1'|'0'), tester ('1' — только у тестеров).
+// Метки поставщика (на бесплатном плане OneSignal — не больше 6 у подписчика):
+//   lang (ru|thai); c — «Что нового»: число 1–7, сумма галочек (термины 1, связки 2, публикации 4), 0 — сводки выключены;
+//   tester ('1' — только у тестеров); b, r, g — напоминания тренажёра (см. publications/apps/trainer/app.js).
+// Раньше галочки хранились тремя метками c_terms / c_bundles / c_publications: при первой загрузке SDK
+// у подписанного они заменяются одной меткой c (переход на новую схему).
 // SDK OneSignal грузится только при первом вызове (клик по колокольчику или «подписан» в этом браузере).
 (function () {
   'use strict';
   var SDK_URL = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+  var OLD = ['c_terms', 'c_bundles', 'c_publications'];
   var ready = null;
+
+  function mask(c) { return (c.terms ? 1 : 0) + (c.bundles ? 2 : 0) + (c.publications ? 4 : 0); }
+
+  // Старые три метки → одна c (только у подписанного; ошибка не мешает работе)
+  function migrate(OneSignal) {
+    try {
+      if (!OneSignal.User.PushSubscription.optedIn) return Promise.resolve();
+      return Promise.resolve(OneSignal.User.getTags()).then(function (t) {
+        if (!t || !('c_terms' in t || 'c_bundles' in t || 'c_publications' in t)) return;
+        var c = String(mask({ terms: t.c_terms === '1', bundles: t.c_bundles === '1', publications: t.c_publications === '1' }));
+        return Promise.resolve(OneSignal.User.removeTags(OLD)).then(function () { return OneSignal.User.addTags({ c: c }); });
+      }).catch(function () { /* повторим при следующей загрузке */ });
+    } catch (e) { return Promise.resolve(); }
+  }
 
   function load() {
     if (ready) return ready;
@@ -24,7 +44,7 @@
           autoResubscribe: true,
           notifyButton: { enable: false },
           welcomeNotification: { disable: true }
-        }).then(function () { resolve(OneSignal); }, reject);
+        }).then(function () { return migrate(OneSignal); }).then(function () { resolve(OneSignal); }, reject);
       });
       var s = document.createElement('script');
       s.src = SDK_URL;
@@ -37,7 +57,7 @@
   }
 
   function tags(lang, c) {
-    var t = { lang: lang, c_terms: c.terms ? '1' : '0', c_bundles: c.bundles ? '1' : '0', c_publications: c.publications ? '1' : '0' };
+    var t = { lang: lang, c: String(mask(c)) };
     try { if (localStorage.getItem('push-tester') === '1') t.tester = '1'; } catch (e) { /* без хранилища — не тестер */ }
     return t;
   }
@@ -61,6 +81,12 @@
     },
     setCategories: function (lang, categories) {
       return load().then(function (OneSignal) { return OneSignal.User.addTags(tags(lang, categories)); });
+    },
+    addTags: function (t) {
+      return load().then(function (OneSignal) { return OneSignal.User.addTags(t); });
+    },
+    removeTags: function (keys) {
+      return load().then(function (OneSignal) { return OneSignal.User.removeTags(keys); });
     }
   };
 })();

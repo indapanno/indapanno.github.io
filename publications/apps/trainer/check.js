@@ -47,6 +47,11 @@ const UI = {
   'bell.unsure': [], 'bell.skip': [], 'bell.save': [], 'bell.saved': [], 'bell.history': [], 'bell.week': [], 'bell.month': [], 'bell.empty': [],
   'bell.noticed': [], 'bell.top': ['{q}', '{a}', '{n}', '{t}'], 'bell.when': ['{a}', '{part}'], 'bell.store_note': [],
   'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': [],
+  'remind.bell_title': [], 'remind.bell_note': [], 'remind.times': [], 'remind.window': [], 'remind.from': [], 'remind.to': [],
+  'remind.study_title': [], 'remind.study_note': [], 'remind.at': [], 'remind.hour': ['{h}'], 'remind.on': [], 'remind.off': [],
+  'remind.ask': [], 'remind.busy': [], 'remind.error': [], 'remind.bell_on': [], 'remind.bell_off': [], 'remind.study_on': [], 'remind.study_off': [],
+  'remind.saved': [], 'remind.lost': [], 'remind.foot': [], 'remind.ios': [], 'remind.unsupported': [], 'remind.denied': [],
+  'remind.push.bell_title': [], 'remind.push.bell_body': [], 'remind.push.study_title': [], 'remind.push.study_body': [],
   'my.official': [], 'my.extra_title': [], 'my.extra_note': [], 'my.extra_add': [], 'my.extra_added': [], 'my.extra_update': [],
   'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}'],
   'my.reset_title': [], 'my.reset_note': [], 'my.reset': [], 'my.reset_title_q': [], 'my.reset_text': [], 'my.reset_ok': []

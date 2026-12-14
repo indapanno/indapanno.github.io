@@ -1,6 +1,6 @@
 'use strict';
 // Модуль рассылки OneSignal (ТЗ push_TZ.md, раздел 8): send(msg, { appId, apiKey, fetch }).
-// msg = { title, body, url, tag, filters, idempotencyKey, ... } — из send.js (planSends).
+// msg = { title, body, url, tag, filters, idempotencyKey, sendAfter?, ... } — из send.js (planSends) и remind.js (planReminders).
 // Ключ REST API — только из секрета GitHub ONESIGNAL_REST_API_KEY.
 const cfg = require('../site-config.js');
 
@@ -11,7 +11,7 @@ const BADGE = cfg.absUrl('/img/badge-72.png');
 const NO_RECIPIENTS = /not subscribed|no recipients|no subscribers/i;
 
 function buildRequest(msg, opts) {
-  return {
+  const req = {
     url: ENDPOINT,
     method: 'POST',
     headers: { Authorization: 'Key ' + opts.apiKey, 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' },
@@ -29,6 +29,9 @@ function buildRequest(msg, opts) {
       idempotency_key: msg.idempotencyKey
     }
   };
+  // Отложенная отправка (напоминания тренажёра: случайная минута внутри часа)
+  if (msg.sendAfter) req.body.send_after = msg.sendAfter;
+  return req;
 }
 
 async function send(msg, opts) {

@@ -99,6 +99,9 @@ check('app-launcher.js: контекст приложения (lang, data, stora
 check('app-launcher.js: события GoatCounter app/<имя>/<событие>, запуск — launch', l.includes("'app/' + name + '/' + event") && l.includes("track(name, 'launch')"));
 check('app-launcher.js: монтирование в try/catch, экран ошибки своими силами', /try\s*\{\s*current\.instance\s*=\s*def\.mount/.test(l) && l.includes('showError'));
 check('app-launcher.js: тексты ошибки и частного режима на двух языках', l.includes('Не удалось открыть тренажёр') && l.includes('เปิดแบบฝึกไม่สำเร็จ') && l.includes('Прогресс не сохранится') && l.includes('max.ru/channel_buddhism') && l.includes('line.me/ti/g2/'));
+check('app-launcher.js: прямая ссылка #app-<имя>[/<экран>] открывает приложение (hashchange), метка убирается из адреса',
+  l.includes('hashchange') && l.includes('#app-') && l.includes('replaceState') && l.includes('ctx0.route') && l.includes('instance.route'));
+check('app-launcher.js: подписка на уведомления для приложений — ctx.push() (window.SitePush)', /push:\s*function\s*\(\)\s*\{\s*return window\.SitePush \|\| null;/.test(l));
 check('app-launcher.js: подписи кнопки «Запустить» / «Продолжить» на двух языках', l.includes('Запустить') && l.includes('Продолжить') && l.includes('เริ่ม') && l.includes('ทำต่อ'));
 const lcss = read('css/app-launcher.css') || '';
 check('app-launcher.css: окно на весь экран без vh (position: fixed; inset: 0)', /\.app-dialog\s*\{[^}]*position:\s*fixed[^}]*inset:\s*0/.test(lcss) && !/\.app-dialog\s*\{[^}]*\bvh\b/.test(lcss));

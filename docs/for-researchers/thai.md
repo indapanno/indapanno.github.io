@@ -13,7 +13,7 @@
 - การตรวจสอบข้อมูล: JSON Schema (draft-07) + ตัวตรวจสอบฝั่งไคลเอนต์ที่ไม่ต้องพึ่ง library ภายนอก
 - สถิติผู้เข้าชม: GoatCounter (ตัวนับภายนอก ไม่ใช้ cookies)
 - ข้อมูลส่วนตัวของผู้อ่าน: เครื่องหมาย «เรียนแล้ว / ยังไม่ได้เรียน» เก็บใน `localStorage` ของเบราว์เซอร์เท่านั้น ไม่ส่งไปยังเซิร์ฟเวอร์ (ดูหัวข้อ «การทำเครื่องหมาย «เรียนแล้ว» และหน้า «ความคืบหน้าของฉัน»»)
-- การแจ้งเตือน: web push ผ่าน OneSignal (เปลี่ยนผู้ให้บริการได้) ตามความสมัครใจของผู้อ่าน ผู้ให้บริการเก็บเพียงภาษาและช่องเลือกหัวข้อสามช่อง (ดู «มีอะไรใหม่ และการแจ้งเตือน»)
+- การแจ้งเตือน: web push ผ่าน OneSignal (เปลี่ยนผู้ให้บริการได้) ตามความสมัครใจของผู้อ่าน ผู้ให้บริการเก็บเพียงแท็ก: ภาษา หัวข้อที่เลือก และหากผู้อ่านเปิดการเตือนของแบบฝึก — เวลาของการเตือน (ดู «มีอะไรใหม่ และการแจ้งเตือน»)
 
 ## โครงสร้าง repository
 
@@ -146,11 +146,12 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/test-indexnow.js   # ชุดทดสอบ indexnow.js
 ├── scripts/build-news.js      # «มีอะไรใหม่»: สรุป หน้า new/ และ sitemap_news.xml
 ├── scripts/test-news.js       # ชุดทดสอบของ build-news.js
-├── scripts/push/              # การส่งการแจ้งเตือน: send.js, text.js (ข้อความ), onesignal.js (ผู้ให้บริการ)
+├── scripts/push/              # การส่งการแจ้งเตือน: send.js, text.js (ข้อความ), onesignal.js (ผู้ให้บริการ), remind.js (การเตือนของแบบฝึก)
 ├── scripts/test-push.js       # ชุดทดสอบการส่ง (จำลองเครือข่าย)
 └── workflows/
     ├── build-terms.yml        # trigger: push เข้า json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js หรือสั่งด้วยมือ (Actions → Build terms → Run workflow)
     ├── build-bundles.yml      # trigger: push เข้า _src/bundle/**, build-bundles.js, site-config.js และหลัง build คำศัพท์
+    ├── remind.yml             # การเตือนของแบบฝึกทุกชั่วโมง: ตัวตั้งเวลา cron-job.org (:05) + ตารางเวลาสำรองของ GitHub (:35) สั่งด้วยมือได้ (mode, hour)
     ├── news.yml               # 19:00 ตามเวลามอสโก (ru) และกรุงเทพฯ (thai): ตัวตั้งเวลา cron-job.org + ตารางเวลาสำรองของ GitHub (สรุป + แจ้งเตือน) สั่งด้วยมือได้; push เข้า _src/news/template/**, build-news.js, test-news.js, site-config.js — build เฉพาะหน้า
     └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
 ```
@@ -481,7 +482,7 @@ Node) ผ่านการเทียบผลกับ library อ้าง�
 - ไฟล์: `publications/apps/<ชื่อ>/` — `app.json` (`name`, `version`, `title` และ `description` ตามภาษา, `langs`, `nojs` ไม่บังคับ — ข้อความเมื่อไม่มี JavaScript), `app.js`, `app.css`, `data_<ภาษา>.json` (`app`, `lang`, `version` และข้อมูลของแอป), `check.js` ไม่บังคับ ใน `publications/apps/` ไม่มีไฟล์ `.md` เพราะ `_config.yml` จะทำให้ GitHub Pages เปิดเป็นหน้าเว็บ คำอธิบายและเวอร์ชันของแอปอยู่ใน `docs/apps/<ชื่อ>.md`
 - build: ตรวจไฟล์ `app.json` และฟิลด์ร่วมของข้อมูล (ชื่อ ภาษา เวอร์ชันตรงกับ `app.json`) กฎของข้อมูลแอปตรวจด้วยฟังก์ชันใน `check.js` ของแอป (`module.exports = (data, { lang, all }) => [รายการปัญหา]`, `all` คือข้อมูลทุกภาษา) แล้วแสดงการ์ด (ชื่อและคำอธิบายจาก `app.json` ตามภาษาบทความ บรรทัดความคืบหน้า ปุ่ม «เริ่ม» / «Запустить» ถ้าไม่มี JavaScript แสดง «แอปนี้ต้องเปิด JavaScript» หรือ `nojs`) ฝังข้อมูลใน `<script type="application/json" data-app-data="<ชื่อ>">` (escape «<») และเชื่อม `css/app-launcher.css`, `js/app-launcher.js` และไฟล์ของแอป (`?v=<เวอร์ชัน>`) **เฉพาะ** บทความที่มีแอป แอปใหม่ไม่ต้องแก้ build
 - การเปิด (`js/app-launcher.js`): กดปุ่มแล้วเปิด `<dialog>` เต็มจอ (`position: fixed; inset: 0` ไม่ใช้ `vh`) ล็อกการเลื่อนบทความ และ mount แอป ปิดด้วยปุ่มของแอป Esc หรือปุ่ม «ย้อนกลับ» ของเบราว์เซอร์ โฟกัสกลับไปที่ปุ่มของการ์ด ถ้าแอปโหลดไม่ได้หรือล่ม จะแสดงหน้าข้อผิดพลาด («เกิดอะไรขึ้น» และ «ทำอะไรได้» ช่องทางติดต่อ: ช่องในแอป Max / OpenChat ใน LINE) บทความยังอยู่ครบ ถ้าใช้ `localStorage` ไม่ได้ (โหมดส่วนตัว) จะมีแถบ «ความคืบหน้าจะไม่ถูกบันทึก…» และแอปทำงานโดยไม่บันทึก
-- สัญญาของแอป: `window.PubApps.register('<ชื่อ>', { mount(root, ctx) { … return { unmount() {} }; }, status(ctx), cardIcon(ctx) })` — `status` (ไม่บังคับ) คืน `{ text, started }` สำหรับบรรทัดความคืบหน้าและปุ่ม «ทำต่อ» บนการ์ด `cardIcon` (ไม่บังคับ) คืน element ไอคอนของการ์ด `ctx` = `{ name, lang, data, version, storage: { available, get, set, remove }, num(n), reducedMotion, close(), track(event), reportError(err), rereadArticle() }` — `storage` คือ `localStorage` ที่มีคำนำหน้า `terms-app:<ชื่อ>:` (ค่าเป็น JSON) `track('done')` → event ของ GoatCounter `app/<ชื่อ>/done` การเปิดนับโดย launcher (`app/<ชื่อ>/launch`) `num` แสดงตัวเลขไทยในบทความภาษาไทย `rereadArticle` ปิดหน้าต่างและเลื่อนหน้ากลับไปด้านบน ที่ราก (`.app-<ชื่อ>`) ของแอป launcher ใส่แอตทริบิวต์ `data-app-theme` (`light` หรือ `dark`) ตามธีมของเว็บไซต์ สไตล์ธีมสว่างจึงเขียนเป็น `.app-<ชื่อ>[data-app-theme="light"]` คำอธิบายและเวอร์ชันของแต่ละแอปอยู่ใน `docs/apps/<ชื่อ>.md`
+- สัญญาของแอป: `window.PubApps.register('<ชื่อ>', { mount(root, ctx) { … return { unmount() {} }; }, status(ctx), cardIcon(ctx) })` — `status` (ไม่บังคับ) คืน `{ text, started }` สำหรับบรรทัดความคืบหน้าและปุ่ม «ทำต่อ» บนการ์ด `cardIcon` (ไม่บังคับ) คืน element ไอคอนของการ์ด `ctx` = `{ name, lang, data, version, storage: { available, get, set, remove }, num(n), reducedMotion, route, push(), close(), track(event), reportError(err), rereadArticle() }` (`route` — หน้าจอจากลิงก์ตรง `#app-<ชื่อ>/<หน้าจอ>`, `push()` — การสมัครรับแจ้งเตือนของเว็บไซต์ หรือ `null`) — `storage` คือ `localStorage` ที่มีคำนำหน้า `terms-app:<ชื่อ>:` (ค่าเป็น JSON) `track('done')` → event ของ GoatCounter `app/<ชื่อ>/done` การเปิดนับโดย launcher (`app/<ชื่อ>/launch`) `num` แสดงตัวเลขไทยในบทความภาษาไทย `rereadArticle` ปิดหน้าต่างและเลื่อนหน้ากลับไปด้านบน ที่ราก (`.app-<ชื่อ>`) ของแอป launcher ใส่แอตทริบิวต์ `data-app-theme` (`light` หรือ `dark`) ตามธีมของเว็บไซต์ สไตล์ธีมสว่างจึงเขียนเป็น `.app-<ชื่อ>[data-app-theme="light"]` คำอธิบายและเวอร์ชันของแต่ละแอปอยู่ใน `docs/apps/<ชื่อ>.md`
 - กฎของทุกแอป (ตรวจโดย `test-widgets.js`): ทุกกฎใน `app.css` ขึ้นต้นด้วย `.app-<ชื่อ>` (ชื่อ `@keyframes` ขึ้นต้นด้วย `app-<ชื่อ>`) ใน `app.js` ไม่มี `fetch`, `XMLHttpRequest`, `WebSocket`, `import`, ที่อยู่ภายนอก, `eval`, `innerHTML` และไม่ใช้ `localStorage` ตรง ๆ (ใช้ `ctx.storage` เท่านั้น) และผ่าน `node --check`
 
 **การ์ดบทความ** ดึงภาพปก ชื่อเรื่อง และคำโปรยจาก JSON ของบทความที่อ้างถึง (`data-publication` คือชื่อบทความ) และหน้าตาเหมือนการ์ดในหน้ารายการ ใช้ได้เฉพาะบทความภาษาเดียวกับบทความนี้ ใส่ได้หลายการ์ด wrapper ต้องว่าง
@@ -627,8 +628,12 @@ service worker ของผู้ให้บริการคือ `OneSignal
   หากการอนุญาตถูกปิด — อธิบายวิธีเปิด
 - ภาษาของการสมัครคือภาษาของหน้า (`<html lang>`) อุปกรณ์หนึ่งรับสรุปได้ภาษาเดียว
 - ความเป็นส่วนตัวและความเร็ว: สคริปต์ของผู้ให้บริการโหลดเฉพาะเมื่อกด «เปิดการแจ้งเตือน» หรือสำหรับผู้ที่ถูกบันทึกว่าสมัครแล้ว (เพื่อตรวจสถานะ)
-  ในเบราว์เซอร์ (`localStorage` `push-state`) เก็บเพียง «สมัครแล้ว» และช่องเลือกสามช่อง ที่ผู้ให้บริการเก็บเพียงแท็ก:
-  `lang`, `c_terms`, `c_bundles`, `c_publications` (`1`/`0`) และ `tester` = `1` สำหรับผู้ทดสอบ ไม่มีชื่อหรืออีเมล
+  ในเบราว์เซอร์ (`localStorage` `push-state`) เก็บเพียง «สมัครแล้ว» ช่องเลือกสามช่อง และ `keep` (แอปที่ต้องการการสมัคร เช่น `trainer`)
+  ที่ผู้ให้บริการเก็บเพียงแท็ก (แผนฟรีของ OneSignal ไม่เกิน 6 แท็กต่อผู้สมัคร): `lang`; `c` — ผลรวมของช่องเลือก
+  (คำศัพท์ 1, ชุดเนื้อหา 2, บทความ 4; `0` — ปิดสรุป แต่ยังสมัครไว้เพื่อการเตือนของแบบฝึก); `tester` = `1` สำหรับผู้ทดสอบ;
+  การเตือนของแบบฝึก — `b`, `r`, `g` ไม่มีชื่อหรืออีเมล แท็กเดิม `c_terms` / `c_bundles` / `c_publications` ถูกแทนด้วย `c`
+  เมื่อโหลดสคริปต์ของผู้ให้บริการครั้งแรก
+- «ปิดการแจ้งเตือน» ขณะเปิดการเตือนของแบบฝึกไว้ จะปิดเฉพาะสรุป (`c` = `0`) การสมัครยังอยู่ การเตือนปิดได้ในแบบฝึก
 - ไอคอน: `img/icon-192.png`, `icon-512.png` (manifest และไอคอนการแจ้งเตือน), `apple-touch-icon.png`,
   `badge-72.png` (เงาสีขาวสำหรับแถบสถานะ Android) ต้นฉบับคือ `img/icon.svg`
 
@@ -637,7 +642,7 @@ service worker ของผู้ให้บริการคือ `OneSignal
   «บทความใหม่: “…”» — «และอีก คำศัพท์ ๑๒ คำ»; «คำศัพท์ใหม่ ๑๒ คำ» — «ทุกข์, สมุทัย, นิโรธ และอีก ๙ คำ»
   หัวเรื่องไม่เกิน 60 เนื้อความไม่เกิน 120 ตัวอักษร ตัดตามคำพร้อม «…» ผู้อ่านได้รับข้อความเฉพาะหัวข้อที่ตนเลือก
   หากในสรุปไม่มีหัวข้อของเขา — ไม่ส่งถึงเขา คลิก: มีรายการเดียว — ไปที่รายการนั้นทันที มิฉะนั้น — หน้าสรุป
-- ผู้สมัครแบ่งเป็น 7 กลุ่มตามแท็ก `c_*` ที่ตรงกันพอดี (การผสมของช่องเลือกสามช่อง) แต่ละกลุ่มได้ข้อความของตน
+- ผู้สมัครแบ่งเป็น 7 กลุ่มตามแท็ก `c` (การผสมของช่องเลือกสามช่อง; ผู้ที่ยังมีแท็กเดิม `c_*` และไม่มี `c` อยู่ในกลุ่มเดียวกันตามแท็กเดิม — กิ่งที่สองของตัวกรอง OR) แต่ละกลุ่มได้ข้อความของตน
   ผู้สมัครแต่ละคนได้รับการแจ้งเตือนเพียงหนึ่งครั้ง แท็ก `news-<ภาษา>`: การแจ้งเตือนใหม่แทนที่อันเก่าที่ยังไม่อ่าน
 - ผู้ให้บริการ — `push/onesignal.js` (OneSignal REST API) คีย์อยู่เฉพาะใน secret ของ GitHub
   `ONESIGNAL_REST_API_KEY` ไม่อยู่ใน repository คำตอบ «ไม่มีผู้สมัครในกลุ่ม» ไม่ถือเป็นข้อผิดพลาด
@@ -665,8 +670,14 @@ service worker ของผู้ให้บริการคือ `OneSignal
 สำหรับเว็บไซต์ที่เปิดจากหน้าจอโฮมบน iPhone (มีที่เก็บข้อมูลแยก) เพิ่มแท็ก `tester` = `1` ด้วยมือใน OneSignal ได้ง่ายกว่า
 (Audience → ผู้ใช้ → Data tags)
 
+**การเตือนของแบบฝึก** (แบบฝึกแยกแยะ ตอนนี้มีเฉพาะภาษารัสเซีย) ในหน้าจอ «การฝึก» มี «ระฆัง» (วันละ 1–3 ครั้งในเวลาสุ่มภายในช่วงเวลา)
+และ «เตือนการฝึก» (ในชั่วโมงที่เลือก เฉพาะเมื่อวันนี้ยังฝึกไม่ถึงขั้นต่ำ) แบบฝึกใช้การสมัครร่วมกับ «มีอะไรใหม่» ผ่าน `ctx.push()` → `window.SitePush`
+แท็ก (ชั่วโมงเป็น UTC): `b` — ระฆัง «ภาษา.ชั่วโมงแรก.ระยะห่าง.จำนวนครั้ง»; `r` — ชั่วโมงเตือนการฝึก; `g` — ขั้นต่ำวันนี้ทำแล้วถึงเมื่อใด (วินาที Unix, `0` — ยังไม่ทำ)
+การส่ง — `.github/scripts/push/remind.js` ทุกชั่วโมง ลิงก์ในการแจ้งเตือนเปิดหน้าจอที่ต้องการทันที (`#app-trainer/bell`, `#app-trainer/study`)
+workflow — `.github/workflows/remind.yml` (cron-job.org ทุกชั่วโมงที่ :05 + สำรอง GitHub ที่ :35)
+
 **การเปลี่ยนผู้ให้บริการ** ส่วนติดต่อร่วมบนหน้าเว็บคือ `window.PushProvider` (`status`, `subscribe`,
-`unsubscribe`, `setCategories`) ส่วนการส่งคือ `send(msg, opts)` ของโมดูล `push/<ผู้ให้บริการ>.js`
+`unsubscribe`, `setCategories`, `addTags`, `removeTags`) ส่วนการส่งคือ `send(msg, opts)` ของโมดูล `push/<ผู้ให้บริการ>.js`
 การย้ายไปใช้เซิร์ฟเวอร์ของตนเอง (Cloudflare Worker แผนฟรี): Worker เพียงรับและเก็บการสมัคร (KV) การส่งทำโดย GitHub Actions
 (Worker จำกัด CPU 10 มิลลิวินาทีต่อคำขอ) สิ่งที่เปลี่ยน: `provider` ใน `js/push-config.js`, `js/push-worker.js` ใหม่,
 `push/worker.js` และ service worker ของตนเอง การสมัครไม่ย้ายไปยังผู้ให้บริการใหม่: ผู้อ่านจะสมัครใหม่อัตโนมัติเมื่อเข้าเว็บไซต์ครั้งถัดไป

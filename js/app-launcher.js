@@ -7,6 +7,10 @@
 // «Назад» браузера), хранит данные приложения в localStorage с приставкой terms-app:<имя>:,
 // отправляет события в GoatCounter и показывает экран ошибки своими силами, если приложение
 // не загрузилось или упало. Статья при этом остаётся целой.
+// Прямая ссылка: адрес страницы с #app-<имя> или #app-<имя>/<экран> сразу открывает приложение
+// (так ведут уведомления: #app-trainer/bell); экран приходит приложению в ctx.route, а если окно
+// уже открыто — в instance.route(экран). Метка тут же убирается из адреса.
+// ctx.push() — подписка на уведомления сайта (window.SitePush из js/push.js) или null.
 (function () {
   'use strict';
 
@@ -127,6 +131,7 @@
       version: card.getAttribute('data-app-version') || '',
       storage: makeStorage(name),
       num: function (n) { return num(n, lang); },
+      push: function () { return window.SitePush || null; },
       reducedMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     };
   }
@@ -265,6 +270,8 @@
   }
 
   window.addEventListener('popstate', function (e) {
+    // Переход по прямой ссылке #app-… (уведомление при открытой странице) — это не «Назад»: его разберёт hashchange
+    if (LINK_RE.test(window.location.hash || '')) return;
     if (current && current.pushed) { current.pushed = false; close(); return; }
     // «Вперёд» на запись уже закрытого приложения (свайп от края экрана): сразу назад, страница остаётся на месте
     if (!current && e.state && e.state.pubApp) history.back();
@@ -285,10 +292,11 @@
   document.addEventListener('pointerdown', function () { if (current && (!current.dlg.isConnected || !current.dlg.open)) reconcile(); }, true);
   window.addEventListener('focus', function () { if (current && !current.dlg.open) reconcile(); });
 
-  function open(card) {
+  function open(card, route) {
     if (current) reconcile();
     if (current) return;
     var ctx0 = baseCtx(card);
+    ctx0.route = route || '';
     var name = ctx0.name;
     var s = STR[ctx0.lang] || STR.ru;
 
@@ -337,6 +345,26 @@
     }
   }
 
+  // --- Прямая ссылка #app-<имя>[/<экран>] ---
+  var LINK_RE = /^#app-([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/([a-z0-9-]+))?$/;
+  function openFromHash() {
+    var m = LINK_RE.exec(window.location.hash || '');
+    if (!m) return;
+    var card = document.querySelector('.app-card[data-app="' + m[1] + '"]');
+    if (!card || card.getAttribute('data-app-ready') !== '1') return;
+    // Метку — из адреса: обновление страницы не откроет приложение снова, «Назад» не вернёт к ней
+    try { history.replaceState(history.state, '', window.location.pathname + window.location.search); } catch (e) { /* ничего */ }
+    var route = m[2] || '';
+    if (current) {
+      if (current.name === m[1] && current.instance && typeof current.instance.route === 'function') {
+        try { current.instance.route(route); } catch (err) { showError(err); }
+      }
+      return;
+    }
+    open(card, route);
+  }
+  window.addEventListener('hashchange', openFromHash);
+
   document.addEventListener('DOMContentLoaded', function () {
     var cards = Array.prototype.slice.call(document.querySelectorAll('.app-card[data-app]'));
     cards.forEach(function (card) {
@@ -350,6 +378,8 @@
       updateCard(card);
       var btn = card.querySelector('.app-card-btn');
       if (btn) btn.addEventListener('click', function () { open(card); });
+      card.setAttribute('data-app-ready', '1');
     });
+    openFromHash();
   });
 })();

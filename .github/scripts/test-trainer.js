@@ -239,5 +239,50 @@ const ev = new Date(2026, 11, 10, 19, 0).getTime(), mo = new Date(2026, 11, 10, 
 const bs = E.bellSummary([{ t: ev, a: { r: 'dosa', d: 'mano' } }, { t: ev, a: { r: 'dosa' } }, { t: mo, a: { r: 'lobha' } }, { t: 1, a: { r: 'dosa' } }, { bad: 1 }], 1000);
 check('сводка колокольчика: считает за период, по ответам и частям суток', bs.total === 3 && bs.q.r.dosa === 2 && bs.q.r.lobha === 1 && bs.when.r.dosa.evening === 2 && bs.q.d.mano === 1, JSON.stringify(bs));
 
+// --- Напоминания: метки тренажёра и рассылка remind.js понимают друг друга ---
+{
+  const R = require(path.join(__dirname, 'push', 'remind.js'));
+  const def0 = E.cleanRem(null);
+  check('напоминания по умолчанию выключены: колокольчик 2 раза 9–21, занятие в 19', !def0.bell.on && !def0.study.on && def0.bell.n === 2 && def0.bell.from === 9 && def0.bell.to === 21 && def0.study.hour === 19, JSON.stringify(def0));
+  const junk = E.cleanRem({ bell: { on: 'yes', n: 7, from: 3, to: 30 }, study: { on: true, hour: 2 } });
+  check('напоминания: мусор из хранилища заменяется значениями по умолчанию', junk.bell.on === false && junk.bell.n === 2 && junk.bell.from === 9 && junk.bell.to === 21 && junk.study.on === true && junk.study.hour === 19, JSON.stringify(junk));
+  check('час UTC: Бангкок 9 → 2, Москва 19 → 16, Индия 9 → 3, Бангкок 2 → 19 (вчера)',
+    E.utcHour(9, -420) === 2 && E.utcHour(19, -180) === 16 && E.utcHour(9, -330) === 3 && E.utcHour(2, -420) === 19 && E.utcHour(23, 300) === 4);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  let bad = [];
+  E.REM_TIMES.forEach(n => E.REM_FROM.forEach(from => E.REM_TO.forEach(to => {
+    for (let i = 0; i < 20; i++) {
+      const p = E.bellPlan(n, from, to, rnd);
+      const hours = Array.from({ length: p.n }, (_, j) => p.s + j * p.k);
+      const ok = p.n === n && new Set(hours).size === n && hours.every(x => x >= from && x <= to - 1) && p.k <= E.REM_STEP_MAX && (n === 1 ? p.k === 0 : p.k >= 1);
+      if (!ok) bad.push(JSON.stringify({ n, from, to, p }));
+    }
+  })));
+  check('колокольчик: все звонки внутри окна, разные часы, шаг 1–8', bad.length === 0, bad.slice(0, 3).join(' '));
+  check('шаг колокольчика у тренажёра и рассылки одинаков', E.REM_STEP_MAX === R.BELL_STEP_MAX && Math.max.apply(null, E.REM_TIMES) === R.BELL_TIMES_MAX);
+  bad = [];
+  [-420, -180, 0, -330, 300, 600].forEach(off => E.REM_TIMES.forEach(n => {
+    for (let i = 0; i < 30; i++) {
+      const t = E.remindTags({ bell: { on: true, n, from: 6, to: 23 }, study: { on: false, hour: 19 } }, { lang: 'ru', offsetMin: off, goalUntil: 0, rnd });
+      const hours = R.bellHours(t.b);
+      for (let H = 0; H < 24; H++) {
+        const inList = R.bellValues('ru', H).indexOf(t.b) !== -1;
+        if (inList !== hours.includes(H)) bad.push(t.b + ' @' + H);
+      }
+      if (hours.length !== n || 'r' in t || 'g' in t) bad.push('метки ' + JSON.stringify(t));
+    }
+  }));
+  check('колокольчик: рассылка звонит ровно в часы расписания из метки b (все пояса)', bad.length === 0, bad.slice(0, 5).join(', '));
+  check('фильтр колокольчика укладывается в лимит OneSignal (200 условий, с тестером)', R.bellValues('ru', 5).length * 3 - 1 <= 200, String(R.bellValues('ru', 5).length));
+  const st = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hour: 19 } }, { lang: 'ru', offsetMin: -420, goalUntil: 1800000000 });
+  check('занятие: метки r (час UTC) и g (минимум выполнен до), без b', st.r === '12' && st.g === '1800000000' && !('b' in st), JSON.stringify(st));
+  const st0 = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hour: 19 } }, { lang: 'ru', offsetMin: -420, goalUntil: 0 });
+  check('занятие: минимум не выполнен — g = 0', st0.g === '0');
+  check('выключено всё — меток нет', Object.keys(E.remindTags(E.cleanRem(null), { lang: 'ru', offsetMin: 0 })).length === 0);
+  const now = new Date(2026, 11, 11, 15, 30).getTime(), mid = E.nextMidnight(now) * 1000, md = new Date(mid);
+  check('ближайшая полночь — следующие местные 00:00', mid > now && mid - now <= 864e5 && md.getHours() === 0 && md.getMinutes() === 0 && md.getDate() === 12, md.toString());
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

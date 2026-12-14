@@ -289,13 +289,59 @@
     return out;
   }
 
+  // --- Напоминания (уведомления сайта; рассылает .github/scripts/push/remind.js раз в час) ---
+  // Метки подписчика: b — колокольчик «язык.первый час.шаг.сколько раз» (часы UTC), r — час напоминания о занятии (UTC),
+  // g — до какого момента (секунды Unix, местная полночь) дневной минимум выполнен; 0 — не выполнен.
+  var REM_TIMES = [1, 2, 3];                       // колокольчиков в день
+  var REM_FROM = [6, 7, 8, 9, 10, 11, 12];         // окно колокольчика: с
+  var REM_TO = [18, 19, 20, 21, 22, 23];           // до (последний звонок — в предыдущий час)
+  var REM_HOURS = [];                              // час напоминания о занятии
+  for (var rh = 6; rh <= 23; rh++) REM_HOURS.push(rh);
+  var REM_STEP_MAX = 8;                            // шаг между колокольчиками не больше 8 часов (столько ждёт remind.js)
+  var REM_DEFAULT = { bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: false, hour: 19 } };
+  function pickOf(list, v, def) { return list.indexOf(v) !== -1 ? v : def; }
+  function cleanRem(r) {
+    var b = r && r.bell && typeof r.bell === 'object' ? r.bell : {}, st = r && r.study && typeof r.study === 'object' ? r.study : {};
+    var D0 = REM_DEFAULT;
+    return {
+      bell: { on: b.on === true, n: pickOf(REM_TIMES, b.n, D0.bell.n), from: pickOf(REM_FROM, b.from, D0.bell.from), to: pickOf(REM_TO, b.to, D0.bell.to) },
+      study: { on: st.on === true, hour: pickOf(REM_HOURS, st.hour, D0.study.hour) }
+    };
+  }
+  // Случайное расписание колокольчика в окне [from, to): первый час s и шаг k (местное время)
+  function bellPlan(n, from, to, rnd) {
+    var span = to - 1 - from;
+    if (n <= 1) return { s: from + Math.floor(rnd() * (span + 1)), k: 0, n: 1 };
+    var kmax = Math.min(REM_STEP_MAX, Math.floor(span / (n - 1)));
+    if (kmax < 1) return bellPlan(1, from, to, rnd);
+    var kmin = Math.min(2, kmax);
+    var k = kmin + Math.floor(rnd() * (kmax - kmin + 1));
+    return { s: from + Math.floor(rnd() * (span - (n - 1) * k + 1)), k: k, n: n };
+  }
+  // Местный час → час UTC; offsetMin — как Date.getTimezoneOffset() (UTC − местное, в минутах)
+  function utcHour(hour, offsetMin) { return ((Math.floor((hour * 60 + offsetMin) / 60) % 24) + 24) % 24; }
+  // Ближайшая местная полночь после момента ms — в секундах Unix
+  function nextMidnight(ms) { var d = new Date(ms); d.setHours(24, 0, 0, 0); return Math.floor(d.getTime() / 1000); }
+  // Метки для включённых напоминаний; o = { lang, offsetMin, goalUntil (сек, 0 — минимум не выполнен), rnd }
+  function remindTags(rem, o) {
+    var t = {};
+    if (rem.bell.on) {
+      var p = bellPlan(rem.bell.n, rem.bell.from, rem.bell.to, o.rnd || Math.random);
+      t.b = o.lang + '.' + utcHour(p.s, o.offsetMin) + '.' + p.k + '.' + p.n;
+    }
+    if (rem.study.on) { t.r = String(utcHour(rem.study.hour, o.offsetMin)); t.g = String(o.goalUntil || 0); }
+    return t;
+  }
+
   var ENGINE = {
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
     cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, countsTime: countsTime, IDLE_MS: IDLE_MS, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
-    dayPart: dayPart, bellSummary: bellSummary
+    dayPart: dayPart, bellSummary: bellSummary,
+    cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
+    REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX
   };
 
   // ===================== Помощники =====================
@@ -454,9 +500,9 @@
         var mixed = {};
         if (r.mixed && typeof r.mixed === 'object') Object.keys(r.mixed).forEach(function (k) { if (r.mixed[k] === true && cat.setByKey[k]) mixed[k] = true; });
         var active = typeof r.active === 'string' && cat.setByKey[r.active] ? r.active : null;
-        return { goal: cleanGoal(r.goal), active: active, mixed: mixed };
+        return { goal: cleanGoal(r.goal), active: active, mixed: mixed, rem: cleanRem(r.rem) };
       },
-      saveSettings: function (s) { S.set('settings:' + L, { v: 1, goal: s.goal, active: s.active, mixed: s.mixed }); },
+      saveSettings: function (s) { S.set('settings:' + L, { v: 1, goal: s.goal, active: s.active, mixed: s.mixed, rem: s.rem }); },
       loadOwn: function () {
         var r = S.get('own:' + L), out = {};
         if (!r || typeof r !== 'object' || !r.c || typeof r.c !== 'object') return out;
@@ -584,7 +630,7 @@
     var ticks = 0;
     function goalSec() { return settings.goal * 60; }
     function checkGoal() {
-      if (day.s >= goalSec() && day.done.indexOf(day.d) === -1) { day.done.push(day.d); db.saveDay(day); }
+      if (day.s >= goalSec() && day.done.indexOf(day.d) === -1) { day.done.push(day.d); db.saveDay(day); remGoalMet(); }
       if (day.s >= goalSec() && !day.gs) goalPending = true;
     }
     function rollover() {
@@ -1726,7 +1772,7 @@
     }
 
     // ===================== Занятия (настройки) =====================
-    function showSettings() {
+    function showSettings(remMessage) {
       var Sx = U.settings;
       setScreen('settings', function (b) {
         b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { showToday(); }), h('h1', 'tr-h1 tr-h1-top', Sx.title), null));
@@ -1754,8 +1800,153 @@
         });
         p.appendChild(grid);
         b.appendChild(p);
+        remPanels(b, remMessage);
         return first;
       });
+    }
+
+    // ===================== Напоминания =====================
+    function pushApi() { var p = ctx.push ? ctx.push() : null; return p && typeof p === 'object' ? p : null; }
+    function remOn(r) { r = r || settings.rem; return r.bell.on || r.study.on; }
+    function goalUntil() { return day.done.indexOf(day.d) !== -1 ? nextMidnight(Date.now()) : 0; }
+    function remTagsOf(r) { return remindTags(r, { lang: lang, offsetMin: new Date().getTimezoneOffset(), goalUntil: goalUntil() }); }
+    function remOff(silent) {
+      settings.rem.bell.on = false; settings.rem.study.on = false; db.saveSettings(settings);
+      if (!silent && screen && screen.name === 'settings') showSettings(U.remind.lost);
+    }
+    // При запуске: подписка ещё есть — обновить метки (новое случайное время колокольчика, часовой пояс, минимум);
+    // подписки нет (отозвали в браузере) — напоминания выключаются
+    function remSync() {
+      var p = pushApi();
+      if (!remOn() || !p || !p.supported) return;
+      if (p.denied()) { remOff(true); return; }
+      p.status().then(function (st) {
+        if (!st.subscribed) { remOff(); return null; }
+        return p.keep('trainer', remTagsOf(settings.rem));
+      }).catch(function () { /* нет сети — обновим при следующем запуске */ });
+    }
+    function remGoalMet() {
+      var p = pushApi();
+      if (!settings.rem.study.on || !p || !p.supported) return;
+      p.setTags({ g: String(nextMidnight(Date.now())) }).catch(function () { /* при следующем запуске */ });
+    }
+    function remSwitch(title, on, fn) {
+      var R = U.remind;
+      var sw = btn('tr-switch' + (on ? ' tr-switch-on' : ''), on ? R.on : R.off);
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      sw.setAttribute('aria-label', title);
+      sw.addEventListener('click', fn);
+      return sw;
+    }
+    function remSelect(label, list, value, text, fn) {
+      var s2 = document.createElement('select');
+      s2.className = 'tr-input tr-sel';
+      s2.setAttribute('aria-label', label);
+      list.forEach(function (v) {
+        var o = document.createElement('option');
+        o.value = String(v); o.textContent = text(v);
+        if (v === value) o.selected = true;
+        s2.appendChild(o);
+      });
+      s2.addEventListener('change', function () { fn(Number(s2.value)); });
+      return s2;
+    }
+    function hourText(v) { return fill(U.remind.hour, { h: N(v) }); }
+    function remPanels(b, message) {
+      var R = U.remind, p = pushApi(), rem = settings.rem;
+      if (!p || (!p.supported && !p.iosHint)) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.unsupported)); return; }
+      if (!p.supported) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.ios)); return; }
+      if (p.denied()) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.denied)); return; }
+      // Подгрузить поставщика заранее: разрешение браузер спросит сразу по нажатию
+      p.status().catch(function () { /* ничего */ });
+      var msg = msgBox();
+      var controls = [];
+      function apply(change, okText) {
+        var next = cleanRem(JSON.parse(JSON.stringify(rem)));
+        change(next);
+        controls.forEach(function (c) { c.disabled = true; });
+        msg.say(remOn() || !remOn(next) ? R.busy : R.ask);
+        var job;
+        if (remOn(next)) {
+          var drop = [];
+          if (!next.bell.on) drop.push('b');
+          if (!next.study.on) drop.push('r', 'g');
+          job = p.keep('trainer', remTagsOf(next)).then(function () { return drop.length ? p.removeTags(drop) : null; });
+        } else job = p.release('trainer', ['b', 'r', 'g']);
+        job.then(function () {
+          settings.rem = next; db.saveSettings(settings);
+          showSettings();
+          if (okText) toast(okText);
+        }, function () {
+          controls.forEach(function (c) { c.disabled = false; });
+          msg.say(p.denied() ? R.denied : R.error, true);
+        });
+      }
+      function optRow(list, value, fn) {
+        var g = h('div', 'tr-goals tr-goals-' + list.length);
+        g.setAttribute('role', 'radiogroup');
+        list.forEach(function (v) {
+          var o = btn('tr-goal-opt' + (v === value ? ' tr-goal-on' : ''), N(v));
+          o.setAttribute('role', 'radio');
+          o.setAttribute('aria-checked', v === value ? 'true' : 'false');
+          o.addEventListener('click', function () { if (v !== value) fn(v); });
+          g.appendChild(o); controls.push(o);
+        });
+        return g;
+      }
+      // Колокольчик
+      var qs = bellQuestions(), locked = !qs.some(function (x) { return x.open; });
+      var p1 = h('div', 'tr-panel');
+      var hd = h('div', 'tr-rem-head');
+      hd.appendChild(h('div', 'tr-panel-title', R.bell_title));
+      var sw1 = remSwitch(R.bell_title, rem.bell.on, function () {
+        apply(function (n) { n.bell.on = !rem.bell.on; }, rem.bell.on ? R.bell_off : R.bell_on);
+      });
+      if (locked && !rem.bell.on) sw1.disabled = true;
+      controls.push(sw1);
+      hd.appendChild(sw1);
+      p1.appendChild(hd);
+      p1.appendChild(h('p', 'tr-note', locked && qs.length ? bellLockedText(qs) : R.bell_note));
+      if (rem.bell.on) {
+        var times = h('div', 'tr-label', R.times);
+        p1.appendChild(times);
+        var tg = optRow(REM_TIMES, rem.bell.n, function (v) { apply(function (n) { n.bell.n = v; }, R.saved); });
+        tg.setAttribute('aria-label', R.times);
+        p1.appendChild(tg);
+        p1.appendChild(h('div', 'tr-label', R.window));
+        var w = h('div', 'tr-rem-row');
+        w.appendChild(h('span', '', R.from));
+        var sf = remSelect(R.window + ', ' + R.from, REM_FROM, rem.bell.from, hourText, function (v) { apply(function (n) { n.bell.from = v; }, R.saved); });
+        w.appendChild(sf); controls.push(sf);
+        w.appendChild(h('span', '', R.to));
+        var st2 = remSelect(R.window + ', ' + R.to, REM_TO, rem.bell.to, hourText, function (v) { apply(function (n) { n.bell.to = v; }, R.saved); });
+        w.appendChild(st2); controls.push(st2);
+        p1.appendChild(w);
+      }
+      b.appendChild(p1);
+      // Напоминание о занятии
+      var p2 = h('div', 'tr-panel');
+      var hd2 = h('div', 'tr-rem-head');
+      hd2.appendChild(h('div', 'tr-panel-title', R.study_title));
+      var sw2 = remSwitch(R.study_title, rem.study.on, function () {
+        apply(function (n) { n.study.on = !rem.study.on; }, rem.study.on ? R.study_off : R.study_on);
+      });
+      controls.push(sw2);
+      hd2.appendChild(sw2);
+      p2.appendChild(hd2);
+      p2.appendChild(h('p', 'tr-note', R.study_note));
+      if (rem.study.on) {
+        var w2 = h('div', 'tr-rem-row');
+        w2.appendChild(h('span', '', R.at));
+        var sh = remSelect(R.study_title, REM_HOURS, rem.study.hour, hourText, function (v) { apply(function (n) { n.study.hour = v; }, R.saved); });
+        w2.appendChild(sh); controls.push(sh);
+        p2.appendChild(w2);
+      }
+      b.appendChild(p2);
+      if (message) msg.say(message, true);
+      b.appendChild(msg);
+      b.appendChild(h('p', 'tr-note tr-small tr-center', R.foot));
     }
 
     // ===================== Мои наборы и данные =====================
@@ -2009,9 +2200,16 @@
     }
     document.addEventListener('visibilitychange', onVisible);
 
-    showToday();
+    // Экран по прямой ссылке (уведомление): bell — колокольчик, study и прочее — «Сегодня»
+    function goRoute(r) {
+      if (sess) { saveAll(); sess = null; }
+      if (r === 'bell') showBell(); else showToday();
+    }
+    goRoute(ctx.route || '');
+    remSync();
 
     return {
+      route: function (r) { closeModal(true); goRoute(r || ''); },
       unmount: function () {
         saveAll();
         clearInterval(tickTimer);
