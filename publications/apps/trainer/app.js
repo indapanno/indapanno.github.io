@@ -1812,13 +1812,13 @@
     function remTagsOf(r) { return remindTags(r, { lang: lang, offsetMin: new Date().getTimezoneOffset(), goalUntil: goalUntil() }); }
     function remOff(silent) {
       settings.rem.bell.on = false; settings.rem.study.on = false; db.saveSettings(settings);
-      if (!silent && screen && screen.name === 'settings') showSettings(U.remind.lost);
+      if (!silent && screen && screen.name === 'settings') showSettings(U.remind && U.remind.lost);
     }
     // При запуске: подписка ещё есть — обновить метки (новое случайное время колокольчика, часовой пояс, минимум);
     // подписки нет (отозвали в браузере) — напоминания выключаются
     function remSync() {
       var p = pushApi();
-      if (!remOn() || !p || !p.supported) return;
+      if (!remOn() || !p || !p.supported || !U.remind) return;
       if (p.denied()) { remOff(true); return; }
       p.status().then(function (st) {
         if (!st.subscribed) { remOff(); return null; }
@@ -1855,6 +1855,8 @@
     function hourText(v) { return fill(U.remind.hour, { h: N(v) }); }
     function remPanels(b, message) {
       var R = U.remind, p = pushApi(), rem = settings.rem;
+      // Данные старее кода (страницу ещё не пересобрали) — без раздела напоминаний, но экран работает
+      if (!R || !R.push) return;
       if (!p || (!p.supported && !p.iosHint)) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.unsupported)); return; }
       if (!p.supported) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.ios)); return; }
       if (p.denied()) { b.appendChild(h('p', 'tr-note tr-small tr-center', R.denied)); return; }

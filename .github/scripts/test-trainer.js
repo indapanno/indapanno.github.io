@@ -279,6 +279,7 @@ check('сводка колокольчика: считает за период, 
   check('занятие: метки r (час UTC) и g (минимум выполнен до), без b', st.r === '12' && st.g === '1800000000' && !('b' in st), JSON.stringify(st));
   const st0 = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hour: 19 } }, { lang: 'ru', offsetMin: -420, goalUntil: 0 });
   check('занятие: минимум не выполнен — g = 0', st0.g === '0');
+  check('экран «Занятия» не падает на старых данных без ui.remind (защита в remPanels и remSync)', /if \(!R \|\| !R\.push\) return;/.test(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8')) && /!p\.supported \|\| !U\.remind\) return;/.test(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8')));
   check('выключено всё — меток нет', Object.keys(E.remindTags(E.cleanRem(null), { lang: 'ru', offsetMin: 0 })).length === 0);
   const now = new Date(2026, 11, 11, 15, 30).getTime(), mid = E.nextMidnight(now) * 1000, md = new Date(mid);
   check('ближайшая полночь — следующие местные 00:00', mid > now && mid - now <= 864e5 && md.getHours() === 0 && md.getMinutes() === 0 && md.getDate() === 12, md.toString());
