@@ -517,10 +517,12 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     const p = parseGallery(inner);
     if (p.error) return p;
     const lis = [];
+    const shapes = new Set();   // форма фото: горизонтальное, вертикальное, квадратное — по ней форма плиток превью
     for (const it of p.items) {
       const r = checkImageFile(ctx.gallery.dir, it.src, 'publications/gallery');
       if (r.error) { soft.push({ code: 23, msg: 'галерея: ' + r.error.msg + '; фото пропущено' }); continue; }
       const t = thumbFor(ctx, it.src, r.info);
+      if (r.info.w && r.info.h) shapes.add(r.info.h > r.info.w * 1.05 ? 'portrait' : r.info.w > r.info.h * 1.05 ? 'landscape' : 'square');
       const alt = it.caption || it.alt;
       const meta = [it.place, it.date].filter(Boolean).map(decodeEnt).join(', ');
       text += ' ' + plain(it.caption);
@@ -538,7 +540,10 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     }
     if (!lis.length) return { soft, text, html: '' };
     wstate.gallery = true;
-    return { soft, text, html: '<section class="gallery" aria-label="' + S[lang].gallery + '"><ul class="gallery-grid">' + lis.join('') + '</ul></section>' };
+    // Плитки: все горизонтальные — 3:2 (без класса), все вертикальные — 3:4, смешанные (или квадратные) — квадрат
+    const shapeCls = shapes.size === 1 && shapes.has('portrait') ? ' gallery--portrait'
+      : shapes.size > 1 || shapes.has('square') ? ' gallery--mixed' : '';
+    return { soft, text, html: '<section class="gallery' + shapeCls + '" aria-label="' + S[lang].gallery + '"><ul class="gallery-grid">' + lis.join('') + '</ul></section>' };
   }
 
   if (kind === 'app') {

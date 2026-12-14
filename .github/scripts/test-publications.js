@@ -561,6 +561,13 @@ const gal = (html, extra) => makeEnv(Object.assign({ json: { 'publication_1_ru.j
   const ex = gal(BODY + '<p>Картинки: <img src="c1.png" alt="рисунок"></p>');
   check('без галереи скрипт и стили галереи не подключаются', ex.errors.length === 0 && !ex.read('a-one.html').includes('/js/gallery.js') && !ex.read('a-one.html').includes('gallery.css'));
   check('галерея не меняет sitemap', gal(G2).sitemap === gal('').sitemap);
+  // Галерея 2.0: форма плиток по фото — горизонтальные 3:2 (без класса), вертикальные 3:4, смешанные — квадрат
+  check('галерея: все фото горизонтальные — класс формы не ставится', gal(G2).read('a-one.html').includes('<section class="gallery" aria-label'));
+  const GV = '<div data-widget="gallery"><figure><img src="v1.jpg"></figure><figure><img src="v2.jpg"></figure></div>';
+  const pv = gal(GV, { gallery: Object.assign(GPH(), { 'v1.jpg': jpg(900, 1600), 'v2.jpg': jpg(900, 1600) }) });
+  check('галерея: все фото вертикальные — плитки 3:4 (gallery--portrait)', pv.errors.length === 0 && pv.read('a-one.html').includes('<section class="gallery gallery--portrait"'));
+  const mx = gal('<div data-widget="gallery"><figure><img src="p1.jpg"></figure><figure><img src="v1.jpg"></figure></div>', { gallery: Object.assign(GPH(), { 'v1.jpg': jpg(900, 1600) }) });
+  check('галерея: горизонтальные и вертикальные вместе — квадратные плитки (gallery--mixed)', mx.errors.length === 0 && mx.read('a-one.html').includes('<section class="gallery gallery--mixed"'));
   // Тёмная версия фото: «имя-dark.jpg» того же размера → два превью и data-dark для окна просмотра
   const dk = gal(G2, { gallery: Object.assign(GPH(), { 'p1-dark.jpg': jpg(1200, 800) }) });
   const da = dk.read('a-one.html');
