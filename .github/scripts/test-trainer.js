@@ -224,12 +224,12 @@ check('сценарии используют не меньше 8 наборов'
 
 // --- Таймер: только экраны занятия ---
 check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
-check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', undefined].every(n => !E.countsTime(n)));
+check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help', undefined].every(n => !E.countsTime(n)));
 check('пауза без касаний: вопрос карточки 15 с, ответ 30 с, сценарий 45 с', E.idleMs('front') === 15000 && E.idleMs('answer') === 30000 && E.idleMs('scn') === 45000 && E.idleMs('scnres') === 45000 && E.idleMs('today') === 0);
 // Все экраны из app.js известны тесту: новый экран должен осознанно попасть в список выше или в TIMED_SCREENS
 {
   const names = Array.from(new Set((fs.readFileSync(path.join(DIR, 'app.js'), 'utf8').match(/setScreen\('([a-z_-]+)'/g) || []).map(x => x.slice(11, -1))));
-  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester'];
+  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help'];
   check('все экраны приложения учтены в правиле таймера', names.length > 10 && names.every(n => known.includes(n)), names.filter(n => !known.includes(n)).join(', '));
 }
 
@@ -299,6 +299,15 @@ check('пауза без касаний: вопрос карточки 15 с, о
   check('пройти набор: обе стороны хоть раз «Помню» — набор пройден', E.setPassed(['c/a/1', 'c/a/2'], mp));
   const ms = E.markStarted(['c/a/1', 'c/a/2'], { 'c/a/1': { f: { s: 3, d: T + 9, n: 5, o: T - 30 } } }, T);
   check('начать все: начатые не трогаем, новые — как после первого «Помню»', ms['c/a/1'].f.s === 3 && ms['c/a/2'].f.s === 0 && ms['c/a/2'].f.d === T + 1);
+}
+
+// --- 1.10: помощь ---
+{
+  const dataH = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+  const launcher = fs.readFileSync(path.join(ROOT, 'js', 'app-launcher.js'), 'utf8');
+  const m = launcher.match(/MAX_URL\s*=\s*'([^']+)'/);
+  check('«Помощь»: ссылка на канал та же, что на экране ошибки', m && dataH.ui.help && dataH.ui.help.url === m[1], dataH.ui.help && dataH.ui.help.url);
+  check('«Помощь»: в тексте есть место для ссылки на канал', dataH.ui.help && dataH.ui.help.text.includes('{link}'));
 }
 
 // --- Колокольчик ---

@@ -431,3 +431,10 @@
 .app-trainer .tr-tbtn-sub { font-size: 12px; color: var(--tr-tx2); }
 .app-trainer .tr-tile-done { opacity: 0.75; }
 .app-trainer .tr-tile-done > .tr-ok { flex: none; font-size: 18px; }
+/* --- 1.10: помощь --- */
+.app-trainer .tr-tile-help > svg:first-child { color: var(--tr-ink); }
+.app-trainer .tr-help-text { margin: 0; font-size: 14px; line-height: 1.55; }
+.app-trainer .tr-help-text a { color: var(--tr-ink); text-underline-offset: 3px; }
+.app-trainer a.tr-btn-link { text-decoration: none; box-sizing: border-box; }
+.app-trainer .tr-help-tips { border-style: dashed; border-color: var(--tr-dash); }
+.app-trainer .tr-help-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--tr-tx2); }

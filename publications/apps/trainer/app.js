@@ -461,7 +461,8 @@
     return s;
   }
   var I_X = ['M6 6l12 12M18 6L6 18'], I_BACK = ['M15 5l-7 7 7 7'], I_CHEV = ['M9 6l6 6-6 6'], I_MORE = ['M5 12h.01M12 12h.01M19 12h.01'],
-    I_GRID = ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'];
+    I_GRID = ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+    I_HELP = ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.1-2.5 3.8', 'M12 17.2v.1'];
   function clockIcon() {
     var s = svg('svg', { viewBox: '0 0 14 14', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true', focusable: 'false' });
     s.appendChild(svg('circle', { cx: 7, cy: 7.5, r: 5.5 }));
@@ -1039,6 +1040,7 @@
         my.appendChild(icon(I_CHEV, 18));
         my.addEventListener('click', function () { showMine(); });
         b.appendChild(my);
+        if (U.help) b.appendChild(helpTile());
         return start;
       });
     }
@@ -1996,8 +1998,55 @@
         p.appendChild(grid);
         b.appendChild(p);
         remPanels(b, remMessage);
+        if (U.help) b.appendChild(helpTile());
         if (tester) b.appendChild(testerPanel());
         return first;
+      });
+    }
+
+    // ===================== Помощь =====================
+    // Поддержка через сообщество: канал и все тексты — в данных (ui.help), внешних адресов в коде нет
+    var helpFrom = null;   // откуда пришли: 'settings' или «Сегодня»
+    function helpTile() {
+      var Hp = U.help, t = btn('tr-tile tr-tile-help');
+      t.appendChild(icon(I_HELP, 22));
+      var tb = h('span', 'tr-tile-body');
+      tb.appendChild(h('span', 'tr-tile-name', Hp.tile));
+      tb.appendChild(h('span', 'tr-tile-line', Hp.tile_line));
+      t.appendChild(tb);
+      t.appendChild(icon(I_CHEV, 18));
+      t.addEventListener('click', function () { helpFrom = screen && screen.name === 'settings' ? 'settings' : null; showHelp(); });
+      return t;
+    }
+    function extLink(cls, text, url) {
+      var a = h('a', cls, text);
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      return a;
+    }
+    function showHelp() {
+      var Hp = U.help;
+      setScreen('help', function (b) {
+        b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { if (helpFrom === 'settings') showSettings(); else showToday(); }),
+          h('h1', 'tr-h1 tr-h1-top', Hp.title), null));
+        var p = h('div', 'tr-panel');
+        p.appendChild(h('div', 'tr-panel-title', Hp.who));
+        var tx = h('p', 'tr-help-text'), parts = String(Hp.text).split('{link}');
+        tx.appendChild(document.createTextNode(parts[0] || ''));
+        tx.appendChild(extLink('', Hp.link, Hp.url));
+        tx.appendChild(document.createTextNode(parts[1] || ''));
+        p.appendChild(tx);
+        var open = extLink('tr-btn tr-btn-pri tr-btn-link', Hp.open, Hp.url);
+        p.appendChild(open);
+        p.appendChild(h('p', 'tr-note', Hp.monk));
+        b.appendChild(p);
+        var tips = h('div', 'tr-panel tr-help-tips');
+        tips.appendChild(h('div', 'tr-panel-title', Hp.tips_title));
+        var ul = h('ul', 'tr-help-list');
+        (Hp.tips || []).forEach(function (t) { ul.appendChild(h('li', '', fill(t, { v: ctx.version }))); });
+        tips.appendChild(ul);
+        b.appendChild(tips);
+        b.appendChild(h('p', 'tr-note tr-small', Hp.pub));
+        return open;
       });
     }
 

@@ -61,6 +61,8 @@ const UI = {
   'tester.title': [], 'tester.tag': [], 'tester.note': [], 'tester.day': [], 'tester.day_sub': [], 'tester.day_done': [], 'tester.pass': [], 'tester.pass_sub': [],
   'tester.pass_title': [], 'tester.pass_note': [], 'tester.passed': [], 'tester.cards': ['{n}', '{c}'], 'tester.pass_done': ['{name}'],
   'tester.start_all': [], 'tester.start_all_sub': [], 'tester.start_all_q': [], 'tester.start_all_text': [], 'tester.start_all_ok': [], 'tester.start_all_done': [],
+  'help.tile': [], 'help.tile_line': [], 'help.title': [], 'help.who': [], 'help.text': ['{link}'], 'help.link': [], 'help.url': ['https://'],
+  'help.open': [], 'help.monk': [], 'help.tips_title': [], 'help.pub': [],
   'tester.goal': [], 'tester.goal_sub': [], 'tester.goal_done': [], 'tester.reset': [], 'tester.off': [], 'tester.off_done': []
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
@@ -168,6 +170,7 @@ function check(data) {
   });
   FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
   if (!ui.coll || !strs(ui.coll.levels, 4, 4)) p.push('ui.coll.levels: нужно 4 названия уровней');
+  if (!ui.help || !strs(ui.help.tips, 1, 8)) p.push('ui.help.tips: нужен список советов (1–8)');
   if (!ui.bell || !strs(ui.bell.marks, 3, 3)) p.push('ui.bell.marks: нужно 3 формы слова');
   ISSUES.forEach(k => { if (!ui.my || !ui.my.issues || !str(ui.my.issues[k])) p.push('ui.my.issues.' + k + ' пусто или нет'); });
   if (!data.sample_set) p.push('sample_set: нет образца своего набора');
