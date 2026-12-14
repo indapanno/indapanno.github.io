@@ -2567,7 +2567,9 @@
       var node = h('span', 'app-trainer tr-cardline');
       node.appendChild(h('b', inf.sec >= inf.goal * 60 ? 'tr-cardline-ok' : '', a));
       node.appendChild(h('span', 'tr-cardline-sub', b));
-      return { text: a + ' · ' + b, node: node, started: true, compact: true };
+      // short — короткая строка для плавающей кнопки в статье: «6 из 15 мин»
+      var sh = U.card.short ? fill(U.card.short, { n: ctx.num(inf.min), g: ctx.num(inf.goal) }) : a;
+      return { text: a + ' · ' + b, node: node, started: true, compact: true, short: sh };
     },
     // Значок карточки: кольцо минут сегодня
     cardIcon: function (ctx) {

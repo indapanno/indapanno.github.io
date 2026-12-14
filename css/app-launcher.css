@@ -141,3 +141,132 @@ html.app-open body { overflow: hidden; }
 .app-launcher-error-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
 .app-launcher-btn--main { background: var(--accent-deep); color: #fff; }
+
+/* --- Плавающая кнопка: путь к приложению из любого места статьи (справа внизу) ---
+   Значок и надписи — от приложения (как у карточки). Скрыта, пока нет класса app-fab--on. */
+.app-fab {
+  position: fixed;
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-body);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.app-fab--on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s; }
+html[data-theme="light"] .app-fab { box-shadow: 0 6px 22px rgba(42, 36, 32, 0.18); }
+/* Карточка подписки, открытая из конца статьи, — внизу по центру: кнопка ей не мешает */
+body:has(.push-card--floating:not([hidden])) .app-fab { opacity: 0; visibility: hidden; }
+
+.app-fab-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 6px 6px 8px;
+  border: 0;
+  border-radius: 28px 0 0 28px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-fab:not(.app-fab--has-icon) .app-fab-open { padding-left: 18px; }
+.app-fab-icon { flex: none; display: none; width: 40px; height: 40px; }
+.app-fab--has-icon .app-fab-icon { display: block; }
+.app-fab .app-fab-icon > svg { display: block; width: 40px; height: 40px; }
+
+.app-fab-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.app-fab-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-fab-title-full { display: none; }
+.app-fab-line { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.app-fab-act { color: var(--accent); font-weight: 600; }
+html[data-theme="light"] .app-fab-act { color: #A85F1F; }
+.app-fab-prog { color: var(--text-secondary); }
+
+.app-fab-sep { flex: none; width: 1px; height: 28px; background: var(--border); }
+.app-fab-close {
+  flex: none;
+  width: 44px;
+  height: 52px;
+  border: 0;
+  border-radius: 0 28px 28px 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .app-fab-open:hover, .app-fab-close:hover { background: var(--bg-highlight); }
+}
+.app-fab-open:focus-visible, .app-fab-close:focus-visible { outline: 2px solid var(--link-color); outline-offset: -2px; }
+
+@media (min-width: 640px) {
+  .app-fab { right: calc(24px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); border-radius: 30px; }
+  .app-fab-open { min-height: 56px; padding: 7px 8px 7px 9px; border-radius: 30px 0 0 30px; }
+  .app-fab-title { font-size: 15px; }
+  .app-fab-title-short { display: none; }
+  .app-fab-title-full { display: inline; }
+  .app-fab-sep { height: 30px; }
+  .app-fab-close { width: 46px; height: 56px; border-radius: 0 30px 30px 0; }
+}
+
+/* Плашка после ✕: «Кнопка скрыта…» и «Вернуть» (5 секунд) */
+.app-fab-toast {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-body);
+}
+html[data-theme="light"] .app-fab-toast { box-shadow: 0 6px 22px rgba(42, 36, 32, 0.18); }
+.app-fab-toast-text { flex: 1; font-size: 14px; line-height: 1.4; }
+.app-fab-toast-btn {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+html[data-theme="light"] .app-fab-toast-btn { color: #A85F1F; }
+.app-fab-toast-btn:focus-visible { outline: 2px solid var(--link-color); outline-offset: 2px; }
+@media (min-width: 640px) {
+  .app-fab-toast { left: auto; right: calc(24px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); max-width: 420px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-fab, .app-fab--on { transition: none; transform: none; }
+}
+
+@media print {
+  .app-fab, .app-fab-toast { display: none; }
+}

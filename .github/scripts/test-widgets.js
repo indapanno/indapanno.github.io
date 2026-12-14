@@ -104,7 +104,15 @@ check('app-launcher.js: прямая ссылка #app-<имя>[/<экран>] �
 check('app-launcher.js: подписка на уведомления для приложений — ctx.push() (window.SitePush)', /push:\s*function\s*\(\)\s*\{\s*return window\.SitePush \|\| null;/.test(l));
 check('app-launcher.js: подписи кнопки «Запустить» / «Продолжить» на двух языках', l.includes('Запустить') && l.includes('Продолжить') && l.includes('เริ่ม') && l.includes('ทำต่อ'));
 const lcss = read('css/app-launcher.css') || '';
+check('app-launcher.js: плавающая кнопка — значок cardIcon, status.short, короткое название data-app-short',
+  l.includes('fabInit') && l.includes('def.cardIcon(ctx)') && l.includes('st.short') && l.includes("'data-app-short'"));
+check('app-launcher.js: плавающая кнопка прячется у карточки и при открытом приложении, после первого экрана',
+  /cardSeen/.test(l) && /!current/.test(l) && /innerHeight/.test(l));
+check('app-launcher.js: ✕ скрывает кнопку на публикации (terms-app-fab:<адрес>), 5 с «Вернуть» на двух языках',
+  l.includes("'terms-app-fab:' + window.location.pathname") && l.includes('5000') && l.includes('Вернуть') && l.includes('แสดงอีกครั้ง'));
 check('app-launcher.css: окно на весь экран без vh (position: fixed; inset: 0)', /\.app-dialog\s*\{[^}]*position:\s*fixed[^}]*inset:\s*0/.test(lcss) && !/\.app-dialog\s*\{[^}]*\bvh\b/.test(lcss));
+check('app-launcher.css: плавающая кнопка — fixed справа внизу с safe-area, скрыта до app-fab--on',
+  /\.app-fab\s*\{[^}]*position:\s*fixed[^}]*safe-area-inset-bottom[^}]*visibility:\s*hidden/.test(lcss) && /\.app-fab--on\s*\{[^}]*visibility:\s*visible/.test(lcss));
 check('app-launcher.css: блокировка прокрутки статьи (html.app-open)', /html\.app-open/.test(lcss));
 check('app-launcher.css: safe-area учтена', lcss.includes('env(safe-area-inset'));
 ['.app-card', '.app-card-btn', '.app-card-nojs', '.app-launcher-error', '.app-launcher-strip'].forEach(sel => check('app-launcher.css: есть ' + sel, lcss.includes(sel)));

@@ -1170,7 +1170,9 @@
         });
       } else node.appendChild(h('b', 'pt-cardline-n', T(C.done)));
       if (parts.length > 1) node.appendChild(h('span', 'pt-cardline-when', T(parts[1])));
-      return { text: text, node: node, started: true, compact: true, button: n >= N ? C.open : null };
+      // short — короткая строка для плавающей кнопки в статье: «запомнено 5 из 12» / «круг пройден»
+      var sh = n >= N ? C.done.charAt(0).toLowerCase() + C.done.slice(1) : fill(U.card_progress, { n: n });
+      return { text: text, node: node, started: true, compact: true, button: n >= N ? C.open : null, short: T(sh) };
     },
     cardIcon: function (ctx) {
       var ids = loadRemembered(ctx), n = ids.length, N = ctx.data.links.length, lit = {};

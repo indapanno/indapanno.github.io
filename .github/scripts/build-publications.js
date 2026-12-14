@@ -558,7 +558,10 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     wstate.apps.set(name, a.app.version);
     const st = S[lang].app;
     const nojs = a.app.nojs && typeof a.app.nojs[lang] === 'string' && a.app.nojs[lang].trim() ? a.app.nojs[lang] : st.nojs;
-    return { soft, text, html: '<section class="app-card" data-app="' + name + '" data-app-lang="' + lang + '" data-app-version="' + escAttr(a.app.version) + '">'
+    // Необязательное короткое название (app.json «short») — для плавающей кнопки на телефоне
+    const short = a.app.short && typeof a.app.short[lang] === 'string' && a.app.short[lang].trim() ? a.app.short[lang].trim() : '';
+    return { soft, text, html: '<section class="app-card" data-app="' + name + '" data-app-lang="' + lang + '" data-app-version="' + escAttr(a.app.version) + '"'
+      + (short ? ' data-app-short="' + escAttr(short) + '"' : '') + '>'
       + '<div class="app-card-icon" aria-hidden="true"></div>'
       + '<div class="app-card-body"><p class="app-card-title">' + escapeHtml(a.app.title[lang]) + '</p>'
       + '<p class="app-card-desc">' + escapeHtml(a.app.description[lang]) + '</p>'

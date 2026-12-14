@@ -11,6 +11,7 @@
 // (так ведут уведомления: #app-trainer/bell); экран приходит приложению в ctx.route, а если окно
 // уже открыто — в instance.route(экран). Метка тут же убирается из адреса.
 // ctx.push() — подписка на уведомления сайта (window.SitePush из js/push.js) или null.
+// Плавающая кнопка: после первого экрана статьи справа внизу — быстрый путь к приложению (см. «Плавающая кнопка»).
 (function () {
   'use strict';
 
@@ -27,7 +28,10 @@
       errSteps: ['Обновить страницу.', 'Открыть публикацию в другом браузере.'],
       errContactPre: 'Если ошибка повторяется — написать комментарий к последней публикации в канале ',
       errContactLink: '«Разобраться в буддизме»', errContactUrl: MAX_URL, errContactPost: ' в Максе.',
-      reload: 'Обновить страницу', back: 'Вернуться к публикации'
+      reload: 'Обновить страницу', back: 'Вернуться к публикации',
+      fabHide: 'Скрыть кнопку «{t}»',
+      fabHidden: 'Кнопка скрыта. {t} — в разделе «{s}».', fabHiddenNoSec: 'Кнопка скрыта. {t} — в карточке в статье.',
+      fabRestore: 'Вернуть'
     },
     thai: {
       launch: 'เริ่ม', resume: 'ทำต่อ', dialog: 'แอป',
@@ -38,7 +42,10 @@
       errSteps: ['โหลดหน้านี้ใหม่', 'เปิดบทความในเบราว์เซอร์อื่น'],
       errContactPre: 'ถ้ายังเกิดข้อผิดพลาดซ้ำ แจ้งเราได้ที่ OpenChat ',
       errContactLink: '«มรรคสู่พระอรหันต»', errContactUrl: LINE_URL, errContactPost: ' ใน LINE',
-      reload: 'โหลดหน้าใหม่', back: 'กลับไปที่บทความ'
+      reload: 'โหลดหน้าใหม่', back: 'กลับไปที่บทความ',
+      fabHide: 'ซ่อนปุ่ม «{t}»',
+      fabHidden: 'ซ่อนปุ่มแล้ว «{t}» อยู่ในหัวข้อ «{s}»', fabHiddenNoSec: 'ซ่อนปุ่มแล้ว «{t}» ยังอยู่ในบทความ',
+      fabRestore: 'แสดงอีกครั้ง'
     }
   };
 
@@ -170,6 +177,163 @@
     card.classList.toggle('app-card--has-icon', !!(icon && icon.firstChild));
   }
 
+  // --- Плавающая кнопка: путь к приложению из любого места статьи ---
+  // Одна на странице — для первой карточки. Появляется после первого экрана статьи; прячется, пока видна
+  // карточка (или заголовок её раздела) и пока приложение открыто. Содержимое — у приложения, как у карточки:
+  // значок cardIcon, подпись status.button или «Запустить» / «Продолжить», короткий прогресс status.short;
+  // название — data-app-short (на телефоне, если есть) и заголовок карточки. ✕ скрывает кнопку на этой
+  // публикации насовсем (ключ terms-app-fab:<адрес страницы>); 5 секунд — плашка с «Вернуть».
+  var fab = null;
+  var fabMem = {};   // если браузер не даёт хранить данные — помним скрытие до перезагрузки
+  function fabKey() { return 'terms-app-fab:' + window.location.pathname; }
+  function fabDismissed() {
+    if (fabMem[fabKey()]) return true;
+    if (!storageOk) return false;
+    try { return window.localStorage.getItem(fabKey()) === '1'; } catch (e) { return false; }
+  }
+  function fabSetDismissed(on) {
+    fabMem[fabKey()] = on;
+    if (!storageOk) return;
+    try {
+      if (on) window.localStorage.setItem(fabKey(), '1');
+      else window.localStorage.removeItem(fabKey());
+    } catch (e) { /* ничего */ }
+  }
+  function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : m; }); }
+
+  // Заголовок раздела, в котором стоит карточка (ближайший h2 выше неё)
+  function sectionOf(card) {
+    var n = card.previousElementSibling;
+    while (n) { if (n.tagName === 'H2') return n; n = n.previousElementSibling; }
+    return null;
+  }
+
+  function fabFill() {
+    if (!fab) return;
+    var ctx = baseCtx(fab.card);
+    var s = STR[ctx.lang] || STR.ru;
+    var def = registry[ctx.name];
+    var st = null;
+    if (def && typeof def.status === 'function' && ctx.data) {
+      try { st = def.status(ctx); } catch (e) { st = null; }
+    }
+    fab.act.textContent = st && st.button ? st.button : st && st.started ? s.resume : s.launch;
+    var short = st && st.started && typeof st.short === 'string' ? st.short : '';
+    fab.prog.textContent = short ? ' · ' + short : '';
+    fab.prog.hidden = !short;
+    while (fab.icon.firstChild) fab.icon.removeChild(fab.icon.firstChild);
+    if (def && typeof def.cardIcon === 'function' && ctx.data) {
+      try {
+        var node = def.cardIcon(ctx);
+        if (node && node.nodeType === 1) fab.icon.appendChild(node);
+      } catch (e) { /* без значка */ }
+    }
+    fab.box.classList.toggle('app-fab--has-icon', !!fab.icon.firstChild);
+  }
+
+  function fabUpdate() {
+    if (!fab) return;
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var top = (fab.sec || fab.card).getBoundingClientRect().top, bottom = fab.card.getBoundingClientRect().bottom;
+    var cardSeen = top < vh && bottom > 0;
+    var past = (window.pageYOffset || document.documentElement.scrollTop) > vh * 0.9;
+    var on = past && !cardSeen && !current && !fabDismissed();
+    if (on !== fab.on) {
+      fab.on = on;
+      fab.box.classList.toggle('app-fab--on', on);
+      fab.box.setAttribute('aria-hidden', on ? 'false' : 'true');
+      if (on) fab.box.removeAttribute('inert'); else fab.box.setAttribute('inert', '');
+    }
+  }
+
+  var fabRaf = 0;
+  function fabSchedule() {
+    if (fabRaf) return;
+    fabRaf = requestAnimationFrame(function () { fabRaf = 0; fabUpdate(); });
+  }
+
+  function fabToastClose() {
+    if (!fab || !fab.toast) return;
+    clearTimeout(fab.toastTimer);
+    if (fab.toast.parentNode) fab.toast.parentNode.removeChild(fab.toast);
+    fab.toast = null;
+  }
+
+  function fabHide() {
+    var ctx = baseCtx(fab.card);
+    var s = STR[ctx.lang] || STR.ru;
+    var kb = viaKeyboard;
+    fabSetDismissed(true);
+    fabUpdate();
+    track(ctx.name, 'fab-hide');
+    fabToastClose();
+    var t = el('div', 'app-fab-toast');
+    t.setAttribute('role', 'status');
+    t.lang = fab.box.lang;
+    var secText = fab.sec ? fab.sec.textContent.trim() : '';
+    t.appendChild(el('span', 'app-fab-toast-text', secText ? fill(s.fabHidden, { t: fab.title, s: secText }) : fill(s.fabHiddenNoSec, { t: fab.title })));
+    var back = el('button', 'app-fab-toast-btn', s.fabRestore);
+    back.type = 'button';
+    back.addEventListener('click', function () {
+      fabSetDismissed(false);
+      fabToastClose();
+      fabUpdate();
+      track(ctx.name, 'fab-restore');
+      if (kb && fab.on) { try { fab.open.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
+    });
+    t.appendChild(back);
+    document.body.appendChild(t);
+    fab.toast = t;
+    fab.toastTimer = setTimeout(fabToastClose, 5000);
+    if (kb) { try { back.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
+  }
+
+  function fabInit(card) {
+    var ctx = baseCtx(card);
+    var s = STR[ctx.lang] || STR.ru;
+    var full = ((card.querySelector('.app-card-title') || {}).textContent || s.dialog).trim();
+    var shortT = (card.getAttribute('data-app-short') || '').trim() || full;
+    var box = el('div', 'app-fab');
+    box.lang = ctx.lang === 'thai' ? 'th' : 'ru';
+    var openB = el('button', 'app-fab-open');
+    openB.type = 'button';
+    var icon = el('span', 'app-fab-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    var text = el('span', 'app-fab-text');
+    var title = el('span', 'app-fab-title');
+    title.appendChild(el('span', 'app-fab-title-short', shortT));
+    title.appendChild(el('span', 'app-fab-title-full', full));
+    // Экранному диктору — полное название; короткое и полное показываются по ширине экрана
+    title.firstChild.setAttribute('aria-hidden', 'true');
+    var line = el('span', 'app-fab-line');
+    var act = el('span', 'app-fab-act');
+    var prog = el('span', 'app-fab-prog');
+    line.appendChild(act);
+    line.appendChild(prog);
+    text.appendChild(title);
+    text.appendChild(line);
+    openB.appendChild(icon);
+    openB.appendChild(text);
+    var sep = el('span', 'app-fab-sep');
+    sep.setAttribute('aria-hidden', 'true');
+    var closeB = el('button', 'app-fab-close', '✕');
+    closeB.type = 'button';
+    closeB.setAttribute('aria-label', fill(s.fabHide, { t: full }));
+    box.appendChild(openB);
+    box.appendChild(sep);
+    box.appendChild(closeB);
+    box.setAttribute('aria-hidden', 'true');
+    box.setAttribute('inert', '');
+    document.body.appendChild(box);
+    fab = { box: box, card: card, open: openB, icon: icon, act: act, prog: prog, title: shortT, sec: sectionOf(card), on: false, toast: null, toastTimer: 0 };
+    openB.addEventListener('click', function () { track(ctx.name, 'fab-open'); open(card); });
+    closeB.addEventListener('click', fabHide);
+    fabFill();
+    window.addEventListener('scroll', fabSchedule, { passive: true });
+    window.addEventListener('resize', fabSchedule);
+    fabUpdate();
+  }
+
   // --- Окно приложения ---
   var current = null; // { dlg, root, card, instance, name, pushed, after }
 
@@ -250,6 +414,8 @@
     lockPage(false);
     if (c.dlg.parentNode) c.dlg.parentNode.removeChild(c.dlg);
     updateCard(c.card);
+    fabFill();
+    fabUpdate();
     var btn = c.card.querySelector('.app-card-btn');
     var done = function () {
       if (btn && viaKeyboard) { try { btn.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
@@ -287,7 +453,16 @@
     }
   }
   window.addEventListener('pageshow', reconcile);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reconcile(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    reconcile();
+    // Прогресс мог измениться в другой вкладке — обновить карточки и плавающую кнопку
+    if (!current) {
+      Array.prototype.forEach.call(document.querySelectorAll('.app-card[data-app-ready="1"]'), updateCard);
+      fabFill();
+      fabUpdate();
+    }
+  });
   // Касание страницы: если окно уже не открыто, а страница всё ещё заблокирована — снять блокировку сразу
   document.addEventListener('pointerdown', function () { if (current && (!current.dlg.isConnected || !current.dlg.open)) reconcile(); }, true);
   window.addEventListener('focus', function () { if (current && !current.dlg.open) reconcile(); });
@@ -312,6 +487,8 @@
     document.body.appendChild(dlg);
 
     current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, pushed: false, after: null, failed: false };
+    fabToastClose();
+    fabUpdate();
     dlg.addEventListener('close', finish);
     window.addEventListener('error', onWindowError);
 
@@ -380,6 +557,8 @@
       if (btn) btn.addEventListener('click', function () { open(card); });
       card.setAttribute('data-app-ready', '1');
     });
+    var first = document.querySelector('.app-card[data-app-ready="1"]');
+    if (first) fabInit(first);
     openFromHash();
   });
 })();
