@@ -807,6 +807,10 @@
     }
     function onPointer() { lastAct = Date.now(); keyboard = false; }
     document.addEventListener('keydown', onKey, true);
+    // Safari на iPhone: щипок внутри окна тренажёра не увеличивает экран (вместе с touch-action в app.css)
+    function onGesture(e) { if (e.cancelable) e.preventDefault(); }
+    root.addEventListener('gesturestart', onGesture, { passive: false });
+    root.addEventListener('gesturechange', onGesture, { passive: false });
     document.addEventListener('pointerdown', onPointer, true);
     // Прокрутка — тоже действие: читаем длинный ответ или разбор, таймер идёт
     function onScroll() { lastAct = Date.now(); }
@@ -2711,6 +2715,8 @@
         document.removeEventListener('pointerdown', onPointer, true);
         document.removeEventListener('visibilitychange', onVisible);
         window.removeEventListener('storage', onStorage);
+        root.removeEventListener('gesturestart', onGesture);
+        root.removeEventListener('gesturechange', onGesture);
       }
     };
   }
