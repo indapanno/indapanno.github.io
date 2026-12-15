@@ -386,6 +386,7 @@ const noWidgetLeft = a => !a.includes('data-widget');
   const r = one(BODY + TH);
   const a = r.read('a-one.html');
   check('благодарности: без ошибок', r.errors.length === 0, JSON.stringify(r.errors));
+  check('благодарности: строго — без иконки', !a.includes('pub-thanks-icon') && !a.includes('pub-thanks-head'));
   check('благодарности: секция с заголовком и вводной строкой, обёртки нет', a.includes('<section class="pub-thanks pub-thanks--num" aria-label="Благодарности">') && a.includes('<p class="pub-thanks-title">Благодарности</p>') && a.includes('<p class="pub-thanks-intro">Мы благодарим</p>') && noWidgetLeft(a));
   check('благодарности: ol — нумерованный список, три пункта', a.includes('<ol class="pub-thanks-list">') && count(a, '<span class="pub-thanks-name">') === 3);
   check('благодарности: обращение, имя, продолжение, за что', a.includes('<span class="pub-thanks-role">настоятель монастыря</span><span class="pub-thanks-name">Пхра Кру Пиясилакун</span><span class="pub-thanks-why">за мудрость</span>')

@@ -443,25 +443,20 @@ html:not([data-theme="light"]) .pub-popover-close { color: var(--link-color); }
 .pub-body .pub-check-list input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Вопросы и ответы: независимые аккордеоны, стрелка вниз/вверх (без JS) */
-/* Благодарности: <div data-widget="thanks"> → .pub-thanks; номера (ol) — кружками, на большом экране — два столбца сверху вниз */
-.pub-body .pub-thanks { margin: 1.6rem 0; padding: 1.1rem 1.2rem 0.4rem; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-elevated); }
-.pub-body .pub-thanks-head { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.2rem; }
-.pub-body .pub-thanks-icon { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.pub-body p.pub-thanks-title { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
-.pub-body p.pub-thanks-intro { margin: 0.15rem 0 0.6rem; color: var(--text-secondary); font-size: 0.95rem; }
-.pub-body .pub-thanks-list { list-style: none; margin: 0.4rem 0 0; padding: 0; counter-reset: pub-thanks; }
-.pub-body .pub-thanks-list li { position: relative; margin: 0; padding: 0.55rem 0; border-top: 1px solid var(--border); break-inside: avoid; }
-.pub-body .pub-thanks--num .pub-thanks-list li { padding-left: 2rem; }
-.pub-body .pub-thanks--num .pub-thanks-list li::before {
-  counter-increment: pub-thanks; content: counter(pub-thanks); position: absolute; left: 0; top: 0.65rem;
-  width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--bg-highlight); color: var(--text-secondary);
-  font-size: 0.75rem; line-height: 1.4rem; text-align: center;
-}
-.pub-body .pub-thanks-role { display: block; font-size: 0.8rem; line-height: 1.35; color: var(--text-secondary); }
-.pub-body .pub-thanks-name { display: block; font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; line-height: 1.3; }
-.pub-body .pub-thanks-also { display: block; font-size: 0.95rem; line-height: 1.35; margin-top: 0.1rem; }
-.pub-body .pub-thanks-also strong { font-family: var(--font-display); font-size: 1.05rem; }
-.pub-body .pub-thanks-why { display: block; font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); font-style: italic; }
+/* Благодарности: <div data-widget="thanks"> → .pub-thanks — в общем стиле обогатителей (как чек-лист): рамка, скругление 10 px,
+   заголовок мелкой строкой, как у выносок; имена — шрифтом текста; номера (ol) — «1.», на большом экране — два столбца сверху вниз */
+.pub-body .pub-thanks { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 1rem 0.3rem; margin: 0 0 1.2rem; }
+.pub-body p.pub-thanks-title { margin: 0 0 0.35rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.pub-body p.pub-thanks-intro { margin: 0 0 0.4rem; }
+.pub-body .pub-thanks-list { list-style: none; margin: 0; padding: 0; counter-reset: pub-thanks; }
+.pub-body .pub-thanks-list li { position: relative; margin: 0; padding: 0.5rem 0; border-top: 1px solid var(--border); break-inside: avoid; }
+.pub-body .pub-thanks--num .pub-thanks-list li { padding-left: 1.6rem; }
+.pub-body .pub-thanks--num .pub-thanks-list li::before { counter-increment: pub-thanks; content: counter(pub-thanks) "."; position: absolute; left: 0; top: 0.5rem; color: var(--text-secondary); }
+.pub-body .pub-thanks-role { display: block; font-size: 0.82rem; line-height: 1.35; color: var(--text-secondary); }
+.pub-body .pub-thanks-name { display: block; font-weight: 600; }
+.pub-body .pub-thanks-also { display: block; }
+.pub-body .pub-thanks-also strong { font-weight: 600; }
+.pub-body .pub-thanks-why { display: block; font-size: 0.88rem; line-height: 1.4; color: var(--text-secondary); font-style: italic; }
 @media (min-width: 700px) {
   .pub-body .pub-thanks-list { column-count: 2; column-gap: 1.6rem; }
 }

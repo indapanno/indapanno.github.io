@@ -626,9 +626,8 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
       intro = '<p class="pub-thanks-intro">' + r.html + '</p>';
     }
     const tag = p.numbered ? 'ol' : 'ul';
-    const icon = '<span class="pub-thanks-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/></svg></span>';
     return { soft, text, html: '<section class="pub-thanks' + (p.numbered ? ' pub-thanks--num' : '') + '" aria-label="' + S[lang].thanks + '">'
-      + '<div class="pub-thanks-head">' + icon + '<p class="pub-thanks-title">' + S[lang].thanks + '</p></div>' + intro
+      + '<p class="pub-thanks-title">' + S[lang].thanks + '</p>' + intro
       + '<' + tag + ' class="pub-thanks-list">' + lis.join('') + '</' + tag + '></section>' };
   }
 
