@@ -81,6 +81,7 @@
   var state = readState();
   try { if (/[?&]push-tester=1\b/.test(location.search)) localStorage.setItem('push-tester', '1'); } catch (e) { /* нет */ }
   var denied = function () { return supported && Notification.permission === 'denied'; };
+  var granted = function () { return supported && Notification.permission === 'granted'; };
 
   // --- Поставщик (ленивая загрузка модуля) ---
   var providerReady = null;
@@ -108,6 +109,8 @@
     window.SitePush = {
       supported: true, iosHint: false, lang: LANG,
       denied: function () { return denied(); },
+      // Разрешение на уведомления уже дано (подписаться снова можно без вопроса)
+      granted: function () { return granted(); },
       // Подписан ли этот браузер у поставщика (неважно, ради сводок или приложения)
       status: function () { return provider().then(function (p) { return p.status(); }); },
       // Держать подписку ради приложения name и записать его метки; при необходимости — спросить разрешение
@@ -159,6 +162,7 @@
   card.className = 'push-card';
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', 'push-card-title');
+  card.setAttribute('tabindex', '-1');
   card.hidden = true;
   var opener = null;
 
@@ -189,7 +193,8 @@
     if (p) { p.textContent = text; p.classList.toggle('ok', !!ok); }
   }
 
-  function open(from, floating) {
+  // viaKeyboard — открыли с клавиатуры: фокус на первый элемент; касанием — на саму карточку, без рамки фокуса
+  function open(from, floating, viaKeyboard) {
     opener = from || bell;
     card.classList.toggle('push-card--floating', !!floating);
     (floating ? document.body : header).appendChild(card);
@@ -197,7 +202,7 @@
     card.hidden = false;
     bell.setAttribute('aria-expanded', 'true');
     var first = card.querySelector('input, .push-btn') || card.querySelector('.push-card-close');
-    first.focus();
+    (viaKeyboard ? first : card).focus({ preventScroll: true });
   }
   function close() {
     if (card.hidden) return;
@@ -208,7 +213,7 @@
 
   bell.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (card.hidden) open(bell, false); else close();
+    if (card.hidden) open(bell, false, e.detail === 0); else close();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   document.addEventListener('click', function (e) {
@@ -220,12 +225,13 @@
     if (e.target.closest('.push-card-close')) { close(); return; }
     var btn = e.target.closest('[data-push-action]');
     if (!btn || btn.disabled) return;
+    var kb = e.detail === 0;   // нажали клавишей — фокус вернётся на кнопку; касанием — на карточку
     btn.disabled = true;
     setStatus(T.busy);
     if (btn.getAttribute('data-push-action') === 'on') {
       provider().then(function (p) { return p.subscribe(LANG, state.cats); }).then(function () {
         state.subscribed = true; saveState(); paintBell(); render(T.enabled, true);
-        var b = card.querySelector('.push-btn'); if (b) b.focus();
+        var b = card.querySelector('.push-btn'); (kb && b ? b : card).focus({ preventScroll: true });
       }, function () {
         render(denied() ? '' : T.error);
       });
@@ -233,7 +239,7 @@
       var keepOn = state.keep.length > 0;
       provider().then(function (p) { return keepOn ? p.setCategories(LANG, NONE) : p.unsubscribe(); }).then(function () {
         state.subscribed = false; saveState(); paintBell(); render(keepOn ? T.disabledKeep : T.disabled, true);
-        var b = card.querySelector('.push-btn'); if (b) b.focus();
+        var b = card.querySelector('.push-btn'); (kb && b ? b : card).focus({ preventScroll: true });
       }, function () {
         btn.disabled = false; setStatus(T.errorSave);
       });
@@ -256,7 +262,7 @@
   var cta = document.querySelector('[data-push-cta]');
   if (cta) {
     var ctaBtn = cta.querySelector('[data-push-open]');
-    if (ctaBtn) ctaBtn.addEventListener('click', function (e) { e.stopPropagation(); open(ctaBtn, true); });
+    if (ctaBtn) ctaBtn.addEventListener('click', function (e) { e.stopPropagation(); open(ctaBtn, true, e.detail === 0); });
   }
 
   paintBell();
@@ -265,8 +271,16 @@
   if (state.subscribed || state.keep.length) {
     if (denied()) { state.subscribed = false; state.keep = []; saveState(); paintBell(); }
     else if (supported) {
-      provider().then(function (p) { return p.status(); }).then(function (s) {
-        if (!s.subscribed) { state.subscribed = false; state.keep = []; saveState(); paintBell(); if (!card.hidden) render(); }
+      // Поставщик ответил «не подписан». Разрешение есть — значит, подписка потерялась не по воле читателя
+      // (так бывает на iPhone после обновления сайта): подписываем снова без вопроса. Разрешения нет — сбрасываем
+      provider().then(function (p) {
+        return p.status().then(function (s) {
+          if (s.subscribed) return;
+          if (granted() && typeof p.resume === 'function') {
+            return p.resume(LANG, state.subscribed ? state.cats : NONE).catch(function () { /* повторим при следующей загрузке */ });
+          }
+          state.subscribed = false; state.keep = []; saveState(); paintBell(); if (!card.hidden) render();
+        });
       }, function () { /* поставщик недоступен — оставляем как есть */ });
     }
   }

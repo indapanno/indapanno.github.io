@@ -315,12 +315,12 @@ const pageTests = (async () => {
   const tick = () => new Promise(r => setTimeout(r, 0));
   // Поддельный OneSignal: метки, подписка, разрешение
   function fakeOS(o) {
-    const st = { tags: Object.assign({}, o.tags || {}), opted: !!o.opted, perm: o.perm !== false, calls: [] };
+    const st = { tags: Object.assign({}, o.tags || {}), opted: !!o.opted, perm: o.perm !== false, calls: [], listeners: [] };
     st.OS = {
       init: () => Promise.resolve(),
       Notifications: { requestPermission: () => { st.calls.push('perm'); return Promise.resolve(); }, get permission() { return st.perm; } },
       User: {
-        PushSubscription: { get optedIn() { return st.opted; }, optIn: () => { st.calls.push('optIn'); st.opted = true; return Promise.resolve(); }, optOut: () => { st.calls.push('optOut'); st.opted = false; return Promise.resolve(); } },
+        PushSubscription: { get optedIn() { return st.opted; }, addEventListener: (n, f) => { st.listeners.push(f); }, removeEventListener: (n, f) => { st.listeners = st.listeners.filter(x => x !== f); }, optIn: () => { st.calls.push('optIn'); st.opted = true; return Promise.resolve(); }, optOut: () => { st.calls.push('optOut'); st.opted = false; return Promise.resolve(); } },
         getTags: () => Promise.resolve(Object.assign({}, st.tags)),
         addTags: t => { st.calls.push('add:' + Object.keys(t).sort().join(',')); Object.assign(st.tags, t); return Promise.resolve(); },
         removeTags: k => { st.calls.push('remove:' + k.join(',')); k.forEach(x => delete st.tags[x]); return Promise.resolve(); }
@@ -334,6 +334,7 @@ const pageTests = (async () => {
     const doc = { createElement: () => ({}), head: { appendChild: () => { win.OneSignalDeferred.forEach(f => f(st.OS)); } } };
     const store = {};
     vm.runInNewContext(fs.readFileSync(path.join(REPO, 'js/push-onesignal.js'), 'utf8'), { window: win, document: doc, setTimeout: () => 0, Promise, String,
+      Notification: { permission: o.browserPerm || 'default' },
       localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } });
     st.P = win.PushProvider;
     return st;
@@ -354,6 +355,21 @@ const pageTests = (async () => {
   st = provider({ opted: false, perm: false });
   let denied = null; await st.P.subscribe('ru', ALL).catch(e => { denied = e.message; });
   check('страница: разрешение не дали — ошибка denied, без подписки', denied === 'denied' && !st.opted);
+  // Разрешение дано, а SDK сразу после загрузки говорит «не подписан» (iPhone): ждём событие подписки, не спешим с ответом
+  st = provider({ opted: false, browserPerm: 'granted', tags: { lang: 'ru', c: '7' } });
+  let early = null; const sp = st.P.status().then(r => { early = r; });
+  await tick(); await tick();
+  check('страница: разрешение есть, «не подписан» — ответ ждёт события подписки', early === null && st.listeners.length === 1);
+  st.opted = true; st.listeners.forEach(f => f({ current: { optedIn: true } })); await sp;
+  check('страница: событие подписки — «подписан», слушатель снят', early && early.subscribed === true && st.listeners.length === 0, show(early));
+  st = provider({ opted: false, browserPerm: 'default' });
+  check('страница: разрешения нет — «не подписан» сразу, без ожидания', (await st.P.status()).subscribed === false && st.listeners.length === 0);
+  st = provider({ opted: false, browserPerm: 'granted' });
+  await st.P.resume('ru', { terms: true, bundles: false, publications: true });
+  check('страница: resume — подписка без вопроса о разрешении, метки lang и c на месте', st.opted && !st.calls.includes('perm') && st.calls.includes('optIn') && st.tags.lang === 'ru' && st.tags.c === '5', show(st.calls));
+  st = provider({ opted: false, browserPerm: 'denied' });
+  let rd = null; await st.P.resume('ru', ALL).catch(e => { rd = e.message; });
+  check('страница: resume без разрешения — ошибка, без подписки', rd === 'denied' && !st.opted);
 
   // js/push.js: подписка для приложений (window.SitePush), шапки нет — колокольчик не рисуется
   // Элемент-заглушка: push.js рисует колокольчик и карточку, проверяем только подписку
@@ -370,7 +386,8 @@ const pageTests = (async () => {
       unsubscribe: () => { st.calls.push('unsubscribe'); st.opted = false; return Promise.resolve(); },
       setCategories: (lang, c) => { st.calls.push('cats:' + [c.terms, c.bundles, c.publications].map(Number).join('')); return Promise.resolve(); },
       addTags: t => { st.calls.push('add:' + Object.keys(t).sort().join(',')); Object.assign(st.tags, t); return Promise.resolve(); },
-      removeTags: k => { st.calls.push('remove:' + k.join(',')); k.forEach(x => delete st.tags[x]); return Promise.resolve(); }
+      removeTags: k => { st.calls.push('remove:' + k.join(',')); k.forEach(x => delete st.tags[x]); return Promise.resolve(); },
+      resume: (lang, c) => { st.calls.push('resume:' + [c.terms, c.bundles, c.publications].map(Number).join('')); st.opted = true; return Promise.resolve(); }
     };
     const win = { PUSH_CONFIG: { provider: 'onesignal' }, PushProvider: prov, PushManager: function () {}, Notification: { permission: o.perm || 'default' },
       matchMedia: () => ({ matches: false }) };
@@ -396,6 +413,13 @@ const pageTests = (async () => {
   pg = page({ opted: false, ls: { 'push-state': JSON.stringify({ subscribed: false, cats: { terms: true, bundles: true, publications: true }, keep: ['trainer'] }) } });
   await tick(); await tick();
   check('push.js: подписку отозвали в браузере — «trainer» забывается', pg.state().keep.length === 0, show(pg.state()));
+  pg = page({ opted: false, perm: 'granted', ls: { 'push-state': JSON.stringify({ subscribed: false, cats: { terms: true, bundles: true, publications: true }, keep: ['trainer'] }) } });
+  await tick(); await tick();
+  check('push.js: разрешение есть, а подписка потерялась (iPhone) — подписка восстанавливается, «trainer» помнится', pg.state().keep.join() === 'trainer' && pg.st.calls.includes('resume:000') && pg.st.opted, pg.st.calls.join() + ' ' + show(pg.state()));
+  pg = page({ opted: false, perm: 'granted', ls: { 'push-state': JSON.stringify({ subscribed: true, cats: { terms: true, bundles: false, publications: true } }) } });
+  await tick(); await tick();
+  check('push.js: подписка на сводки потерялась при разрешении — восстанавливается с теми же галочками', pg.state().subscribed === true && pg.st.calls.includes('resume:101'), pg.st.calls.join());
+  check('SitePush.granted(): разрешение видно приложению', pg.SP.granted() === true);
   pg = page({ opted: false, perm: 'denied' });
   check('SitePush.denied(): запрет в браузере виден приложению', pg.SP.denied() === true);
   const src = fs.readFileSync(path.join(REPO, 'js/push.js'), 'utf8');

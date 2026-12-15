@@ -362,5 +362,45 @@ check('сводка колокольчика: считает за период, 
   check('ближайшая полночь — следующие местные 00:00', mid > now && mid - now <= 864e5 && md.getHours() === 0 && md.getMinutes() === 0 && md.getDate() === 12, md.toString());
 }
 
+// --- 1.10.3: ничего не теряется ---
+{
+  // Две копии тренажёра пишут один день: отметка «экран минимума показан» и время не откатываются
+  const mem = { d: 500, s: 300, nw: 2, rv: 10, ns: 0, sc: 0, ex: 0, xs: 0, gs: false, done: [498] };
+  E.mergeDay(mem, { d: 500, s: 920, nw: 1, rv: 30, ns: 1, sc: 2, ex: 5, xs: 0, gs: true, done: [499, 500] });
+  check('день: другая копия набрала минимум — отметка показа и время подтягиваются', mem.gs === true && mem.s === 920 && mem.rv === 30 && mem.nw === 2 && mem.ex === 5, JSON.stringify(mem));
+  check('день: дни целей объединяются по порядку', mem.done.join() === '498,499,500');
+  const own2 = { d: 501, s: 10, nw: 0, rv: 0, ns: 0, sc: 0, ex: 0, xs: 0, gs: false, done: [] };
+  E.mergeDay(own2, { d: 500, s: 999, gs: true, done: [500] });
+  check('день: запись другого дня не трогает сегодняшний', own2.s === 10 && own2.gs === false && own2.done.length === 0);
+  const m3 = { d: 500, s: 950, gs: true, done: [500] };
+  E.mergeDay(m3, { d: 500, s: 100, gs: false, done: [] });
+  check('день: старая запись не снимает отметку и не уменьшает время', m3.gs === true && m3.s === 950 && m3.done.join() === '500');
+  E.mergeDay(m3, { d: 500, s: 'x', gs: 'да', done: ['a', 600] });
+  check('день: мусор в записи не проходит', m3.s === 950 && m3.done.join() === '500');
+
+  // Карточки, которых нет в каталоге (набор переименован), — прогресс хранится, а не стирается
+  const valid = Object.create(null); valid['c/a/1'] = true;
+  const raw = { 'c/a/1': { f: { s: 1, d: 5 } }, 'c/old/7': { f: { s: 3, d: 9 } }, 'c/x/2': 5 };
+  const extra = E.unknownEntries(raw, valid);
+  check('прогресс незнакомых карточек сохраняется (не объект — нет)', Object.keys(extra).join() === 'c/old/7', JSON.stringify(extra));
+  const merged = E.withUnknown(extra, { 'c/a/1': { f: { s: 2, d: 7 } } });
+  check('запись прогресса: незнакомые на месте, знакомые — новые', merged['c/old/7'].f.s === 3 && merged['c/a/1'].f.s === 2);
+
+  // Ключи вида __proto__ / constructor в загруженном файле — не карточки
+  const evil = JSON.parse('{"v":1,"c":{"__proto__":{"f":{"s":1,"d":5,"n":1,"o":1}},"constructor":{"f":{"s":1,"d":5,"n":1,"o":1}}}}');
+  const plainValid = {};
+  check('прогресс: __proto__ и constructor не принимаются за карточки', Object.keys(E.cleanSrs(evil, plainValid)).length === 0 && ({}).polluted === undefined);
+  check('незнакомые записи: __proto__ не берётся', !Object.prototype.hasOwnProperty.call(E.unknownEntries(evil.c, plainValid), '__proto__'));
+
+  // Резервная копия: только известные ключи и объекты, записи «Ваш случай» — проверенные
+  const KEYS = ['srs', 'day', 'settings', 'own', 'usersets', 'scen', 'notes', 'bell'];
+  const bk = E.cleanBackup(JSON.parse('{"srs":{"v":1,"c":{}},"day":[1,2],"evil":{"x":1},"settings":"строка","__proto__":{"x":1},'
+    + '"notes":{"v":1,"items":[{"s":"c/a/1","t":"ок","at":1},{"s":"c/a/1","t":5,"at":1},{"s":"c/a/1","t":"' + 'я'.repeat(2001) + '","at":1},"x"]}}'), KEYS);
+  check('копия: берутся только известные ключи-объекты', Object.keys(bk).sort().join() === 'notes,srs', Object.keys(bk).join());
+  check('копия: записи «Ваш случай» — только верные и не длиннее 2000 символов', bk.notes.items.length === 1 && bk.notes.items[0].t === 'ок');
+  check('копия: пустая или чужая — пусто', JSON.stringify(E.cleanBackup(null, KEYS)) === '{}' && JSON.stringify(E.cleanBackup([1], KEYS)) === '{}');
+  check('копия: предел файла — 5 МБ (не 200 КБ, как у набора)', E.BACKUP_MAX === 5 * 1024 * 1024);
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

@@ -29,6 +29,9 @@ html[data-theme="light"] {
 
 [hidden] { display: none !important; }
 
+/* Страница не сдвигается вбок: что шире экрана, прокручивается в своей рамке (таблицы, галереи) */
+html { overflow-x: hidden; overflow-x: clip; }
+
 html, body {
   margin: 0;
   padding: 0;

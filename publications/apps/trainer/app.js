@@ -24,7 +24,9 @@
   function idleMs(screenName) { return countsTime(screenName) ? IDLE_BY_SCREEN[screenName] : 0; }
   var PRACTICE_MAX = 3;                // «Не помню» в одном занятии — не больше трёх повторов карточки
   var USER_SETS_MAX = 20;              // своих наборов
-  var FILE_MAX = 200 * 1024;           // файл своего набора
+  var FILE_MAX = 200 * 1024;           // файл своего набора и своих слов
+  var BACKUP_MAX = 5 * 1024 * 1024;   // файл резервной копии (2000 отметок колокольчика и 500 записей не влезают в 200 КБ)
+  var NOTE_MAX = 2000;                 // символов в одной записи «Ваш случай»
   var OWN_MEANING_MAX = 60, OWN_WORD_MAX = 40, OWN_WORDS_MAX = 8;
   var USER_COLL = 'my';                // коллекция своих наборов
   var SCN_INTERVALS = [7, 30];         // сценарий решён верно — через 7, потом через 30 дней; с ошибкой — завтра
@@ -95,10 +97,12 @@
   }
 
   // Прогресс переживает обновления: неизвестные карточки и испорченные записи тихо отбрасываются
+  // Есть ли у объекта собственный ключ (не унаследованный: «__proto__», «constructor» в загруженном файле — не карточки)
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function cleanSrs(rec, validKeys) {
     var out = {}, src = rec && typeof rec === 'object' && rec.c && typeof rec.c === 'object' ? rec.c : {};
     Object.keys(src).forEach(function (k) {
-      if (!validKeys[k]) return;
+      if (!own(validKeys, k)) return;
       var x = src[k] || {}, y = {};
       if (validSide(x.f)) y.f = x.f;
       if (validSide(x.r) && y.f) y.r = x.r;
@@ -117,6 +121,58 @@
       return { d: today, s: Math.max(0, rec.s), nw: pos(rec.nw), rv: pos(rec.rv), ns: pos(rec.ns), sc: pos(rec.sc), ex: pos(rec.ex), xs: pos(rec.xs), gs: !!rec.gs, done: done };
     }
     return { d: today, s: 0, nw: 0, rv: 0, ns: 0, sc: 0, ex: 0, xs: 0, gs: false, done: done };
+  }
+  // Слияние дня с записанным другой копией тренажёра (вторая вкладка, старая версия из кэша): каждая держит день
+  // в памяти и записывает его целиком. Для того же дня счётчики берём большие, отметку «экран минимума показан» не снимаем,
+  // дни целей объединяем. mem меняется на месте; другой день в хранилище не трогает mem
+  function mergeDay(mem, stored) {
+    if (!mem || !stored || typeof stored !== 'object' || stored.d !== mem.d) return mem;
+    ['s', 'nw', 'rv', 'ns', 'sc', 'ex', 'xs'].forEach(function (k) {
+      if (typeof stored[k] === 'number' && isFinite(stored[k]) && stored[k] > (mem[k] || 0)) mem[k] = stored[k];
+    });
+    if (stored.gs === true) mem.gs = true;
+    var seen = {}, done = [];
+    (mem.done || []).concat(Array.isArray(stored.done) ? stored.done : []).forEach(function (x) {
+      if (typeof x === 'number' && x <= mem.d && !seen[x]) { seen[x] = true; done.push(x); }
+    });
+    mem.done = done.sort(function (a, b) { return a - b; });
+    return mem;
+  }
+  // Записи прогресса для ключей, которых в каталоге нет (набор переименован в новой версии, свой набор временно невалиден):
+  // их не стираем, а храним как есть — вернётся карточка, вернётся и прогресс
+  function unknownEntries(src, validKeys) {
+    var out = {};
+    if (!src || typeof src !== 'object') return out;
+    Object.keys(src).forEach(function (k) {
+      if (k === '__proto__' || own(validKeys, k)) return;
+      if (src[k] && typeof src[k] === 'object') out[k] = src[k];
+    });
+    return out;
+  }
+  function withUnknown(extra, c) {
+    var o = {};
+    Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+    Object.keys(c || {}).forEach(function (k) { o[k] = c[k]; });
+    return o;
+  }
+  // Резервная копия перед записью: только известные ключи, только объекты; записи «Ваш случай» — строки разумной длины
+  function cleanBackup(data, keys) {
+    var out = {};
+    if (!data || typeof data !== 'object') return out;
+    keys.forEach(function (k) {
+      if (!own(data, k)) return;
+      var v = data[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+      if (k === 'notes') {
+        var items = Array.isArray(v.items) ? v.items.filter(function (x) {
+          return x && typeof x === 'object' && typeof x.s === 'string' && x.s.length <= 200 && typeof x.t === 'string' && x.t.length <= NOTE_MAX && typeof x.at === 'number' && isFinite(x.at);
+        }).map(function (x) { return { s: x.s, t: x.t, at: x.at }; }).slice(-NOTES_MAX) : [];
+        if (items.length) out[k] = { v: 1, items: items };
+        return;
+      }
+      out[k] = v;
+    });
+    return out;
   }
   // Дни подряд: считаем назад от сегодня (если цель уже набрана) или от вчера
   function streak(done, today) {
@@ -376,6 +432,11 @@
       study: { on: st.on === true, hour: pickOf(REM_HOURS, st.hour, D0.study.hour) }
     };
   }
+  // Напоминания выключились сами (браузер отозвал подписку): что было включено — для кнопки «Включить снова»
+  function cleanLost(x) {
+    if (!x || typeof x !== 'object' || (x.bell !== true && x.study !== true)) return null;
+    return { bell: x.bell === true, study: x.study === true };
+  }
   // Случайное расписание колокольчика в окне [from, to): первый час s и шаг k (местное время)
   function bellPlan(n, from, to, rnd) {
     var span = to - 1 - from;
@@ -410,6 +471,7 @@
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
     dayPart: dayPart, bellSummary: bellSummary,
+    mergeDay: mergeDay, unknownEntries: unknownEntries, withUnknown: withUnknown, cleanBackup: cleanBackup, BACKUP_MAX: BACKUP_MAX,
     cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
     REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX
   };
@@ -492,7 +554,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1000);
   }
   // Выбрать и прочитать файл: cb(err, text, file); err — 'big' | 'read'
-  function pickFile(cb) {
+  function pickFile(cb, max) {
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = '.json,application/json';
     inp.style.display = 'none';
@@ -500,7 +562,7 @@
       var f = inp.files && inp.files[0];
       if (inp.parentNode) inp.parentNode.removeChild(inp);
       if (!f) return;
-      if (f.size > FILE_MAX) { cb('big'); return; }
+      if (f.size > (max || FILE_MAX)) { cb('big'); return; }
       var r = new FileReader();
       r.onload = function () { cb(null, String(r.result || ''), f); };
       r.onerror = function () { cb('read'); };
@@ -515,7 +577,7 @@
   // Плоский список карточек в порядке коллекций и наборов: { key, set, coll, setObj, card }.
   // userColl — коллекция своих наборов читателя (или null)
   function catalog(D, userColl) {
-    var cards = [], sets = [], byKey = {}, setByKey = {}, scns = [], scnByKey = {}, colls = (D.collections || []).slice();
+    var cards = [], sets = [], byKey = Object.create(null), setByKey = Object.create(null), scns = [], scnByKey = Object.create(null), colls = (D.collections || []).slice();
     if (userColl) colls.push(userColl);
     colls.forEach(function (col) {
       (col.sets || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).forEach(function (st) {
@@ -562,41 +624,73 @@
     return { id: USER_COLL, title: ctx.data.ui.my.coll, sets: sets, user: true, official: official };
   }
 
-  function store(ctx, cat) {
+  // onFull — хранилище браузера переполнено (запись не прошла): прогресс перестал сохраняться
+  function store(ctx, cat, onFull) {
     var L = ctx.lang, S = ctx.storage;
-    var validKeys = {};
+    var validKeys = Object.create(null);
     cat.cards.forEach(function (c) { validKeys[c.key] = true; });
+    // Записи незнакомых ключей, прочитанные при загрузке: при записи возвращаются на место
+    var extra = { srs: {}, own: {}, scen: {} };
+    function put(key, val) {
+      var ok = S.set(key, val);
+      if (ok === false && S.available !== false && onFull) onFull();
+      return ok;
+    }
     return {
       loadSrs: function () {
         var rec = S.get('srs:' + L);
+        extra.srs = unknownEntries(rec && rec.c, validKeys);
         return { c: cleanSrs(rec, validKeys), updated: rec && typeof rec.updated === 'number' ? rec.updated : null };
       },
-      saveSrs: function (c) { S.set('srs:' + L, { v: 1, c: c, updated: Date.now() }); },
+      saveSrs: function (c) { put('srs:' + L, { v: 1, c: withUnknown(extra.srs, c), updated: Date.now() }); },
       loadDay: function (today) { return rollDay(S.get('day:' + L), today); },
-      saveDay: function (d) { S.set('day:' + L, d); },
+      // День пишется слиянием с записанным (см. mergeDay); exact — записать как есть (цель подняли: отметку снимаем намеренно)
+      saveDay: function (d, exact) { if (!exact) mergeDay(d, S.get('day:' + L)); put('day:' + L, d); },
+      // Подтянуть в день в памяти то, что записала другая копия тренажёра, ничего не записывая
+      syncDay: function (d) { return mergeDay(d, S.get('day:' + L)); },
       loadSettings: function () {
         var r = S.get('settings:' + L) || {};
         var mixed = {};
-        if (r.mixed && typeof r.mixed === 'object') Object.keys(r.mixed).forEach(function (k) { if (r.mixed[k] === true && cat.setByKey[k]) mixed[k] = true; });
-        var active = typeof r.active === 'string' && cat.setByKey[r.active] ? r.active : null;
-        return { goal: cleanGoal(r.goal), active: active, mixed: mixed, rem: cleanRem(r.rem) };
+        if (r.mixed && typeof r.mixed === 'object') Object.keys(r.mixed).forEach(function (k) { if (r.mixed[k] === true && own(cat.setByKey, k)) mixed[k] = true; });
+        var active = typeof r.active === 'string' && own(cat.setByKey, r.active) ? r.active : null;
+        // keep — выбранный набор, которого сейчас нет в каталоге: не теряем выбор, вернётся набор — вернётся и выбор
+        var keep = typeof r.active === 'string' && !active ? r.active : null;
+        return { goal: cleanGoal(r.goal), active: active, keepActive: keep, mixed: mixed, rem: cleanRem(r.rem), lost: cleanLost(r.lost) };
       },
-      saveSettings: function (s) { S.set('settings:' + L, { v: 1, goal: s.goal, active: s.active, mixed: s.mixed, rem: s.rem }); },
+      saveSettings: function (s) {
+        var o = { v: 1, goal: s.goal, active: s.active || s.keepActive || null, mixed: s.mixed, rem: s.rem };
+        if (s.lost) o.lost = s.lost;
+        put('settings:' + L, o);
+      },
       loadOwn: function () {
         var r = S.get('own:' + L), out = {};
+        extra.own = unknownEntries(r && r.c, validKeys);
         if (!r || typeof r !== 'object' || !r.c || typeof r.c !== 'object') return out;
-        Object.keys(r.c).forEach(function (k) { var x = cleanOwnEntry(r.c[k]); if (validKeys[k] && x) out[k] = x; });
+        Object.keys(r.c).forEach(function (k) { var x = cleanOwnEntry(r.c[k]); if (own(validKeys, k) && x) out[k] = x; });
         return out;
       },
-      saveOwn: function (o) { if (Object.keys(o).length) S.set('own:' + L, { v: 1, c: o }); else S.remove('own:' + L); },
-      saveUserSets: function (sets) { if (sets.length) S.set('usersets:' + L, { v: 1, sets: sets }); else S.remove('usersets:' + L); },
+      saveOwn: function (o) {
+        var all = withUnknown(extra.own, o);
+        if (Object.keys(all).length) put('own:' + L, { v: 1, c: all }); else S.remove('own:' + L);
+      },
+      saveUserSets: function (sets) { if (sets.length) put('usersets:' + L, { v: 1, sets: sets }); else S.remove('usersets:' + L); },
       loadScen: function () {
         var r = S.get('scen:' + L), out = {};
         if (!r || typeof r !== 'object' || !r.c || typeof r.c !== 'object') return out;
-        Object.keys(r.c).forEach(function (k) { var x = r.c[k]; if (cat.scnByKey[k] && x && typeof x.s === 'number' && typeof x.d === 'number') out[k] = { s: x.s, d: x.d }; });
+        Object.keys(r.c).forEach(function (k) {
+          var x = r.c[k];
+          if (own(cat.scnByKey, k)) { if (x && typeof x.s === 'number' && typeof x.d === 'number') out[k] = { s: x.s, d: x.d }; }
+          else if (k !== '__proto__' && x && typeof x === 'object') extra.scen[k] = x;
+        });
         return out;
       },
-      saveScen: function (c) { S.set('scen:' + L, { v: 1, c: c }); },
+      saveScen: function (c) { put('scen:' + L, { v: 1, c: withUnknown(extra.scen, c) }); },
+      // Набор удалён читателем — его прогресс стираем намеренно (ключи начинаются с prefix)
+      forget: function (prefix) {
+        ['srs', 'own', 'scen'].forEach(function (k) {
+          Object.keys(extra[k]).forEach(function (key) { if (key.indexOf(prefix) === 0) delete extra[k][key]; });
+        });
+      },
       loadBell: function () {
         var r = S.get('bell:' + L);
         return r && Array.isArray(r.items) ? r.items.filter(function (x) { return x && typeof x.t === 'number' && x.a && typeof x.a === 'object'; }) : [];
@@ -604,16 +698,26 @@
       addBell: function (answers) {
         var items = this.loadBell();
         items.push({ t: Date.now(), a: answers });
-        S.set('bell:' + L, { v: 1, items: items.slice(-BELL_MAX) });
+        put('bell:' + L, { v: 1, items: items.slice(-BELL_MAX) });
       },
       addNote: function (key, text) {
         var r = S.get('notes:' + L), items = r && Array.isArray(r.items) ? r.items : [];
-        items.push({ s: key, t: text, at: Date.now() });
-        S.set('notes:' + L, { v: 1, items: items.slice(-NOTES_MAX) });
+        items.push({ s: key, t: String(text).slice(0, NOTE_MAX), at: Date.now() });
+        put('notes:' + L, { v: 1, items: items.slice(-NOTES_MAX) });
       },
       // Резервная копия: все записи тренажёра этого языка как есть
       dump: function () { var o = {}; KEYS.forEach(function (k) { var v = S.get(k + ':' + L); if (v !== null) o[k] = v; }); return o; },
-      restore: function (o) { KEYS.forEach(function (k) { if (o[k] !== undefined && o[k] !== null && typeof o[k] === 'object') S.set(k + ':' + L, o[k]); else S.remove(k + ':' + L); }); }
+      // Загрузка копии: только проверенное (cleanBackup); не влезло в хранилище — false, прежние данные не трогаем
+      restore: function (o) {
+        var c = cleanBackup(o, KEYS), before = this.dump(), ok = true;
+        KEYS.forEach(function (k) { if (ok && own(c, k)) ok = S.set(k + ':' + L, c[k]) !== false; });
+        if (!ok) {   // откат: вернуть всё как было
+          KEYS.forEach(function (k) { if (own(before, k)) S.set(k + ':' + L, before[k]); else S.remove(k + ':' + L); });
+          return false;
+        }
+        KEYS.forEach(function (k) { if (!own(c, k)) S.remove(k + ':' + L); });
+        return true;
+      }
     };
   }
 
@@ -652,13 +756,20 @@
     // Состояние из хранилища (при запуске и после загрузки резервной копии)
     function loadState() {
       cat = catalog(D, userCollection(ctx));
-      db = store(ctx, cat);
+      db = store(ctx, cat, storageFull);
       srs = db.loadSrs().c;
       day = db.loadDay(today);
       settings = db.loadSettings();
       ensureActive(true);
       own = db.loadOwn();
       scen = db.loadScen();
+    }
+    // Хранилище браузера переполнено — сказать один раз за запуск (иначе прогресс молча перестаёт сохраняться)
+    var fullTold = false;
+    function storageFull() {
+      if (fullTold || !U.storage_full) return;
+      fullTold = true;
+      timers.push(setTimeout(function () { toast(U.storage_full); }, 0));
     }
     loadState();
 
@@ -706,7 +817,7 @@
     function goalSec() { return settings.goal * 60; }
     function checkGoal() {
       if (day.s >= goalSec() && day.done.indexOf(day.d) === -1) { day.done.push(day.d); db.saveDay(day); remGoalMet(); }
-      if (day.s >= goalSec() && !day.gs) goalPending = true;
+      if (day.s >= goalSec() && !day.gs) { db.syncDay(day); if (!day.gs) goalPending = true; }
     }
     function rollover() {
       var t = dayNum(Date.now());
@@ -800,6 +911,7 @@
       var back = h('div', 'tr-modal');
       var box = h('div', 'tr-modal-box');
       box.setAttribute('role', 'alertdialog');
+      box.setAttribute('tabindex', '-1');
       box.setAttribute('aria-modal', 'true');
       var t = h('h2', 'tr-modal-title', o.title); t.id = 'tr-modal-t';
       box.setAttribute('aria-labelledby', 'tr-modal-t');
@@ -816,7 +928,7 @@
       back.addEventListener('click', function (e) { if (e.target === back) closeModal(); });
       wrap.appendChild(back);
       modal = { node: back, ret: document.activeElement };
-      focusTo(no);
+      focusTo(keyboard ? no : box);
     }
     function closeModal(silent) {
       if (!modal) return;
@@ -1988,7 +2100,7 @@
             if (g === settings.goal) return;
             settings.goal = g; db.saveSettings(settings);
             // Цель подняли выше набранного — экран минимума покажется снова, когда наберём новую цель
-            if (day.s < goalSec()) { day.gs = false; db.saveDay(day); }
+            if (day.s < goalSec()) { day.gs = false; db.saveDay(day, true); }
             showSettings();
             toast(fill(Sx.saved, { n: N(g) }));
           });
@@ -2133,18 +2245,26 @@
     function remOn(r) { r = r || settings.rem; return r.bell.on || r.study.on; }
     function goalUntil() { return day.done.indexOf(day.d) !== -1 ? nextMidnight(Date.now()) : 0; }
     function remTagsOf(r) { return remindTags(r, { lang: lang, offsetMin: new Date().getTimezoneOffset(), goalUntil: goalUntil() }); }
-    function remOff(silent) {
-      settings.rem.bell.on = false; settings.rem.study.on = false; db.saveSettings(settings);
-      if (!silent && screen && screen.name === 'settings') showSettings(U.remind && U.remind.lost);
+    // Напоминания выключились не по нашей воле (браузер отозвал подписку): запомнить, что было включено,
+    // и сказать об этом в «Занятиях» с кнопкой «Включить снова»
+    function remLost() {
+      var was = { bell: settings.rem.bell.on, study: settings.rem.study.on };
+      settings.rem.bell.on = false; settings.rem.study.on = false;
+      settings.lost = cleanLost(was);
+      db.saveSettings(settings);
+      if (screen && screen.name === 'settings') showSettings();
     }
-    // При запуске: подписка ещё есть — обновить метки (новое случайное время колокольчика, часовой пояс, минимум);
-    // подписки нет (отозвали в браузере) — напоминания выключаются
+    // При запуске: подписка есть — обновить метки (новое случайное время колокольчика, часовой пояс, минимум).
+    // Поставщик сразу после загрузки страницы может ответить «не подписан», хотя разрешение дано (iPhone, обновлённая
+    // страница): тогда тихо подписываемся снова — keep() разрешения не спрашивает, раз оно уже есть.
+    // Выключаем, только если браузер разрешение отозвал
     function remSync() {
       var p = pushApi();
       if (!remOn() || !p || !p.supported || !U.remind) return;
-      if (p.denied()) { remOff(true); return; }
+      if (p.denied()) { remLost(); return; }
+      var granted = typeof p.granted === 'function' ? p.granted() : true;
       p.status().then(function (st) {
-        if (!st.subscribed) { remOff(); return null; }
+        if (!st.subscribed && !granted) { remLost(); return null; }
         return p.keep('trainer', remTagsOf(settings.rem));
       }).catch(function () { /* нет сети — обновим при следующем запуске */ });
     }
@@ -2200,7 +2320,7 @@
           job = p.keep('trainer', remTagsOf(next)).then(function () { return drop.length ? p.removeTags(drop) : null; });
         } else job = p.release('trainer', ['b', 'r', 'g']);
         job.then(function () {
-          settings.rem = next; db.saveSettings(settings);
+          settings.rem = next; settings.lost = null; db.saveSettings(settings);
           showSettings();
           if (okText) toast(okText);
         }, function () {
@@ -2219,6 +2339,19 @@
           g.appendChild(o); controls.push(o);
         });
         return g;
+      }
+      // Напоминания выключились сами — сказать здесь же и дать включить их одним нажатием
+      if (settings.lost && R.restore) {
+        var lp = h('div', 'tr-panel');
+        lp.appendChild(h('p', 'tr-note', R.lost));
+        var again = btn('tr-btn tr-btn-sec', R.restore);
+        var was = settings.lost;
+        again.addEventListener('click', function () {
+          apply(function (n) { n.bell.on = was.bell && !locked; n.study.on = was.study; }, R.restored);
+        });
+        controls.push(again);
+        lp.appendChild(again);
+        b.appendChild(lp);
       }
       // Колокольчик
       var qs = bellQuestions(), locked = !qs.some(function (x) { return x.open; });
@@ -2375,6 +2508,7 @@
           db.saveUserSets(sets);
           if (settings.active === e.key) settings.active = null;
           loadState();
+          db.forget(e.key + '/');
           db.saveSrs(srs); db.saveOwn(own); db.saveSettings(settings);
           showMine(M.deleted);
         }
@@ -2426,13 +2560,13 @@
           title: M.backup_title_q, text: fill(M.backup_text, { date: typeof obj.created === 'number' ? dmy(obj.created) : '—' }),
           confirm: M.backup_ok, cancel: M.cancel, danger: true,
           onConfirm: function () {
-            db.restore(obj.data);
+            if (!db.restore(obj.data)) { msg.say(U.storage_full || M.backup_err, true); return; }
             today = dayNum(Date.now());
             loadState();
             showMine(M.backup_loaded);
           }
         });
-      });
+      }, BACKUP_MAX);
     }
 
     function showMine(message) {
@@ -2532,6 +2666,9 @@
     }
     goRoute(ctx.route || '');
     remSync();
+    // Другая вкладка записала день — подтянуть (экран минимума не покажется дважды, время не откатится)
+    function onStorage() { if (day) db.syncDay(day); }
+    window.addEventListener('storage', onStorage);
 
     return {
       route: function (r) { closeModal(true); goRoute(r || ''); },
@@ -2542,6 +2679,7 @@
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('pointerdown', onPointer, true);
         document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('storage', onStorage);
       }
     };
   }

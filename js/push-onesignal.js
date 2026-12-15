@@ -1,6 +1,7 @@
 // Модуль поставщика OneSignal для страницы (ТЗ push_TZ.md, раздел 8).
 // Общий интерфейс (его ждёт js/push.js):
 //   status() → { subscribed: bool }
+//   resume(lang, categories) — разрешение уже есть, а подписки нет: подписать снова без вопроса и вернуть метки
 //   subscribe(lang, categories) — спросить разрешение, подписать, записать теги
 //   unsubscribe()
 //   setCategories(lang, categories) — обновить теги
@@ -56,6 +57,8 @@
     return ready;
   }
 
+  function granted() { try { return Notification.permission === 'granted'; } catch (e) { return false; } }
+
   function tags(lang, c) {
     var t = { lang: lang, c: String(mask(c)) };
     try { if (localStorage.getItem('push-tester') === '1') t.tester = '1'; } catch (e) { /* без хранилища — не тестер */ }
@@ -63,8 +66,34 @@
   }
 
   window.PushProvider = {
+    // Сразу после загрузки SDK (особенно на iPhone и после обновления файлов сайта) optedIn бывает ложным,
+    // хотя разрешение дано и подписка есть: тогда ждём событие изменения подписки до 4 с и смотрим снова
     status: function () {
-      return load().then(function (OneSignal) { return { subscribed: !!OneSignal.User.PushSubscription.optedIn }; });
+      return load().then(function (OneSignal) {
+        var ps = OneSignal.User.PushSubscription;
+        if (ps.optedIn || !granted()) return { subscribed: !!ps.optedIn };
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            try { ps.removeEventListener('change', onChange); } catch (e) { /* ничего */ }
+            resolve({ subscribed: !!ps.optedIn });
+          }
+          function onChange(ev) { if (ev && ev.current && ev.current.optedIn) finish(); }
+          try { ps.addEventListener('change', onChange); } catch (e) { /* без событий — по таймеру */ }
+          setTimeout(finish, 4000);
+        });
+      });
+    },
+    resume: function (lang, categories) {
+      return load().then(function (OneSignal) {
+        if (!granted()) throw new Error('denied');
+        var ps = OneSignal.User.PushSubscription;
+        return Promise.resolve(ps.optedIn ? null : ps.optIn()).then(function () {
+          return OneSignal.User.addTags(tags(lang, categories));
+        });
+      });
     },
     subscribe: function (lang, categories) {
       return load().then(function (OneSignal) {

@@ -42,6 +42,7 @@
   text-align: left;
 }
 .push-card[hidden] { display: none; }
+.push-card:focus { outline: none; }
 
 @media (min-width: 640px) {
   .push-bell { top: 1.4rem; right: 1.5rem; }
