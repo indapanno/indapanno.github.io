@@ -377,6 +377,36 @@ const noWidgetLeft = a => !a.includes('data-widget');
   check('без обогатителей разметка виджетов не появляется', !plain.read('a-one.html').includes('pub-check') && !plain.read('a-one.html').includes('pub-faq') && !plain.read('a-one.html').includes('pub-tile-embed'));
 }
 
+// 12б. Благодарности (код 26)
+{
+  const TH = '<div data-widget="thanks"><p>Мы благодарим</p><ol>'
+    + '<li><small>настоятель монастыря</small>Пхра Кру Пиясилакун<em>за мудрость</em></li>'
+    + '<li>Феликс</li>'
+    + '<li><small>госпожа</small>Триамон Висуттхисири<br>и её сестра <strong>Яй</strong><em>за поддержку</em></li></ol></div>';
+  const r = one(BODY + TH);
+  const a = r.read('a-one.html');
+  check('благодарности: без ошибок', r.errors.length === 0, JSON.stringify(r.errors));
+  check('благодарности: секция с заголовком и вводной строкой, обёртки нет', a.includes('<section class="pub-thanks pub-thanks--num" aria-label="Благодарности">') && a.includes('<p class="pub-thanks-title">Благодарности</p>') && a.includes('<p class="pub-thanks-intro">Мы благодарим</p>') && noWidgetLeft(a));
+  check('благодарности: ol — нумерованный список, три пункта', a.includes('<ol class="pub-thanks-list">') && count(a, '<span class="pub-thanks-name">') === 3);
+  check('благодарности: обращение, имя, продолжение, за что', a.includes('<span class="pub-thanks-role">настоятель монастыря</span><span class="pub-thanks-name">Пхра Кру Пиясилакун</span><span class="pub-thanks-why">за мудрость</span>')
+    && a.includes('<span class="pub-thanks-also">и её сестра <strong>Яй</strong></span>'));
+  check('благодарности: только имя — без пустых частей', a.includes('<li><span class="pub-thanks-name">Феликс</span></li>'));
+  const u = one(BODY + '<div data-widget="thanks"><ul><li>Имя</li></ul></div>');
+  check('благодарности: ul — без номеров и без вводной строки', u.errors.length === 0 && u.read('a-one.html').includes('<section class="pub-thanks" aria-label') && !u.read('a-one.html').includes('pub-thanks-intro'));
+  const bad26 = (name, w) => { const x = one(BODY + w); check('26 ' + name, x.codes.includes(26) && !x.has('a-one.html'), JSON.stringify(x.codes)); };
+  bad26('пустая обёртка', '<div data-widget="thanks"></div>');
+  bad26('без списка', '<div data-widget="thanks"><p>текст</p></div>');
+  bad26('пункт без имени', '<div data-widget="thanks"><ol><li><small>госпожа</small><em>за что</em></li></ol></div>');
+  bad26('small не в начале', '<div data-widget="thanks"><ol><li>Имя<small>госпожа</small></li></ol></div>');
+  bad26('em до имени', '<div data-widget="thanks"><ol><li><em>за что</em>Имя</li></ol></div>');
+  bad26('текст после em', '<div data-widget="thanks"><ol><li>Имя<em>за что</em> ещё</li></ol></div>');
+  bad26('ссылка в пункте', '<div data-widget="thanks"><ol><li><a href="https://x.ru">Имя</a></li></ol></div>');
+  bad26('два списка', '<div data-widget="thanks"><ol><li>А</li></ol><ol><li>Б</li></ol></div>');
+  bad26('strong в имени', '<div data-widget="thanks"><ol><li><strong>Имя</strong></li></ol></div>');
+  const th = makeEnv({ json: { 'publication_1_thai.json': tileTh() }, html: { 'b-one.html': BODY_TH + '<div data-widget="thanks"><ul><li>ชื่อ</li></ul></div>' }, covers: cov() });
+  check('благодарности thai: заголовок по-тайски', th.errors.length === 0 && th.read('b-one.html').includes('<p class="pub-thanks-title">คำขอบคุณ</p>'), JSON.stringify(th.errors));
+}
+
 // 13. Строгие ошибки 16–19: статья не создаётся, остальные публикуются
 {
   const bad = (name, widget, code) => {

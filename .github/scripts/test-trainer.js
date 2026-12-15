@@ -409,6 +409,7 @@ check('сводка колокольчика: считает за период, 
     /classList\.toggle\('tr-timer-done', done\)/.test(src) && /done && c\.done === false && !RM/.test(src) && /function checkIcon/.test(src));
   check('часы: стили «выполнено» в обеих темах, вспышка выключена при prefers-reduced-motion',
     /\.tr-timer-done \{/.test(css) && /data-app-theme="light"\] \.tr-timer-done/.test(css) && /prefers-reduced-motion[\s\S]*tr-timer-pop[^}]*animation: none/.test(css));
+  check('оборот: подпись рамки — в разрыве верхней линии (1.12)', /\.tr-part-frame > \.tr-part-l \{[^}]*position: absolute; top: 0;[^}]*translate\(-50%, -50%\)[^}]*background: var\(--tr-el\)/.test(css));
   check('оборот: рамки у того, что вспоминали (сторона ответа передаётся в cardBody)', /cardBody\(c, w, it\.side\)/.test(src) && /tr-part-frame/.test(css));
 }
 

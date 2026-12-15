@@ -37,6 +37,7 @@ const S = {
     toc: 'Содержание',
     more: 'Читать далее',
     gallery: 'Фото',
+    thanks: 'Благодарности',
     app: { launch: 'Запустить', nojs: 'Для приложения нужен JavaScript' },
     cta: { q: 'Хотите узнавать о новых публикациях?', note: 'Не чаще раза в день.', btn: 'Подписаться' },
     callout: { key: 'Ключевая мысль', practice: 'Практика', important: 'Важно' }
@@ -49,6 +50,7 @@ const S = {
     toc: 'สารบัญ',
     more: 'อ่านต่อ',
     gallery: 'ภาพ',
+    thanks: 'คำขอบคุณ',
     app: { launch: 'เริ่ม', nojs: 'แอปนี้ต้องเปิด JavaScript' },
     cta: { q: 'อยากรู้เมื่อมีบทความใหม่ไหม?', note: 'แจ้งเตือนไม่เกินวันละครั้ง', btn: 'ติดตาม' },
     callout: { key: 'ประเด็นสำคัญ', practice: 'ลงมือปฏิบัติ', important: 'โปรดทราบ' }
@@ -216,7 +218,7 @@ const plain = s => s.replace(/&[A-Za-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim(
 // --- Обогатители публикаций: <div data-widget="…"> (widgets_TZ.md) ---
 // Обёртка только на верхнем уровне статьи; внутри — проверка структуры своими правилами, затем
 // тот же разбор процессором статьи (ссылки, термины, экранирование), чтобы правила были едиными.
-const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app'];
+const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks'];
 const APP_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const APP_FILES = ['app.json', 'app.js', 'app.css'];
 
@@ -379,6 +381,91 @@ function parseFaq(inner) {
 }
 
 // Возвращает { html, text, soft } или { error: {code, msg} }
+// --- Благодарности: <div data-widget="thanks"> — необязательный <p> (вводная строка) и один список <ol> (с номерами) или <ul>.
+// Пункт: [<small>обращение, статус, должность</small>] Имя [<br>продолжение, например «и её сестра <strong>Имя</strong>»] [<em>за что</em>]
+const THANKS_TAGS = new Set(['small', 'em', 'br', 'strong']);
+function parseThanks(inner) {
+  const bad = msg => ({ error: { code: 26, msg: 'благодарности: ' + msg } });
+  const T = scanTokens(inner);
+  let i = 0, intro = null, list = null;
+  const items = [];
+  const skip = () => { while (i < T.length && isWs(T[i])) i++; };
+  skip();
+  if (i < T.length && isTag(T[i], 'p', false)) {
+    if (T[i].attrs) return bad('<p> без атрибутов');
+    const from = T[i].end; i++;
+    while (i < T.length && !isTag(T[i], 'p', true)) {
+      if (T[i].text === undefined && !['strong', 'em'].includes(T[i].tag)) return bad('во вводной строке допустимы только strong и em');
+      i++;
+    }
+    if (i >= T.length) return bad('не закрыт <p>');
+    intro = inner.slice(from, T[i].start).trim();
+    if (emptyText(intro)) return bad('пустая вводная строка');
+    i++; skip();
+  }
+  if (!(i < T.length && (isTag(T[i], 'ol', false) || isTag(T[i], 'ul', false)))) return bad('нужен список <ol> или <ul> (перед ним — не больше одного <p>)');
+  if (T[i].attrs) return bad('<' + T[i].tag + '> без атрибутов');
+  list = T[i].tag; i++;
+  let closed = false;
+  while (i < T.length) {
+    const u = T[i];
+    if (isWs(u)) { i++; continue; }
+    if (isTag(u, list, true)) { closed = true; i++; break; }
+    if (!isTag(u, 'li', false)) return bad('в списке разрешены только пункты <li>');
+    if (u.attrs) return bad('<li> без атрибутов');
+    i++;
+    // части пункта: role (<small>), name, also (после <br>), why (<em> в конце)
+    const it = { role: '', name: '', also: '', why: '' };
+    let part = 'name', seenName = false, ok = false;
+    while (i < T.length) {
+      const v = T[i];
+      if (isTag(v, 'li', true)) { ok = true; i++; break; }
+      if (v.text !== undefined) {
+        if (v.text.trim() && it.why) return bad('после <em>за что</em> в пункте ничего не пишется');
+        it[part] += v.text; if (part === 'name' && v.text.trim()) seenName = true; i++; continue;
+      }
+      if (!THANKS_TAGS.has(v.tag)) return bad('в пункте допустимы только small, br, strong, em; найден <' + v.tag + '>');
+      if (v.attrs) return bad('<' + v.tag + '> без атрибутов');
+      if (v.tag === 'small' && !v.closing) {
+        if (seenName || it.role) return bad('<small> (обращение, статус) — только в начале пункта, один раз');
+        const from = v.end; i++;
+        while (i < T.length && !isTag(T[i], 'small', true)) { if (T[i].text === undefined) return bad('внутри <small> — только текст'); i++; }
+        if (i >= T.length) return bad('не закрыт <small>');
+        it.role = inner.slice(from, T[i].start); if (emptyText(it.role)) return bad('пустой <small>');
+        i++; continue;
+      }
+      if (v.tag === 'em' && !v.closing) {
+        if (!seenName) return bad('<em>за что</em> — после имени');
+        if (it.why) return bad('<em> — один раз, в конце пункта');
+        const from = v.end; i++;
+        while (i < T.length && !isTag(T[i], 'em', true)) { if (T[i].text === undefined) return bad('внутри <em> — только текст'); i++; }
+        if (i >= T.length) return bad('не закрыт <em>');
+        it.why = inner.slice(from, T[i].start); if (emptyText(it.why)) return bad('пустой <em>');
+        i++; continue;
+      }
+      if (v.tag === 'br') {
+        if (!seenName || part === 'also' || it.why) return bad('<br> — один раз, после имени');
+        part = 'also'; i++; continue;
+      }
+      if (v.tag === 'strong') {
+        if (part !== 'also') return bad('<strong> — только в продолжении после <br>');
+        if (v.closing) { it.also += '</strong>'; i++; continue; }
+        it.also += '<strong>'; i++; continue;
+      }
+      return bad('неожиданный тег </' + v.tag + '>');
+    }
+    if (!ok) return bad('не закрыт <li>');
+    if (emptyText(it.name)) return bad('в пункте нет имени');
+    if (part === 'also' && emptyText(it.also)) return bad('пустое продолжение после <br>');
+    items.push(it);
+  }
+  if (!closed) return bad('не закрыт <' + list + '>');
+  skip();
+  if (i < T.length) return bad('после списка ничего не пишется');
+  if (!items.length) return bad('в списке нет пунктов');
+  return { intro, numbered: list === 'ol', items };
+}
+
 // --- Галерея: <div data-widget="gallery"> из <figure><img src data-place data-date><figcaption>…</figcaption></figure> ---
 const GALLERY_IMG_ATTRS = ['src', 'alt', 'data-place', 'data-date'];
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -513,6 +600,38 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     return { soft, text, html: '<div class="pub-faq">' + parts.join('') + '</div>' };
   }
 
+  if (kind === 'thanks') {
+    const p = parseThanks(inner);
+    if (p.error) return p;
+    const piece = (raw, cls) => {
+      const r = sub(raw.trim());
+      if (r.errors.length) return { error: subFail(r, 'благодарности').error };
+      return { html: '<span class="' + cls + '">' + r.html + '</span>' };
+    };
+    const lis = [];
+    for (const it of p.items) {
+      const parts = [];
+      for (const [k, cls] of [['role', 'pub-thanks-role'], ['name', 'pub-thanks-name'], ['also', 'pub-thanks-also'], ['why', 'pub-thanks-why']]) {
+        if (!it[k] || emptyText(it[k])) continue;
+        const x = piece(it[k], cls);
+        if (x.error) return { error: x.error };
+        parts.push(x.html);
+      }
+      lis.push('<li>' + parts.join('') + '</li>');
+    }
+    let intro = '';
+    if (p.intro) {
+      const r = sub(p.intro);
+      if (r.errors.length) return subFail(r, 'благодарности');
+      intro = '<p class="pub-thanks-intro">' + r.html + '</p>';
+    }
+    const tag = p.numbered ? 'ol' : 'ul';
+    const icon = '<span class="pub-thanks-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/></svg></span>';
+    return { soft, text, html: '<section class="pub-thanks' + (p.numbered ? ' pub-thanks--num' : '') + '" aria-label="' + S[lang].thanks + '">'
+      + '<div class="pub-thanks-head">' + icon + '<p class="pub-thanks-title">' + S[lang].thanks + '</p></div>' + intro
+      + '<' + tag + ' class="pub-thanks-list">' + lis.join('') + '</' + tag + '></section>' };
+  }
+
   if (kind === 'gallery') {
     const p = parseGallery(inner);
     if (p.error) return p;
@@ -620,7 +739,7 @@ function processArticle(src, lang, ctx, opts) {
       let wm;
       ATTR_RE.lastIndex = 0;
       while ((wm = ATTR_RE.exec(attrSrc)) !== null) wa[wm[1].toLowerCase()] = wm[2] !== undefined ? wm[2] : wm[3] !== undefined ? wm[3] : wm[4] !== undefined ? wm[4] : '';
-      if (!('data-widget' in wa)) { fail('тег <div> не разрешён (допустим только <div data-widget="checklist|faq|publication|gallery|app">)'); break; }
+      if (!('data-widget' in wa)) { fail('тег <div> не разрешён (допустим только <div data-widget="checklist|faq|publication|gallery|app|thanks">)'); break; }
       const w16 = msg => errors.push({ code: 16, msg });
       const kind = wa['data-widget'].trim();
       if (!WIDGET_KINDS.includes(kind)) { w16('неизвестное значение data-widget «' + kind + '» (допустимо: ' + WIDGET_KINDS.join(', ') + ')'); break; }

@@ -428,7 +428,9 @@
 /* Подписи частей карточки: «смысл», «облако» — те же слова, что на заглушках лицевой стороны */
 .app-trainer .tr-part { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
 .app-trainer .tr-part-l { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tr-tx2); }
-.app-trainer .tr-part-frame { box-sizing: border-box; padding: 8px 10px 12px; border: 1px dashed var(--tr-dash); border-radius: 10px; }
+.app-trainer .tr-part-frame { position: relative; box-sizing: border-box; margin-top: 9px; padding: 16px 10px 12px; border: 1px dashed var(--tr-dash); border-radius: 10px; }
+/* Подпись — название области: стоит в разрыве верхней пунктирной линии, слева и справа линия продолжается */
+.app-trainer .tr-part-frame > .tr-part-l { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); padding: 0 10px; background: var(--tr-el); line-height: 1; white-space: nowrap; }
 .app-trainer .tr-part-frame .tr-term-back { line-height: 1.15; }
 .app-trainer .tr-sub-framed { margin-top: 0; }
 
