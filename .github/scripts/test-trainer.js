@@ -402,5 +402,15 @@ check('сводка колокольчика: считает за период, 
   check('копия: предел файла — 5 МБ (не 200 КБ, как у набора)', E.BACKUP_MAX === 5 * 1024 * 1024);
 }
 
+// --- 1.11: знак минимума на часах, рамки на обороте ---
+{
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), css = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('часы: минимум набран — класс tr-timer-done и галочка, вспышка только при смене и без «уменьшить движение»',
+    /classList\.toggle\('tr-timer-done', done\)/.test(src) && /done && c\.done === false && !RM/.test(src) && /function checkIcon/.test(src));
+  check('часы: стили «выполнено» в обеих темах, вспышка выключена при prefers-reduced-motion',
+    /\.tr-timer-done \{/.test(css) && /data-app-theme="light"\] \.tr-timer-done/.test(css) && /prefers-reduced-motion[\s\S]*tr-timer-pop[^}]*animation: none/.test(css));
+  check('оборот: рамки у того, что вспоминали (сторона ответа передаётся в cardBody)', /cardBody\(c, w, it\.side\)/.test(src) && /tr-part-frame/.test(css));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

@@ -531,6 +531,13 @@
     s.appendChild(svg('path', { d: 'M7 4.5v3l2 1.5' }));
     return s;
   }
+  // Галочка в кружке — часы, когда дневной минимум набран
+  function checkIcon() {
+    var s = svg('svg', { viewBox: '0 0 14 14', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' });
+    s.appendChild(svg('circle', { cx: 7, cy: 7, r: 5.8 }));
+    s.appendChild(svg('path', { d: 'M4.6 7.2l1.7 1.7 3.2-3.4', 'stroke-width': 1.7 }));
+    return s;
+  }
   function mmss(sec) {
     sec = Math.max(0, Math.floor(sec));
     var m = Math.floor(sec / 60), s = sec % 60;
@@ -838,20 +845,36 @@
       paintTimers();
       if (onTick) onTick();
     }, 1000);
+    // Минимум набран — часы тихо становятся зелёными, вместо часов галочка; в сам момент — одна мягкая вспышка
+    // (без неё при «уменьшить движение»). Учёбу не прерывает: большой экран минимума — между карточками
     function paintTimers() {
+      var done = day.s >= goalSec();
       timerChips.forEach(function (c) {
         var m = Math.floor(day.s / 60);
         c.val.textContent = N(mmss(day.s));
-        c.node.setAttribute('aria-label', fill(U.aria.timer, { n: N(m), m: plural(m, U.forms.minutes, lang), g: N(settings.goal) }));
+        var lbl = done && U.aria.timer_done ? U.aria.timer_done : U.aria.timer;
+        c.node.setAttribute('aria-label', fill(lbl, { n: N(m), m: plural(m, U.forms.minutes, lang), g: N(settings.goal) }));
+        if (done === c.done) return;
+        var icon = done ? checkIcon() : clockIcon();
+        c.node.replaceChild(icon, c.icon); c.icon = icon;
+        c.node.classList.toggle('tr-timer-done', done);
+        if (done && c.done === false && !RM) {
+          c.node.classList.add('tr-timer-pop');
+          var n = c.node;
+          timers.push(setTimeout(function () { n.classList.remove('tr-timer-pop'); }, 700));
+        }
+        c.done = done;
       });
     }
     function timerChip() {
       var node = h('div', 'tr-chip tr-timer');
       node.setAttribute('role', 'timer');
-      node.appendChild(clockIcon());
+      var icon = clockIcon();
+      node.appendChild(icon);
       var val = h('b', '', '');
       node.appendChild(val); node.appendChild(h('span', '', ' / ' + N(settings.goal + ':00')));
-      timerChips.push({ node: node, val: val });
+      // done: null — ещё не рисовали (минимум, набранный раньше, показывается сразу, без вспышки)
+      timerChips.push({ node: node, val: val, icon: icon, done: null });
       paintTimers();
       return node;
     }
@@ -1411,22 +1434,30 @@
     }
 
     // Подписанная часть карточки: маленькая подпись («смысл», «облако») над содержимым
-    function part(label, node) {
-      var p = h('div', 'tr-part');
+    // frame — серая пунктирная рамка, как у полей лицевой стороны: то, что вспоминали, — то, что сверяем
+    function part(label, node, frame) {
+      var p = h('div', 'tr-part' + (frame ? ' tr-part-frame' : ''));
       p.appendChild(h('div', 'tr-part-l', label));
       p.appendChild(node);
       return p;
     }
 
-    // Карточка целиком (ответ, просмотр с карты)
-    function cardBody(c, w) {
+    // Карточка целиком (ответ, просмотр с карты). side — сторона ответа: 'f' (вспоминали смысл и облако) или 'r'
+    // (вспоминали название и подпись); эти поля — в рамках, как на лицевой стороне. Без side (карта набора) — без рамок
+    function cardBody(c, w, side) {
       var card = h('div', 'tr-card tr-card-back');
-      card.appendChild(h('div', 'tr-term tr-term-back', c.card.name));
-      if (c.card.sub) card.appendChild(h('div', 'tr-sub', c.card.sub));
-      card.appendChild(part(U.session.ph_meaning, h('div', 'tr-mean', w.meaning)));
+      var rv = side === 'r', fw = side === 'f';
+      if (rv) {
+        card.appendChild(part(U.session.ph_name, h('div', 'tr-term tr-term-back', c.card.name), true));
+        if (c.card.sub) card.appendChild(part(U.session.ph_sub, h('div', 'tr-sub tr-sub-framed', c.card.sub), true));
+      } else {
+        card.appendChild(h('div', 'tr-term tr-term-back', c.card.name));
+        if (c.card.sub) card.appendChild(h('div', 'tr-sub', c.card.sub));
+      }
+      card.appendChild(part(U.session.ph_meaning, h('div', 'tr-mean', w.meaning), fw));
       var cl = h('div', 'tr-cloud');
       w.cloud.forEach(function (x) { cl.appendChild(h('span', 'tr-word', x)); });
-      card.appendChild(part(U.session.ph_cloud, cl));
+      card.appendChild(part(U.session.ph_cloud, cl, fw));
       if (c.card.fields && c.card.fields.length) {
         var f = h('dl', 'tr-fields');
         c.card.fields.forEach(function (x) { f.appendChild(h('dt', '', x.label)); f.appendChild(h('dd', '', x.text)); });
@@ -1631,7 +1662,7 @@
       setScreen('answer', function (b) {
         b.appendChild(sessionTop());
         b.appendChild(sideRow(it.side));
-        var card = cardBody(c, w);
+        var card = cardBody(c, w, it.side);
         if (it.side === 'r') card.className += ' tr-card-r';
         b.appendChild(card);
         var row = h('div', 'tr-actions tr-actions-2');

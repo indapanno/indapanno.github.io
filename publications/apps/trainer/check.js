@@ -9,7 +9,7 @@ const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Подписи интерфейса: путь → что должно быть в строке
 const UI = {
   title: [], tagline: [], credit: ['{link}'], credit_name: [], credit_url: [],
-  'aria.close': [], 'aria.back': [], 'aria.end_session': [], 'aria.timer': ['{n}', '{m}', '{g}'],
+  'aria.close': [], 'aria.back': [], 'aria.end_session': [], 'aria.timer': ['{n}', '{m}', '{g}'], 'aria.timer_done': ['{n}', '{m}', '{g}'],
   'today.title': [], 'today.minutes': ['{n}', '{g}'], 'today.left': ['{n}', '{m}'], 'today.goal_done': [], 'today.streak': ['{n}', '{d}'],
   'today.review': [], 'today.new': [], 'today.start': [], 'today.empty': [], 'today.collections': [], 'today.reviewed': [], 'today.all_started': [], 'today.switched': ['{name}'], 'today.change': [],
   'today.more_title': [], 'today.more': [], 'today.more_new': ['{n}', '{w}', '{set}'], 'today.more_scn': ['{n}', '{s}'], 'today.more_note': [], 'today.other_set': [],
@@ -53,7 +53,7 @@ const UI = {
   'remind.bell_title': [], 'remind.bell_note': [], 'remind.times': [], 'remind.window': [], 'remind.from': [], 'remind.to': [],
   'remind.study_title': [], 'remind.study_note': [], 'remind.at': [], 'remind.hour': ['{h}'], 'remind.on': [], 'remind.off': [],
   'remind.ask': [], 'remind.busy': [], 'remind.error': [], 'remind.bell_on': [], 'remind.bell_off': [], 'remind.study_on': [], 'remind.study_off': [],
-  'remind.saved': [], 'remind.lost': [], 'remind.foot': [], 'remind.ios': [], 'remind.unsupported': [], 'remind.denied': [],
+  'remind.saved': [], 'remind.lost': [], 'remind.restore': [], 'remind.restored': [], 'storage_full': [], 'remind.foot': [], 'remind.ios': [], 'remind.unsupported': [], 'remind.denied': [],
   'remind.push.bell_title': [], 'remind.push.bell_body': [], 'remind.push.study_title': [], 'remind.push.study_body': [],
   'my.official': [], 'my.extra_title': [], 'my.extra_note': [], 'my.extra_add': [], 'my.extra_added': [], 'my.extra_update': [],
   'my.extra_line': ['{level}', '{n}', '{c}'], 'my.extra_loaded': ['{name}', '{n}', '{c}'], 'my.recognized': ['{name}', '{n}', '{c}'],
