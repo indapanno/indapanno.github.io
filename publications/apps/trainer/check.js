@@ -51,7 +51,7 @@ const UI = {
   'bell.few': ['{n}', '{m}', '{min}'], 'bell.of': ['{n}', '{t}'], 'bell.when': ['{part}'], 'bell.tie': [], 'bell.tie_and': [], 'bell.store_note': [],
   'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': [],
   'remind.bell_title': [], 'remind.bell_note': [], 'remind.times': [], 'remind.window': [], 'remind.from': [], 'remind.to': [],
-  'remind.study_title': [], 'remind.study_note': [], 'remind.at': [], 'remind.hour': ['{h}'], 'remind.on': [], 'remind.off': [],
+  'remind.study_title': [], 'remind.study_note': [], 'remind.time_n': ['{n}'], 'remind.add_time': [], 'remind.del_time': ['{h}'], 'remind.max_times': [], 'remind.at': [], 'remind.hour': ['{h}'], 'remind.on': [], 'remind.off': [],
   'remind.ask': [], 'remind.busy': [], 'remind.error': [], 'remind.bell_on': [], 'remind.bell_off': [], 'remind.study_on': [], 'remind.study_off': [],
   'remind.saved': [], 'remind.lost': [], 'remind.restore': [], 'remind.restored': [], 'storage_full': [], 'remind.foot': [], 'remind.ios': [], 'remind.unsupported': [], 'remind.denied': [],
   'remind.push.bell_title': [], 'remind.push.bell_body': [], 'remind.push.study_title': [], 'remind.push.study_body': [],

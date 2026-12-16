@@ -453,23 +453,37 @@
   }
 
   // --- Напоминания (уведомления сайта; рассылает .github/scripts/push/remind.js раз в час) ---
-  // Метки подписчика: b — колокольчик «язык.первый час.шаг.сколько раз» (часы UTC), r — час напоминания о занятии (UTC),
-  // g — до какого момента (секунды Unix, местная полночь) дневной минимум выполнен; 0 — не выполнен.
+  // Метки подписчика: b — колокольчик «язык.первый час.шаг.сколько раз» (часы UTC), r — часы напоминания о занятии
+  // «язык.часы UTC по возрастанию» (ru.1.6.12), g — до какого момента (секунды Unix, местная полночь) дневной минимум
+  // выполнен; 0 — не выполнен. Меток у подписчика не больше 6 (бесплатный план OneSignal), поэтому все часы — в одной r.
   var REM_TIMES = [1, 2, 3];                       // колокольчиков в день
   var REM_FROM = [6, 7, 8, 9, 10, 11, 12];         // окно колокольчика: с
   var REM_TO = [18, 19, 20, 21, 22, 23];           // до (последний звонок — в предыдущий час)
-  var REM_HOURS = [];                              // час напоминания о занятии
-  for (var rh = 6; rh <= 23; rh++) REM_HOURS.push(rh);
+  var REM_HOURS = [];                              // часы напоминания о занятии — любые, и ночью
+  for (var rh = 0; rh <= 23; rh++) REM_HOURS.push(rh);
+  var REM_STUDY_MAX = 3;                           // напоминаний о занятии в день (столько ждёт remind.js)
   var REM_STEP_MAX = 8;                            // шаг между колокольчиками не больше 8 часов (столько ждёт remind.js)
-  var REM_DEFAULT = { bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: false, hour: 19 } };
+  var REM_DEFAULT = { bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: false, hours: [19] } };
   function pickOf(list, v, def) { return list.indexOf(v) !== -1 ? v : def; }
   function cleanRem(r) {
     var b = r && r.bell && typeof r.bell === 'object' ? r.bell : {}, st = r && r.study && typeof r.study === 'object' ? r.study : {};
     var D0 = REM_DEFAULT;
     return {
       bell: { on: b.on === true, n: pickOf(REM_TIMES, b.n, D0.bell.n), from: pickOf(REM_FROM, b.from, D0.bell.from), to: pickOf(REM_TO, b.to, D0.bell.to) },
-      study: { on: st.on === true, hour: pickOf(REM_HOURS, st.hour, D0.study.hour) }
+      study: { on: st.on === true, hours: cleanHours(Array.isArray(st.hours) ? st.hours : [st.hour], D0.study.hours) }
     };
+  }
+  // Часы напоминания о занятии: разные, по возрастанию, не больше REM_STUDY_MAX; прежнее «hour» — первый час списка
+  function cleanHours(list, def) {
+    var out = [];
+    (list || []).forEach(function (x) { if (REM_HOURS.indexOf(x) !== -1 && out.indexOf(x) === -1 && out.length < REM_STUDY_MAX) out.push(x); });
+    return out.length ? out.sort(function (a, b) { return a - b; }) : def.slice();
+  }
+  // Час для «+ ещё время»: первый свободный через 3 часа после последнего (по кругу), иначе любой свободный
+  function nextFreeHour(hours) {
+    var last = hours.length ? hours[hours.length - 1] : 19;
+    for (var i = 0; i < 24; i++) { var x = (last + 3 + i) % 24; if (hours.indexOf(x) === -1) return x; }
+    return null;
   }
   // Напоминания выключились сами (браузер отозвал подписку): что было включено — для кнопки «Включить снова»
   function cleanLost(x) {
@@ -497,7 +511,12 @@
       var p = bellPlan(rem.bell.n, rem.bell.from, rem.bell.to, o.rnd || Math.random);
       t.b = o.lang + '.' + utcHour(p.s, o.offsetMin) + '.' + p.k + '.' + p.n;
     }
-    if (rem.study.on) { t.r = String(utcHour(rem.study.hour, o.offsetMin)); t.g = String(o.goalUntil || 0); }
+    if (rem.study.on) {
+      var hs = [];
+      rem.study.hours.forEach(function (x) { var u = utcHour(x, o.offsetMin); if (hs.indexOf(u) === -1) hs.push(u); });
+      t.r = o.lang + '.' + hs.sort(function (a, b) { return a - b; }).join('.');
+      t.g = String(o.goalUntil || 0);
+    }
     return t;
   }
 
@@ -512,7 +531,8 @@
     dayPart: dayPart, bellSummary: bellSummary, bellView: bellView, BELL_MIN: BELL_MIN, casesList: casesList, dropCase: dropCase,
     mergeDay: mergeDay, unknownEntries: unknownEntries, withUnknown: withUnknown, cleanBackup: cleanBackup, BACKUP_MAX: BACKUP_MAX,
     cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
-    REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX
+    REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX,
+    REM_STUDY_MAX: REM_STUDY_MAX, cleanHours: cleanHours, nextFreeHour: nextFreeHour
   };
 
   // ===================== Помощники =====================
@@ -2552,11 +2572,34 @@
       p2.appendChild(hd2);
       p2.appendChild(h('p', 'tr-note', R.study_note));
       if (rem.study.on) {
-        var w2 = h('div', 'tr-rem-row');
-        w2.appendChild(h('span', '', R.at));
-        var sh = remSelect(R.study_title, REM_HOURS, rem.study.hour, hourText, function (v) { apply(function (n) { n.study.hour = v; }, R.saved); });
-        w2.appendChild(sh); controls.push(sh);
-        p2.appendChild(w2);
+        // До трёх часов. В списке часа нет тех, что уже выбраны в других строках, — одинаковых не выбрать
+        var hrs = rem.study.hours;
+        hrs.forEach(function (hv, i) {
+          var w2 = h('div', 'tr-rem-row');
+          w2.appendChild(h('span', '', R.at));
+          var free = REM_HOURS.filter(function (x) { return x === hv || hrs.indexOf(x) === -1; });
+          var sh = remSelect(fill(R.time_n, { n: N(i + 1) }), free, hv, hourText, function (v) {
+            apply(function (n) { n.study.hours = cleanHours(hrs.map(function (x, j) { return j === i ? v : x; }), REM_DEFAULT.study.hours); }, R.saved);
+          });
+          w2.appendChild(sh); controls.push(sh);
+          if (hrs.length > 1) {
+            var del = btn('tr-round tr-round-sm tr-rem-del', null, fill(R.del_time, { h: hourText(hv) }));
+            del.appendChild(icon(I_X, 16));
+            del.addEventListener('click', function () {
+              apply(function (n) { n.study.hours = hrs.filter(function (x, j) { return j !== i; }); }, R.saved);
+            });
+            w2.appendChild(del); controls.push(del);
+          }
+          p2.appendChild(w2);
+        });
+        if (hrs.length < REM_STUDY_MAX) {
+          var add = btn('tr-rem-add', R.add_time);
+          add.addEventListener('click', function () {
+            var x = nextFreeHour(hrs);
+            if (x !== null) apply(function (n) { n.study.hours = cleanHours(hrs.concat([x]), REM_DEFAULT.study.hours); }, R.saved);
+          });
+          p2.appendChild(add); controls.push(add);
+        } else p2.appendChild(h('p', 'tr-note tr-rem-max', R.max_times));
       }
       b.appendChild(p2);
       if (message) msg.say(message, true);

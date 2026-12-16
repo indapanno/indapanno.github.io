@@ -330,9 +330,13 @@ check('сводка колокольчика: считает за период, 
 {
   const R = require(path.join(__dirname, 'push', 'remind.js'));
   const def0 = E.cleanRem(null);
-  check('напоминания по умолчанию выключены: колокольчик 2 раза 9–21, занятие в 19', !def0.bell.on && !def0.study.on && def0.bell.n === 2 && def0.bell.from === 9 && def0.bell.to === 21 && def0.study.hour === 19, JSON.stringify(def0));
-  const junk = E.cleanRem({ bell: { on: 'yes', n: 7, from: 3, to: 30 }, study: { on: true, hour: 2 } });
-  check('напоминания: мусор из хранилища заменяется значениями по умолчанию', junk.bell.on === false && junk.bell.n === 2 && junk.bell.from === 9 && junk.bell.to === 21 && junk.study.on === true && junk.study.hour === 19, JSON.stringify(junk));
+  check('напоминания по умолчанию выключены: колокольчик 2 раза 9–21, занятие в 19', !def0.bell.on && !def0.study.on && def0.bell.n === 2 && def0.bell.from === 9 && def0.bell.to === 21 && def0.study.hours.join() === '19', JSON.stringify(def0));
+  const junk = E.cleanRem({ bell: { on: 'yes', n: 7, from: 3, to: 30 }, study: { on: true, hour: 30 } });
+  check('напоминания: мусор из хранилища заменяется значениями по умолчанию', junk.bell.on === false && junk.bell.n === 2 && junk.bell.from === 9 && junk.bell.to === 21 && junk.study.on === true && junk.study.hours.join() === '19', JSON.stringify(junk));
+  check('занятие: прежний один час переходит в список', E.cleanRem({ study: { on: true, hour: 8 } }).study.hours.join() === '8');
+  check('занятие: часы разные, по возрастанию, не больше трёх, ночь можно', E.cleanHours([19, 8, 8, 25, 13, 22], [19]).join() === '8,13,19' && E.cleanHours([2, 0], [19]).join() === '0,2' && E.cleanHours([], [19]).join() === '19' && E.REM_HOURS.length === 24);
+  check('«+ ещё время»: свободный час через 3 после последнего, по кругу', E.nextFreeHour([8]) === 11 && E.nextFreeHour([8, 22]) === 1 && E.nextFreeHour([22, 23]) === 2);
+  check('занятие: столько же часов, сколько ждёт рассылка', E.REM_STUDY_MAX === R.STUDY_TIMES_MAX);
   check('час UTC: Бангкок 9 → 2, Москва 19 → 16, Индия 9 → 3, Бангкок 2 → 19 (вчера)',
     E.utcHour(9, -420) === 2 && E.utcHour(19, -180) === 16 && E.utcHour(9, -330) === 3 && E.utcHour(2, -420) === 19 && E.utcHour(23, 300) === 4);
   let seed = 7;
@@ -351,7 +355,7 @@ check('сводка колокольчика: считает за период, 
   bad = [];
   [-420, -180, 0, -330, 300, 600].forEach(off => E.REM_TIMES.forEach(n => {
     for (let i = 0; i < 30; i++) {
-      const t = E.remindTags({ bell: { on: true, n, from: 6, to: 23 }, study: { on: false, hour: 19 } }, { lang: 'ru', offsetMin: off, goalUntil: 0, rnd });
+      const t = E.remindTags({ bell: { on: true, n, from: 6, to: 23 }, study: { on: false, hours: [19] } }, { lang: 'ru', offsetMin: off, goalUntil: 0, rnd });
       const hours = R.bellHours(t.b);
       for (let H = 0; H < 24; H++) {
         const inList = R.bellValues('ru', H).indexOf(t.b) !== -1;
@@ -362,9 +366,21 @@ check('сводка колокольчика: считает за период, 
   }));
   check('колокольчик: рассылка звонит ровно в часы расписания из метки b (все пояса)', bad.length === 0, bad.slice(0, 5).join(', '));
   check('фильтр колокольчика укладывается в лимит OneSignal (200 условий, с тестером)', R.bellValues('ru', 5).length * 3 - 1 <= 200, String(R.bellValues('ru', 5).length));
-  const st = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hour: 19 } }, { lang: 'ru', offsetMin: -420, goalUntil: 1800000000 });
-  check('занятие: метки r (час UTC) и g (минимум выполнен до), без b', st.r === '12' && st.g === '1800000000' && !('b' in st), JSON.stringify(st));
-  const st0 = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hour: 19 } }, { lang: 'ru', offsetMin: -420, goalUntil: 0 });
+  const st = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hours: [8, 13, 19] } }, { lang: 'ru', offsetMin: -420, goalUntil: 1800000000 });
+  check('занятие: метка r — язык и часы UTC по возрастанию, g — минимум выполнен до, без b', st.r === 'ru.1.6.12' && st.g === '1800000000' && !('b' in st), JSON.stringify(st));
+  check('занятие: часы через полночь UTC — по возрастанию', E.remindTags({ bell: { on: false }, study: { on: true, hours: [6, 23] } }, { lang: 'ru', offsetMin: -420, goalUntil: 0 }).r === 'ru.16.23');
+  bad = [];
+  [-420, -180, 0, -330, 300, 600].forEach(off => {
+    for (let i = 0; i < 40; i++) {
+      const n = 1 + Math.floor(rnd() * 3), hs = E.cleanHours(Array.from({ length: n }, () => Math.floor(rnd() * 24)), [19]);
+      const t = E.remindTags({ bell: { on: false }, study: { on: true, hours: hs } }, { lang: 'ru', offsetMin: off, goalUntil: 0 });
+      const utc = R.studyHours(t.r);
+      for (let H = 0; H < 24; H++) if ((R.studyValues('ru', H).indexOf(t.r) !== -1) !== utc.includes(H)) bad.push(t.r + ' @' + H);
+      if (utc.length !== hs.length) bad.push(t.r + ' ≠ ' + hs.join());
+    }
+  });
+  check('занятие: рассылка приходит ровно в часы из метки r (все пояса)', bad.length === 0, bad.slice(0, 5).join(', '));
+  const st0 = E.remindTags({ bell: { on: false, n: 2, from: 9, to: 21 }, study: { on: true, hours: [19] } }, { lang: 'ru', offsetMin: -420, goalUntil: 0 });
   check('занятие: минимум не выполнен — g = 0', st0.g === '0');
   check('экран «Занятия» не падает на старых данных без ui.remind (защита в remPanels и remSync)', /if \(!R \|\| !R\.push\) return;/.test(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8')) && /!p\.supported \|\| !U\.remind\) return;/.test(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8')));
   check('выключено всё — меток нет', Object.keys(E.remindTags(E.cleanRem(null), { lang: 'ru', offsetMin: 0 })).length === 0);

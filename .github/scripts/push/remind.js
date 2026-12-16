@@ -1,10 +1,13 @@
 'use strict';
 // Напоминания тренажёра различения (ТЗ: claude/TZ_trainer.md, «Напоминания»). Запуск — раз в час.
 // Тренажёр сам пишет метки подписчика (часы — в UTC, см. publications/apps/trainer/app.js):
-//   r — час напоминания о занятии; g — до какого момента (секунды Unix) дневной минимум уже выполнен, 0 — не выполнен;
+//   r — часы напоминания о занятии «язык.часы по возрастанию» (до трёх), например ru.1.6.12; прежний вид — один час «12»
+//       при метке lang (тренажёр до 1.17; перепишет метку при запуске); g — до какого момента (секунды Unix) дневной
+//       минимум уже выполнен, 0 — не выполнен;
 //   b — расписание колокольчика «язык.первый час.шаг.сколько раз», например ru.3.4.3 → в 3, 7 и 11 ч UTC.
 // За час H уходят два уведомления на язык:
-//   занятие — r = H и g < сейчас (минимум сегодня не выполнен); ведёт на #app-trainer/study;
+//   занятие — r из всех наборов часов, где есть H (studyValues), и g < сейчас (минимум сегодня не выполнен); наборов до 277,
+//     поэтому несколько запросов по ≤ 200 условий (studyChunks); ведёт на #app-trainer/study;
 //   колокольчик — b из списка расписаний, в которых есть час H (bellValues); в случайную минуту часа; ведёт на #app-trainer/bell.
 // Тексты — ui.remind.push в publications/apps/trainer/data_<язык>.json. Повторный запуск в тот же час ничего
 // не дублирует: ключ идемпотентности OneSignal одинаков для часа, вида и языка.
@@ -22,6 +25,8 @@ const { uuidFrom, defaultProvider, REPO_ROOT } = require('./send.js');
 const PAGES = { ru: 'trenazher-razlicheniya' };
 const BELL_STEP_MAX = 8;   // шаг между колокольчиками, часов (тренажёр берёт не больше)
 const BELL_TIMES_MAX = 3;  // колокольчиков в день
+const STUDY_TIMES_MAX = 3; // напоминаний о занятии в день (тренажёр берёт не больше)
+const FILTERS_MAX = 200;   // условий в одном запросе OneSignal
 
 const pad = n => (n < 10 ? '0' : '') + n;
 
@@ -46,6 +51,30 @@ function bellHours(value) {
   const out = [];
   for (let i = 0; i < n; i++) out.push((s + i * k) % 24);
   return out;
+}
+
+// Все значения метки r (новый вид), при которых напоминание о занятии уходит в час H: наборы 1–3 разных часов, где есть H
+function studyValues(lang, H) {
+  const out = [lang + '.' + H];
+  for (let a = 0; a < 24; a++) {
+    if (a === H) continue;
+    out.push(lang + '.' + [a, H].sort((x, y) => x - y).join('.'));
+    for (let b = a + 1; b < 24; b++) if (b !== H) out.push(lang + '.' + [a, b, H].sort((x, y) => x - y).join('.'));
+  }
+  return out;
+}
+// Часы (UTC) из метки r — обратная проверка к studyValues
+function studyHours(value) {
+  const m = /^[a-z]+((?:\.\d{1,2}){1,3})$/.exec(value || '');
+  return m ? m[1].slice(1).split('.').map(Number) : [];
+}
+// Ветки фильтра занятия, разложенные по запросам: в каждом ≤ FILTERS_MAX условий (с OR между ветками)
+function studyChunks(values, extra) {
+  const per = 2 + extra.length;                       // g, r и, в тесте, tester
+  const n = Math.max(1, Math.floor((FILTERS_MAX + 1) / (per + 1)));
+  const chunks = [];
+  for (let i = 0; i < values.length; i += n) chunks.push(values.slice(i, i + n));
+  return chunks;
 }
 
 // Языки, для которых есть данные тренажёра с текстами напоминаний и публикация
@@ -86,12 +115,21 @@ function planReminders(texts, opts) {
     const page = cfg.articleUrl(PAGES[lang] + '.html');
     const tester = test ? [{ field: 'tag', key: 'tester', relation: '=', value: '1' }] : [];
     const key = kind => uuidFrom(['remind', date, H, kind, lang, test ? 'test:' + nonce : 'all'].join('|'));
-    plan.push({
-      kind: 'study', lang, title: t.study_title, body: t.study_body, url: page + '#app-trainer/study',
-      tag: 'trainer-study-' + lang, test,
-      filters: [{ field: 'tag', key: 'lang', relation: '=', value: lang }, { field: 'tag', key: 'r', relation: '=', value: String(H) },
-        { field: 'tag', key: 'g', relation: '<', value: String(Math.floor(now / 1000)) }].concat(tester),
-      idempotencyKey: key('study')
+    const notDone = { field: 'tag', key: 'g', relation: '<', value: String(Math.floor(now / 1000)) };
+    const study = (part, filters) => plan.push({
+      kind: 'study', part, lang, title: t.study_title, body: t.study_body, url: page + '#app-trainer/study',
+      tag: 'trainer-study-' + lang, test, filters, idempotencyKey: key(part ? 'study-' + part : 'study')
+    });
+    // Прежний вид метки (один час + lang) — пока не все обновили тренажёр
+    study(0, [{ field: 'tag', key: 'lang', relation: '=', value: lang }, { field: 'tag', key: 'r', relation: '=', value: String(H) }, notDone].concat(tester));
+    studyChunks(studyValues(lang, H), tester).forEach((vals, i) => {
+      const filters = [];
+      vals.forEach((v, j) => {
+        if (j) filters.push({ operator: 'OR' });
+        filters.push(notDone, { field: 'tag', key: 'r', relation: '=', value: v });
+        tester.forEach(x => filters.push(x));
+      });
+      study(i + 1, filters);
     });
     const filters = [];
     bellValues(lang, H).forEach((v, i) => {
@@ -127,7 +165,7 @@ async function run(opts) {
   return { ok: !errors.length, sent: results.length, results, errors, plan };
 }
 
-module.exports = { bellValues, bellHours, planReminders, run, langsOf, PAGES, BELL_STEP_MAX, BELL_TIMES_MAX };
+module.exports = { bellValues, bellHours, studyValues, studyHours, studyChunks, planReminders, run, langsOf, PAGES, BELL_STEP_MAX, BELL_TIMES_MAX, STUDY_TIMES_MAX, FILTERS_MAX };
 
 if (require.main === module) {
   const mode = process.env.PUSH_MODE || 'none';

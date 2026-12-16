@@ -307,6 +307,14 @@
 .app-trainer .tr-switch:disabled, .app-trainer .tr-goal-opt:disabled, .app-trainer .tr-input.tr-sel:disabled { opacity: 0.5; }
 .app-trainer .tr-rem-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 15px; }
 .app-trainer .tr-input.tr-sel { width: auto; min-width: 104px; flex: none; }
+.app-trainer .tr-rem-row + .tr-rem-row { margin-top: 8px; }
+.app-trainer .tr-rem-del { margin-left: auto; }
+.app-trainer .tr-rem-add {
+  margin-top: 10px; width: 100%; min-height: 48px; border-radius: 12px; border: 1px dashed var(--tr-dash); background: transparent;
+  color: var(--tr-tx); font: inherit; font-size: 15px; cursor: pointer;
+}
+.app-trainer .tr-rem-add:disabled, .app-trainer .tr-rem-del:disabled { opacity: 0.5; }
+.app-trainer .tr-rem-max { margin-top: 10px; }
 .app-trainer .tr-panel > .tr-label { margin-top: 12px; margin-bottom: 6px; }
 
 /* --- Свои слова: форма --- */

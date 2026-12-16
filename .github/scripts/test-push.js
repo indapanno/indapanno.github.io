@@ -274,10 +274,25 @@ const reminders = (async () => {
   const now = Date.UTC(2026, 11, 11, 12, 5);
   const plan = remMod.planReminders(texts, { now, test: false, random: () => 0.5 });
   const study = plan.find(p => p.kind === 'study' && p.lang === 'ru'), bell = plan.find(p => p.kind === 'bell' && p.lang === 'ru');
-  check('напоминания: на час — занятие и колокольчик для ru', plan.length === 2 * Object.keys(texts).length && study && bell, show(plan.map(p => p.kind)));
-  check('занятие: язык, r = час UTC, g < сейчас, без задержки', study && tagOf(study.filters, 'lang') === '=ru' && tagOf(study.filters, 'r') === '=12'
+  const studies = plan.filter(p => p.kind === 'study' && p.lang === 'ru');
+  check('напоминания: на час — занятие (прежние метки + части по ≤ 200 условий) и колокольчик для ru', plan.length === Object.keys(texts).length * (studies.length + 1) && studies.length === 1 + remMod.studyChunks(remMod.studyValues('ru', 12), []).length && study && bell, show(plan.map(p => p.kind + (p.part || ''))));
+  check('занятие, прежний вид метки: язык, r = час UTC, g < сейчас, без задержки', study && tagOf(study.filters, 'lang') === '=ru' && tagOf(study.filters, 'r') === '=12'
     && tagOf(study.filters, 'g') === '<' + Math.floor(now / 1000) && !study.sendAfter, show(study));
   check('занятие: ведёт на #app-trainer/study публикации, свой топик', study && study.url === SITE + '/publications/trenazher-razlicheniya.html#app-trainer/study' && study.tag === 'trainer-study-ru', study && study.url);
+  const parts = studies.filter(p => p.part > 0), seenR = [];
+  let okParts = parts.length > 0;
+  parts.forEach(p => {
+    if (p.filters.length > 200 || p.sendAfter || p.url !== study.url || p.tag !== study.tag) okParts = false;
+    branches(p.filters).forEach(b => {
+      const r = tagOf(b, 'r');
+      if (b.length !== 2 || tagOf(b, 'g') !== '<' + Math.floor(now / 1000) || !r || !remMod.studyHours(r.slice(1)).includes(12)) okParts = false;
+      seenR.push(r.slice(1));
+    });
+  });
+  check('занятие, новый вид: в каждой части ≤ 200 условий, ветка «g < сейчас и r = набор часов с 12»', okParts, show(parts.map(p => p.filters.length)));
+  check('занятие, новый вид: все наборы часов с 12 (одиночный, пары, тройки) ровно по разу', seenR.length === 277 && new Set(seenR).size === 277 && seenR.includes('ru.12') && seenR.includes('ru.1.6.12') && seenR.includes('ru.12.23'), String(seenR.length));
+  check('занятие: метка r разбирается обратно', remMod.studyHours('ru.1.6.12').join() === '1,6,12' && remMod.studyHours('ru.7').join() === '7' && remMod.studyHours('12').length === 0 && remMod.studyHours('ru.1.2.3.4').length === 0);
+  check('занятие: ключи частей разные', new Set(studies.map(p => p.idempotencyKey)).size === studies.length);
   const bb = bell ? branches(bell.filters) : [];
   check('колокольчик: ветка на каждое расписание с часом 12', bb.length === remMod.bellValues('ru', 12).length && bb.every(b => b.length === 1 && b[0].key === 'b' && remMod.bellHours(b[0].value).includes(12)), show(bb.length));
   check('колокольчик: случайная минута внутри часа (send_after), ссылка на #app-trainer/bell', bell && bell.sendAfter === '2026-12-11 12:30:00 GMT+0000' && bell.url.endsWith('#app-trainer/bell') && bell.tag === 'trainer-bell-ru', bell && bell.sendAfter);
@@ -287,18 +302,19 @@ const reminders = (async () => {
     && remMod.planReminders(texts, { now: now + 3600000 }).every(p => plan.every(q => q.idempotencyKey !== p.idempotencyKey)) && study.idempotencyKey !== bell.idempotencyKey);
   const tp = remMod.planReminders(texts, { now, test: true });
   check('напоминания: тест — tester=1 в каждой ветке, свои ключи', tp.every(p => branches(p.filters).every(b => tagOf(b, 'tester') === '=1')) && tp.every(p => plan.every(q => q.idempotencyKey !== p.idempotencyKey)));
-  check('напоминания: фильтр колокольчика с тестером ≤ 200 условий', tp.find(p => p.kind === 'bell').filters.length <= 200, String(tp.find(p => p.kind === 'bell').filters.length));
+  check('напоминания: фильтры с тестером ≤ 200 условий (колокольчик и все части занятия)', tp.every(p => p.filters.length <= 200), show(tp.map(p => p.filters.length)));
   check('напоминания: час задан вручную', tagOf(remMod.planReminders(texts, { now, hour: 3 })[0].filters, 'r') === '=3');
   const pr = { calls: [], send(m) { this.calls.push(m); return Promise.resolve({ id: 'x', recipients: 1 }); } };
   let r = await remMod.run({ root: REPO, mode: 'all', now, provider: pr });
-  check('run: всем — 2 отправки', r.ok && r.sent === 2 && pr.calls.length === 2, show(r.errors));
+  const total = plan.length;
+  check('run: всем — все части отправлены', r.ok && r.sent === total && pr.calls.length === total, show(r.errors));
   r = await remMod.run({ root: REPO, mode: 'none', provider: pr });
-  check('run: режим none — ничего', r.ok && r.skipped === 'mode-none' && pr.calls.length === 2);
+  check('run: режим none — ничего', r.ok && r.skipped === 'mode-none' && pr.calls.length === total);
   r = await remMod.run({ root: REPO, mode: 'all', hour: 25, provider: pr });
-  check('run: неверный час — ошибка', !r.ok && pr.calls.length === 2);
+  check('run: неверный час — ошибка', !r.ok && pr.calls.length === total);
   const failP = { send: () => Promise.reject(new Error('сбой')) };
   r = await remMod.run({ root: REPO, mode: 'all', now, provider: failP });
-  check('run: сбой отправки — ошибка с видом', !r.ok && r.errors.length === 2 && /study ru: сбой/.test(r.errors[0]), show(r.errors));
+  check('run: сбой отправки — ошибка с видом', !r.ok && r.errors.length === total && /study ru: сбой/.test(r.errors[0]), show(r.errors));
   const cli = path.join(DIR, 'remind.js');
   const env = Object.assign({}, process.env); delete env.ONESIGNAL_REST_API_KEY;
   const a = spawnSync(process.execPath, [cli], { env: Object.assign({}, env, { PUSH_MODE: 'all' }), encoding: 'utf8' });
