@@ -142,6 +142,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/test-seo.js        # ตรวจ canonical, hreflang, sitemap, robots.txt (รันด้วยมือ)
 ├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources (รันใน workflow ก่อน build)
 ├── scripts/check-sources.js   # ตรวจรูปแบบ sources[].location — แจ้งเตือนเท่านั้น (รันใน workflow ก่อน build)
+├── scripts/git-dates.js       # วันที่ของไฟล์ต้นฉบับจากประวัติ git: <lastmod> ใน sitemap และวันที่ของบทความ (Article)
 ├── scripts/indexnow.js        # ส่ง URL ใหม่และที่เปลี่ยนไปยัง IndexNow อัตโนมัติ (ทุกการ build หลัง commit ของบอต)
 ├── scripts/test-indexnow.js   # ชุดทดสอบ indexnow.js
 ├── scripts/build-news.js      # «มีอะไรใหม่»: สรุป หน้า new/ และ sitemap_news.xml
@@ -149,11 +150,11 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/push/              # การส่งการแจ้งเตือน: send.js, text.js (ข้อความ), onesignal.js (ผู้ให้บริการ), remind.js (การเตือนของแบบฝึก)
 ├── scripts/test-push.js       # ชุดทดสอบการส่ง (จำลองเครือข่าย)
 └── workflows/
-    ├── build-terms.yml        # trigger: push เข้า json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js หรือสั่งด้วยมือ (Actions → Build terms → Run workflow)
-    ├── build-bundles.yml      # trigger: push เข้า _src/bundle/**, build-bundles.js, site-config.js และหลัง build คำศัพท์
+    ├── build-terms.yml        # trigger: push เข้า json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js, git-dates.js หรือสั่งด้วยมือ (Actions → Build terms → Run workflow)
+    ├── build-bundles.yml      # trigger: push เข้า _src/bundle/**, build-bundles.js, site-config.js, git-dates.js และหลัง build คำศัพท์
     ├── remind.yml             # การเตือนของแบบฝึกทุกชั่วโมง: ตัวตั้งเวลา cron-job.org (:05) + ตารางเวลาสำรองของ GitHub (:35) สั่งด้วยมือได้ (mode, hour)
     ├── news.yml               # 19:00 ตามเวลามอสโก (ru) และกรุงเทพฯ (thai): ตัวตั้งเวลา cron-job.org + ตารางเวลาสำรองของ GitHub (สรุป + แจ้งเตือน) สั่งด้วยมือได้; push เข้า _src/news/template/**, build-news.js, test-news.js, site-config.js — build เฉพาะหน้า
-    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
+    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js, git-dates.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
 ```
 
 ที่อยู่เดิมของโปรเจกต์คือ `https://indapanno.github.io/buddhism/share/terms/…` (repository `buddhism`)
@@ -177,7 +178,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 4. สร้างไฟล์ `index_ru.json` / `index_thai.json` ใหม่ (รายการสำหรับการค้นหาฝั่งไคลเอนต์: `id`, `term_ru`/`term_thai`, `later_count`)
 5. สร้างหน้านำทางแบบแบ่งหน้าใหม่ (หน้าละ 10 คำศัพท์ เป็นไฟล์ static จริง: `index.html` ที่ root คือหน้าแรกของรายการภาษารัสเซีย (ที่อยู่ `/`) หน้าอื่นอยู่ในโฟลเดอร์ `nav/`: `nav/nav_ru_2.html` ภาษาไทยคือ `nav/nav_thai.html`, `nav/nav_thai_2.html` จึงไม่ทำให้ root โตขึ้น ไม่ใช่ `?page=N` — สำคัญต่อการทำ indexing และให้ใช้งานได้แม้ไม่มี JS) พร้อม `canonical`/`prev`/`next` (ในหน้า 2 ของรายการภาษารัสเซีย `prev` ชี้ไปที่ `/`) และในหน้าแรกของแต่ละภาษา — `hreflang` กับ `meta description`/Open Graph ภาษาที่ยังไม่มีคำศัพท์เลยจะได้ `noindex` แทน แต่ละแถบคือ `<li class="term-item">` ที่มีลิงก์ไปยังคำศัพท์และปุ่ม `<button class="learned-btn" data-learned-id="<id>">` (ใน HTML ใส่ข้อความชั่วคราวตามภาษา — «Не изучен» / «ยังไม่ได้เรียน» ส่วนสถานะจริง `learned.js` เป็นผู้ใส่)
 6. เขียนหน้าแจ้งย้ายที่ที่อยู่ของโฟลเดอร์: `terms/index.html`, `nav/index.html` และ `how/index.html` → `/` ลบการ์ดที่ไม่มี id ใน `json/` แล้ว (orphaned ใน `terms/`) และหน้าแบ่งหน้าที่เกินความจำเป็น (ใน `nav/` เกินจำนวนหน้า ส่วนไฟล์ `nav_*.html` ที่ root จะถูกลบเสมอ) ไฟล์อื่น (`how-to-*`, `progress_*`, `404.html`, `index.html` และไฟล์ที่แก้ด้วยมือ) ขั้นตอนนี้ไม่แตะต้อง id คำศัพท์ `index` และชื่อที่สงวนไว้ (`nav_…`, `progress_…`, `terms`, `bundle`, `css`, `js` ฯลฯ ดู `RESERVED_ROOT` ใน `site-config.js`) จะทำให้ build ล้มเหลว
-7. สร้าง `sitemap.xml` — เฉพาะการ์ดที่มีคำแปลจริง (ไม่รวมการ์ด «ยังไม่มีคำแปล») และหน้านำทาง (หน้าแรกของรายการภาษารัสเซียใช้ที่อยู่ `https://indapanno.github.io/`) พร้อม `hreflang` ระหว่างเวอร์ชันภาษาของแต่ละคำศัพท์ หน้าแจ้งย้ายไม่รวมอยู่ใน sitemap ไม่มี `lastmod` (วันที่จาก git ใน GitHub Actions ไม่น่าเชื่อถือ)
+7. สร้าง `sitemap.xml` — เฉพาะการ์ดที่มีคำแปลจริง (ไม่รวมการ์ด «ยังไม่มีคำแปล») และหน้านำทาง (หน้าแรกของรายการภาษารัสเซียใช้ที่อยู่ `https://indapanno.github.io/`) พร้อม `hreflang` ระหว่างเวอร์ชันภาษาของแต่ละคำศัพท์ หน้าแจ้งย้ายไม่รวมอยู่ใน sitemap `lastmod` คือวันที่ของ commit ล่าสุดของไฟล์ต้นฉบับ (`json/<id>_<lang>.json`; หน้านำทาง — คำศัพท์ล่าสุดของภาษานั้น; «เกี่ยวกับพระ» — ตัวไฟล์เอง) คำนวณโดย `git-dates.js` การ build ดึงประวัติ git ทั้งหมด (`fetch-depth: 0`) ถ้าไม่มีประวัติ (การทดสอบในโฟลเดอร์ชั่วคราว) จะไม่เขียน `lastmod`
 8. commit ผลลัพธ์ด้วยแท็ก `[skip ci]` (เพื่อป้องกัน trigger วนลูปไม่สิ้นสุด)
 
 `render-term.js` เป็นโมดูลที่ใช้ร่วมกันระหว่าง Node (เรียกผ่าน `require()` ใน
@@ -560,6 +561,10 @@ workflow จะแสดงสถานะสีแดงในตอนท้�
 บทความเป็น `noindex` URL ของรายการและบทความรวมอยู่ในไฟล์แยก
 `sitemap_publications.xml` (ที่ root ของเว็บไซต์) ซึ่งสร้างโดย `build-publications.js` เท่านั้น จึงไม่กระทบ
 `sitemap.xml` และการ build คำศัพท์ ไฟล์นี้ส่งให้ search engine แยกต่างหากผ่านแผงควบคุมของแต่ละเจ้า
+บทความมี JSON-LD `Article` (หัวเรื่อง คำอธิบาย ภาพปก ภาษา ผู้เขียน — `Person` ลิงก์ไปหน้า «เกี่ยวกับพระ» และเว็บไซต์)
+และ `BreadcrumbList` (หน้านำทาง → บทความ (รายการ) → บทความ) พร้อม `article:published_time` / `article:modified_time`
+วันที่เผยแพร่ — commit แรกของ JSON ไทล์ วันที่แก้ไขและ `lastmod` ของบทความ — commit ล่าสุดของ JSON ข้อความ หรือภาพปก
+`lastmod` ของหน้ารายการ — ตามบทความล่าสุดของภาษานั้น (`git-dates.js`)
 
 **คอมโพเนนต์ใหม่ในบทความ** มี 3 ขั้นตอน: สไตล์ใน `publications.css` แถวใน whitelist (`ALLOWED`)
 ใน `build-publications.js` และคำอธิบายใน prompt สำหรับ AI สำหรับตัวเสริมที่ใช้ wrapper `data-widget`
@@ -716,6 +721,10 @@ workflow — `.github/workflows/remind.yml` (cron-job.org ทุกชั่ว�
   ในหน้าแรกของชุดและของรายการ (เมื่อมีทั้งสองภาษา), `description` และ Open Graph
   หน้าแจ้งว่ายังไม่มีคำแปลและหน้ารายการที่ว่างเป็น `noindex` URL อยู่ในไฟล์แยก
   `sitemap_bundles.xml` ซึ่งสร้างโดย `build-bundles.js` เท่านั้น
+- `<lastmod>` ในทุก sitemap มาจากประวัติ git ของไฟล์ต้นฉบับ (`git-dates.js`): คำศัพท์และ «เกี่ยวกับพระ» — commit ล่าสุดของไฟล์
+  ชุดเนื้อหา — commit ของ JSON ชุด บทความ — JSON ข้อความ หรือภาพปก หน้ารายการ — เนื้อหาล่าสุดของภาษานั้น
+  `sitemap_news.xml` — วันที่ของสรุปล่าสุด ถ้าไม่มีประวัติ git จะไม่เขียน `lastmod`
+  หมายเหตุ: การเปลี่ยนเวอร์ชันเว็บไซต์แก้ไฟล์ใน `about/` ด้วย `lastmod` ของ «เกี่ยวกับพระ» จึงเลื่อนทุกเวอร์ชัน
 - เมนู (`#nav-menu-list`) และตัวสลับภาษา (`#lang-switch`) เป็นลิงก์สำเร็จรูปใน HTML เพื่อให้
   search engine เห็นได้โดยไม่ต้องใช้ JavaScript รายการเมนูเขียนไว้ในเทมเพลตและหน้าที่แก้ด้วยมือ
   ส่วนที่อยู่ของตัวสลับภาษา build ใส่ให้ (`withLangSwitch` ใน `site-config.js` กฎเดียวกับ
@@ -726,7 +735,8 @@ workflow — `.github/workflows/remind.yml` (cron-job.org ทุกชั่ว�
   (+ `og:image:width/height/alt`, `twitter:card` = `summary_large_image`) ส่วนบทความใช้ภาพปกเป็น `og:image`
 - JSON-LD (`<script type="application/ld+json">`, schema.org): การ์ดคำศัพท์มี breadcrumb (`BreadcrumbList`: หน้านำทาง → คำศัพท์)
   และ `DefinedTerm` (ชื่อ IAST ความหมาย ที่อยู่ ภาษา) หน้าแรกของหน้านำทางมี `WebSite` หน้าแจ้งว่ายังไม่มีคำแปลไม่มี markup
-  อักขระ «<» ใน JSON ถูก escape (`\u003c`) สร้างโดย `build-terms.js`
+  อักขระ «<» ใน JSON ถูก escape (`\u003c`) สร้างโดย `build-terms.js` บทความมี `Article` + `BreadcrumbList`
+  (สร้างโดย `build-publications.js` ดูหัวข้อบทความ)
 - หน้าคำแนะนำ `how/how-to-*.html` เป็นหน้าบริการ: `noindex, follow` ไม่อยู่ใน sitemap
 - IndexNow: หลัง commit ของบอตทุกครั้ง (คำศัพท์ ชุดเนื้อหา บทความ «มีอะไรใหม่») `indexnow.js` ส่ง URL ใหม่ ที่เปลี่ยน และที่ถูกลบ
   จาก sitemap (คีย์คือไฟล์ `<32 hex>.txt` ที่ root) ก่อนส่งจะรอจน GitHub Pages เผยแพร่การเปลี่ยนแปลง (ไม่เกิน 10 นาที)

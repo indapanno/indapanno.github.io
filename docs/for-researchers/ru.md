@@ -146,6 +146,7 @@ indapanno.github.io/                  # корень репозитория = к
 ├── scripts/test-seo.js        # проверка canonical, hreflang, sitemap, robots.txt (запускается вручную)
 ├── scripts/test-terms.js      # автотесты build-terms.js: smoke-проверки сборки, JSON-LD, og:image, check-sources (в workflow перед сборкой)
 ├── scripts/check-sources.js   # проверка формата sources[].location — только предупреждения (в workflow перед сборкой)
+├── scripts/git-dates.js       # даты исходников по истории git: <lastmod> в картах сайта, даты статей (Article)
 ├── scripts/indexnow.js        # автоотправка новых и изменённых адресов в IndexNow (в каждой сборке после коммита бота)
 ├── scripts/test-indexnow.js   # автотесты indexnow.js
 ├── scripts/build-news.js      # «Что нового»: сводки, страницы new/, sitemap_news.xml
@@ -153,11 +154,11 @@ indapanno.github.io/                  # корень репозитория = к
 ├── scripts/push/              # рассылка пушей: send.js, text.js (тексты), onesignal.js (поставщик), remind.js (напоминания тренажёра)
 ├── scripts/test-push.js       # автотесты рассылки (сеть подменена)
 └── workflows/
-    ├── build-terms.yml        # триггер: push в json/**, _src/templates/**, render-term.js, pagination.js, thai-numerals.js, build-terms.js, test-terms.js, check-sources.js, site-config.js или ручной запуск (Actions → Build terms → Run workflow)
-    ├── build-bundles.yml      # триггер: push в _src/bundle/**, pagination.js, build-bundles.js, site-config.js; после сборки терминов и публикаций
+    ├── build-terms.yml        # триггер: push в json/**, _src/templates/**, render-term.js, pagination.js, thai-numerals.js, build-terms.js, test-terms.js, check-sources.js, site-config.js, git-dates.js или ручной запуск (Actions → Build terms → Run workflow)
+    ├── build-bundles.yml      # триггер: push в _src/bundle/**, pagination.js, build-bundles.js, site-config.js, git-dates.js; после сборки терминов и публикаций
     ├── remind.yml             # напоминания тренажёра раз в час: таймер cron-job.org (:05) + запасное расписание GitHub (:35), ручной запуск (mode, hour)
     ├── news.yml               # 19:00 по Москве (ru) и Бангкоку (thai): таймер cron-job.org + запасное расписание GitHub (сводка + пуши), ручной запуск; push в _src/news/template/**, pagination.js, build-news.js, test-news.js, site-config.js — только страницы
-    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, css/app-launcher.css, js/publication-widgets.js, js/app-launcher.js, pagination.js, build-publications.js, test-publications.js, test-widgets.js, test-trainer.js, site-config.js; после сборки терминов или вручную
+    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, css/app-launcher.css, js/publication-widgets.js, js/app-launcher.js, pagination.js, build-publications.js, test-publications.js, test-widgets.js, test-trainer.js, site-config.js, git-dates.js; после сборки терминов или вручную
 ```
 
 Прежний адрес проекта — `https://indapanno.github.io/buddhism/share/terms/…` (репозиторий
@@ -185,7 +186,7 @@ indapanno.github.io/                  # корень репозитория = к
 4. Пересобирает `index_ru.json` / `index_thai.json` (манифест для клиентского поиска: `id`, `term_ru`/`term_thai`, `later_count`).
 5. Пересобирает страницы навигатора с пагинацией (10 терминов/стр, реальные статичные файлы: `index.html` в корне — первая страница русского списка (адрес `/`), остальные страницы — в папке `nav/`: `nav/nav_ru_2.html` и т.д., у тайского `nav/nav_thai.html`, `nav/nav_thai_2.html`, поэтому корень не растёт; не `?page=N` — важно для индексации и работы без JS); `canonical`/`prev`/`next` (у страницы 2 русского списка `prev` ведёт на `/`), а на первой странице каждого языка — `hreflang` и `meta description`/Open Graph. Язык без единого термина получает `noindex` вместо этих тегов. Каждая плитка — `<li class="term-item">` со ссылкой на термин и кнопкой `<button class="learned-btn" data-learned-id="<id>">` (в HTML лежит текст-заглушка «Не изучен» / «ยังไม่ได้เรียน», актуальное состояние проставляет `learned.js`).
 6. Пишет заглушки на адреса каталогов: `terms/index.html`, `nav/index.html` и `how/index.html` → `/`. Удаляет осиротевшие карточки (в `terms/` — id, которого больше нет в `json/`) и лишние страницы пагинации (в `nav/` — выше числа страниц; файлы `nav_*.html` в корне удаляются всегда). Остальные файлы (`how-to-*`, `progress_*`, `404.html`, `index.html` и другие ручные) уборка не трогает. Идентификаторы терминов `index` и зарезервированные имена (`nav_…`, `progress_…`, `terms`, `bundle`, `css`, `js` и т. п., см. `RESERVED_ROOT` в `site-config.js`) дают ошибку сборки.
-7. Генерирует `sitemap.xml` — только реально переведённые карточки (заглушки «перевод отсутствует» исключены) и страницы навигатора (первая страница русского списка — адресом `https://indapanno.github.io/`), с `hreflang` между языковыми версиями термина. Заглушки в карту не входят. Без `lastmod` (git-даты в GitHub Actions недостоверны).
+7. Генерирует `sitemap.xml` — только реально переведённые карточки (заглушки «перевод отсутствует» исключены) и страницы навигатора (первая страница русского списка — адресом `https://indapanno.github.io/`), с `hreflang` между языковыми версиями термина. Заглушки в карту не входят. `lastmod` — дата последнего коммита исходника страницы (`json/<id>_<lang>.json`; у навигатора — самый свежий термин языка; у «О монахе» — сам файл), считает `git-dates.js`. Сборки берут полную историю git (`fetch-depth: 0`); без истории (тесты во временных папках) `lastmod` не пишется.
 8. Коммитит результат с флагом `[skip ci]` (иначе бесконечный цикл триггеров).
 
 `render-term.js` — общий модуль между Node (используется через `require()` в
@@ -595,7 +596,10 @@ draft-07 (без сторонних библиотек, доступна и в �
 публикаций — `noindex`. Адреса списков и статей собирает в отдельный файл
 `sitemap_publications.xml` (корень сайта) только `build-publications.js`, поэтому
 `sitemap.xml` и сборка терминов не затронуты. Файл подаётся поисковикам отдельно, через
-их кабинеты.
+их кабинеты. В статье — JSON-LD `Article` (заголовок, описание, обложка, язык, автор — `Person` со ссылкой
+на «О монахе», сайт) и `BreadcrumbList` (навигатор → публикации → статья), даты `article:published_time` /
+`article:modified_time`. Дата публикации — первый коммит JSON плитки, дата изменения и `lastmod` статьи —
+последний коммит JSON, текста или обложки; `lastmod` списка — по самой свежей статье языка (`git-dates.js`).
 
 **Новый компонент статьи.** Три действия: стиль в `publications.css`, строка в белом
 списке (`ALLOWED`) в `build-publications.js`, описание в промте для ИИ. Для обогатителя в
@@ -795,6 +799,10 @@ cron-job.org каждый час в :05 (тот же токен, что у «Ч�
   на первой странице связки и списка (если они есть на обоих языках), `description` и Open Graph.
   Заглушки «перевод отсутствует» и пустой список — `noindex`. Адреса лежат в отдельном
   `sitemap_bundles.xml`, который строит только `build-bundles.js`.
+- `<lastmod>` во всех картах сайта — по истории git исходников (`git-dates.js`): термины и «О монахе» — последний
+  коммит файла, связки — коммит JSON связки, публикации — JSON, текст или обложка статьи, списки — самый свежий
+  материал языка; `sitemap_news.xml` — дата свежей сводки. Нет истории git — `lastmod` не пишется.
+  Учтите: смена версии сайта меняет файлы `about/`, поэтому `lastmod` «О монахе» сдвигается с каждой версией.
 - Меню (`#nav-menu-list`) и переключатель языка (`#lang-switch`) — готовые ссылки в HTML, чтобы
   поисковики видели их без JavaScript. Пункты меню вписаны в шаблоны и ручные страницы; адреса
   переключателя языка вписывают сборщики (`withLangSwitch` в `site-config.js`, правила — как у
@@ -806,7 +814,8 @@ cron-job.org каждый час в :05 (тот же токен, что у «Ч�
   `img/og-ru.png`, `img/og-thai.png` (+ `og:image:width/height/alt`, `twitter:card` = `summary_large_image`). У публикаций `og:image` — их обложка.
 - JSON-LD (`<script type="application/ld+json">`, schema.org): на карточке термина — хлебные крошки (`BreadcrumbList`: навигатор → термин)
   и `DefinedTerm` (название, IAST, толкование, адрес, язык); на первой странице навигатора — `WebSite`. Заглушки без разметки.
-  Символ «<» в JSON экранируется (`\u003c`). Строит `build-terms.js`.
+  Символ «<» в JSON экранируется (`\u003c`). Строит `build-terms.js`. В статьях публикаций — `Article` + `BreadcrumbList`
+  (строит `build-publications.js`, см. раздел «Публикации»).
 - Инструкции `how/how-to-*.html` — служебные: `noindex, follow`, в карты сайта не входят.
 - IndexNow: после каждого коммита бота (термины, связки, публикации, «Что нового») `indexnow.js` отправляет новые,
   изменённые и удалённые адреса из карт сайта (ключ — файл `<32 hex>.txt` в корне). Перед отправкой ждёт, пока GitHub Pages
