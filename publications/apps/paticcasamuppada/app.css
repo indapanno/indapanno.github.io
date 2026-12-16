@@ -10,12 +10,15 @@
   --pt-past: #A88BD6; --pt-pres: #6DB384; --pt-fut: #6E98CC;
   --pt-phbg: rgba(217, 142, 62, 0.14); --pt-halo: rgba(217, 142, 62, 0.26); --pt-glow: rgba(217, 142, 62, 0.4);
   --pt-wf: #D98E3E; --pt-wl: #0E0B09;
+  /* рамка нижнего окна: в тёмной теме — оранжевая, иначе тёмное окно сливается с затемнённым фоном */
+  --pt-pop-bd: var(--pt-pri);
 }
 .app-paticcasamuppada[data-app-theme="light"] {
   --pt-ink: #8B3A2E; --pt-pri: #8B3A2E; --pt-pritx: #FFFFFF; --pt-ok: #2F6B3E; --pt-oktx: #FFFFFF; --pt-no: #A63D2F;
   --pt-past: #7E57C2; --pt-pres: #3C8C55; --pt-fut: #3D72B8;
   --pt-phbg: rgba(199, 122, 46, 0.12); --pt-halo: rgba(199, 122, 46, 0.22); --pt-glow: rgba(199, 122, 46, 0.35);
   --pt-wf: #D9963F; --pt-wl: #3A2A1A;
+  --pt-pop-bd: var(--pt-bd);
 }
 
 /* --- Каркас: колонка по центру, отступы под вырез и полосу «домой» --- */
@@ -277,7 +280,7 @@
 .app-paticcasamuppada .pt-sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; max-width: 460px; margin: 0 auto;
   padding: 20px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  border-radius: 16px 16px 0 0; border: 1px solid var(--pt-bd); border-bottom: 0; background: var(--pt-el); color: var(--pt-tx);
+  border-radius: 16px 16px 0 0; border: 1px solid var(--pt-pop-bd); border-bottom: 0; background: var(--pt-el); color: var(--pt-tx);
   font-family: var(--font-body); box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
 }
 .app-paticcasamuppada .pt-sheet-in { animation: app-paticcasamuppada-sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

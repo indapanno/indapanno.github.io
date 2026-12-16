@@ -41,6 +41,8 @@
   color: var(--text);
   text-align: left;
 }
+/* В тёмной теме — оранжевая рамка: тёмная карточка иначе сливается со страницей */
+html:not([data-theme="light"]) .push-card { border-color: var(--accent); }
 .push-card[hidden] { display: none; }
 .push-card:focus { outline: none; }
 

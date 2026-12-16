@@ -224,12 +224,12 @@ check('сценарии используют не меньше 8 наборов'
 
 // --- Таймер: только экраны занятия ---
 check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
-check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help', undefined].every(n => !E.countsTime(n)));
+check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help', 'cases', undefined].every(n => !E.countsTime(n)));
 check('пауза без касаний: вопрос карточки 15 с, ответ 30 с, сценарий 45 с', E.idleMs('front') === 15000 && E.idleMs('answer') === 30000 && E.idleMs('scn') === 45000 && E.idleMs('scnres') === 45000 && E.idleMs('today') === 0);
 // Все экраны из app.js известны тесту: новый экран должен осознанно попасть в список выше или в TIMED_SCREENS
 {
   const names = Array.from(new Set((fs.readFileSync(path.join(DIR, 'app.js'), 'utf8').match(/setScreen\('([a-z_-]+)'/g) || []).map(x => x.slice(11, -1))));
-  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help'];
+  const known = ['front', 'answer', 'scn', 'scnres', 'today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help', 'cases'];
   check('все экраны приложения учтены в правиле таймера', names.length > 10 && names.every(n => known.includes(n)), names.filter(n => !known.includes(n)).join(', '));
 }
 
@@ -412,6 +412,25 @@ check('сводка колокольчика: считает за период, 
   check('окно тренажёра не увеличивается щипком (1.13): touch-action у .app-trainer, gesturestart снимается при закрытии', /\.app-trainer \{[^}]*touch-action: pan-x pan-y;/.test(css) && /addEventListener\('gesturestart', onGesture, \{ passive: false \}\)/.test(src) && /removeEventListener\('gesturestart', onGesture\)/.test(src));
   check('оборот: подпись рамки — в разрыве верхней линии (1.12)', /\.tr-part-frame > \.tr-part-l \{[^}]*position: absolute; top: 0;[^}]*translate\(-50%, -50%\)[^}]*background: var\(--tr-el\)/.test(css));
   check('оборот: рамки у того, что вспоминали (сторона ответа передаётся в cardBody)', /cardBody\(c, w, it\.side\)/.test(src) && /tr-part-frame/.test(css));
+}
+
+// --- 1.14–1.15: рамка окон в тёмной теме, «Мои случаи» ---
+{
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), css = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('окна подтверждения: рамка --tr-pop-bd — оранжевая в тёмной теме, обычная в светлой (1.14)',
+    /--tr-pop-bd: var\(--tr-pri\)/.test(css) && /data-app-theme="light"\] \{[^}]*--tr-pop-bd: var\(--tr-bd\)/.test(css) && /\.tr-modal-box \{[^}]*border: 1px solid var\(--tr-pop-bd\)/.test(css));
+  const items = [{ s: 'c/a', t: 'старый', at: 10 }, { s: 'c/b', t: 'новый', at: 30 }, { s: 'c/a', t: 5, at: 20 }, null, { s: 'c/a', t: '', at: 40 }, { s: 'c/c', t: 'средний', at: 20 }];
+  const L = E.casesList(items);
+  check('мои случаи: только верные записи, новые сверху', L.map(x => x.t).join() === 'новый,средний,старый');
+  check('мои случаи: пусто и чужое — пустой список', E.casesList(null).length === 0 && E.casesList({}).length === 0);
+  const twin = [{ s: 'c/a', t: 'x', at: 1 }, { s: 'c/a', t: 'x', at: 1 }, { s: 'c/b', t: 'y', at: 2 }];
+  const D2 = E.dropCase(twin, { s: 'c/a', t: 'x', at: 1 });
+  check('мои случаи: удаление убирает одну запись, остальные на месте', D2.length === 2 && D2[0].t === 'x' && D2[1].t === 'y');
+  check('мои случаи: удаление несуществующей ничего не меняет', E.dropCase(twin, { s: 'z', t: 'x', at: 1 }).length === 3);
+  check('мои случаи: плитка на «Сегодня» только при записях, экран и маршрут #app-trainer/cases',
+    /var ct = casesTile\(\);\s*if \(ct\) b\.appendChild\(ct\);/.test(src) && /if \(!n\) return null;/.test(src) && /r === 'cases'\) showCases\(\)/.test(src));
+  check('мои случаи: удаление — через окно подтверждения, затем плашка', /confirmBox\(\{ title: C\.del_q[\s\S]{0,300}db\.removeNote\(x\);[\s\S]{0,80}toast\(C\.deleted\)/.test(src));
+  check('мои случаи: стили плашки сценария и текста', /\.tr-case-scn \{[^}]*border-left: 3px solid var\(--tr-ink\)/.test(css) && /\.tr-case-text \{/.test(css));
 }
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

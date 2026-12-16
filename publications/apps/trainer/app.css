@@ -7,6 +7,8 @@
   --tr-bd: var(--border); --tr-ac: var(--accent);
   --tr-ink: #E3A35C; --tr-pri: #D98E3E; --tr-pritx: #14110F; --tr-ok: #86B892; --tr-oktx: #14110F; --tr-no: #D9826F;
   --tr-rev: #6E98CC; --tr-chip: #2A231E; --tr-dash: #5A4A3C; --tr-mean-bg: rgba(217, 142, 62, 0.14);
+  /* рамка всплывающих окон: в тёмной теме — оранжевая, иначе тёмное окно сливается с затемнённым фоном */
+  --tr-pop-bd: var(--tr-pri);
 }
 .app-trainer {
   /* Окно тренажёра не увеличивается щипком и двойным касанием: прокрутка и касания работают как обычно.
@@ -16,6 +18,7 @@
 .app-trainer[data-app-theme="light"] {
   --tr-ink: #8B3A2E; --tr-pri: #8B3A2E; --tr-pritx: #FFFFFF; --tr-ok: #2F6B3E; --tr-oktx: #FFFFFF; --tr-no: #A63D2F;
   --tr-rev: #3D72B8; --tr-chip: #F3ECDF; --tr-dash: #C9B79C; --tr-mean-bg: rgba(199, 122, 46, 0.12);
+  --tr-pop-bd: var(--tr-bd);
 }
 
 /* --- Каркас: колонка по центру, отступы под вырез и полосу «домой» --- */
@@ -211,6 +214,17 @@
 }
 .app-trainer .tr-link:disabled { opacity: 0.45; cursor: default; }
 .app-trainer .tr-link-danger { color: var(--tr-no); }
+
+/* --- Мои случаи: дата и «Удалить», сценарий в плашке с полосой, свой случай крупнее --- */
+.app-trainer .tr-case { padding: 10px 16px 14px; }
+.app-trainer .tr-case-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app-trainer .tr-case-when { font-size: 13px; color: var(--tr-tx2); }
+.app-trainer .tr-case-del { min-height: 36px; margin-right: -4px; font-size: 13px; }
+.app-trainer .tr-case-scn {
+  margin: 2px 0 12px; padding: 8px 12px; border-left: 3px solid var(--tr-ink); border-radius: 0 8px 8px 0;
+  background: var(--tr-chip); color: var(--tr-tx2); font-size: 14px; line-height: 1.45;
+}
+.app-trainer .tr-case-text { margin: 0; font-size: 16px; line-height: 1.5; color: var(--tr-tx); white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-trainer .tr-btn-danger { border-color: var(--tr-no); background: var(--tr-no); color: var(--tr-pritx); }
 .app-trainer .tr-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 .app-trainer .tr-hint-box { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--tr-dash); font-size: 13px; line-height: 1.5; color: var(--tr-tx2); }
@@ -312,7 +326,7 @@
   background: rgba(0, 0, 0, 0.5);
 }
 .app-trainer .tr-modal-box {
-  width: 100%; max-width: 360px; padding: 18px; border-radius: 14px; border: 1px solid var(--tr-bd); background: var(--tr-el);
+  width: 100%; max-width: 360px; padding: 18px; border-radius: 14px; border: 1px solid var(--tr-pop-bd); background: var(--tr-el);
   display: flex; flex-direction: column; gap: 12px;
 }
 .app-trainer .tr-modal-box:focus { outline: none; }

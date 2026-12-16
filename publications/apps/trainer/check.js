@@ -62,6 +62,9 @@ const UI = {
   'tester.pass_title': [], 'tester.pass_note': [], 'tester.passed': [], 'tester.cards': ['{n}', '{c}'], 'tester.pass_done': ['{name}'],
   'tester.start_all': [], 'tester.start_all_sub': [], 'tester.start_all_q': [], 'tester.start_all_text': [], 'tester.start_all_ok': [], 'tester.start_all_done': [],
   'help.tile': [], 'help.tile_line': [], 'help.title': [], 'help.who': [], 'help.text': ['{link}'], 'help.link': [], 'help.url': ['https://'],
+  'cases.tile': [], 'cases.tile_line': [], 'cases.title': [], 'cases.intro': [], 'cases.today': ['{t}'], 'cases.yesterday': ['{t}'],
+  'cases.del': [], 'cases.del_q': [], 'cases.del_text': ['{x}'], 'cases.del_ok': [], 'cases.deleted': [],
+  'cases.empty_title': [], 'cases.empty_text': [], 'cases.go': [], 'cases.store': [],
   'help.open': [], 'help.monk': [], 'help.tips_title': [], 'help.pub': [],
   'tester.goal': [], 'tester.goal_sub': [], 'tester.goal_done': [], 'tester.reset': [], 'tester.off': [], 'tester.off_done': []
 };

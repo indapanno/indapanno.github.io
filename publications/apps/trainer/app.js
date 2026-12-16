@@ -392,6 +392,21 @@
     return out.join(', ');
   }
 
+  // «Мои случаи»: только верные записи { s, t, at }, новые сверху
+  function casesList(items) {
+    return (Array.isArray(items) ? items : []).filter(function (x) {
+      return x && typeof x.s === 'string' && typeof x.t === 'string' && x.t && typeof x.at === 'number';
+    }).sort(function (a, b) { return b.at - a.at; });
+  }
+  // Убрать одну запись (первую с теми же s, t, at); остальные — как были
+  function dropCase(items, x) {
+    var out = [], done = false;
+    (Array.isArray(items) ? items : []).forEach(function (y) {
+      if (!done && y && x && y.s === x.s && y.t === x.t && y.at === x.at) { done = true; return; }
+      out.push(y);
+    });
+    return out;
+  }
   // Часть суток по часу: утро 5–11, день 12–16, вечер 17–22, ночь 23–4
   function dayPart(hour) { return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'day' : hour >= 17 && hour < 23 ? 'evening' : 'night'; }
   // Сводка отметок: items [{ t: мс, a: { вопрос: ответ } }] за период с since.
@@ -470,7 +485,7 @@
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
-    dayPart: dayPart, bellSummary: bellSummary,
+    dayPart: dayPart, bellSummary: bellSummary, casesList: casesList, dropCase: dropCase,
     mergeDay: mergeDay, unknownEntries: unknownEntries, withUnknown: withUnknown, cleanBackup: cleanBackup, BACKUP_MAX: BACKUP_MAX,
     cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
     REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX
@@ -711,6 +726,11 @@
         var r = S.get('notes:' + L), items = r && Array.isArray(r.items) ? r.items : [];
         items.push({ s: key, t: String(text).slice(0, NOTE_MAX), at: Date.now() });
         put('notes:' + L, { v: 1, items: items.slice(-NOTES_MAX) });
+      },
+      loadNotes: function () { var r = S.get('notes:' + L); return casesList(r && r.items); },
+      removeNote: function (x) {
+        var r = S.get('notes:' + L), items = r && Array.isArray(r.items) ? r.items : [];
+        put('notes:' + L, { v: 1, items: dropCase(items, x) });
       },
       // Резервная копия: все записи тренажёра этого языка как есть
       dump: function () { var o = {}; KEYS.forEach(function (k) { var v = S.get(k + ':' + L); if (v !== null) o[k] = v; }); return o; },
@@ -1149,6 +1169,8 @@
           b.appendChild(nsTile);
         }
         b.appendChild(bellTile());
+        var ct = casesTile();
+        if (ct) b.appendChild(ct);
 
         b.appendChild(h('div', 'tr-label', T.collections));
         (D.collections || []).forEach(function (col) {
@@ -2115,6 +2137,78 @@
       });
     }
 
+    // ===================== Мои случаи =====================
+    // Записи «Свой случай» после сценариев: дата, сценарий, свой текст; новые сверху, удаление с подтверждением
+    function casesTile() {
+      var C = U.cases, n = C ? db.loadNotes().length : 0;
+      if (!n) return null;
+      var t = btn('tr-tile');
+      var tb = h('span', 'tr-tile-body');
+      var nm = h('span', 'tr-tile-name', C.tile);
+      nm.appendChild(h('span', 'tr-muted', ' · ' + N(n)));
+      tb.appendChild(nm);
+      tb.appendChild(h('span', 'tr-tile-line', C.tile_line));
+      t.appendChild(tb);
+      t.appendChild(icon(I_CHEV, 18));
+      t.addEventListener('click', function () { showCases(); });
+      return t;
+    }
+    function caseWhen(ms) {
+      var C = U.cases, d = new Date(ms), now = new Date(), loc = lang === 'thai' ? 'th-TH' : 'ru-RU';
+      var hm = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      var dd = dayNum(ms), td = dayNum(now.getTime());
+      if (dd === td) return fill(C.today, { t: hm });
+      if (dd === td - 1) return fill(C.yesterday, { t: hm });
+      var o = { day: 'numeric', month: 'long' };
+      if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
+      return d.toLocaleDateString(loc, o);
+    }
+    function caseCut(text) {
+      var s = String(text).replace(/\s+/g, ' ').trim(), w = s.split(' ');
+      return w.length > 4 ? w.slice(0, 4).join(' ').replace(/[.,;:!?—–-]+$/, '') + '…' : s;
+    }
+    function showCases() {
+      var C = U.cases;
+      setScreen('cases', function (b) {
+        b.appendChild(topBar(roundBtn(I_BACK, U.aria.back, function () { showToday(); }), h('h1', 'tr-h1 tr-h1-top', C.title), null));
+        var list = db.loadNotes();
+        if (!list.length) {
+          var e = h('div', 'tr-panel');
+          e.appendChild(h('div', 'tr-panel-title', C.empty_title));
+          e.appendChild(h('p', 'tr-note', C.empty_text));
+          b.appendChild(e);
+          var go = btn('tr-btn tr-btn-pri', C.go);
+          go.addEventListener('click', function () { showToday(); });
+          b.appendChild(h('div', 'tr-actions')).appendChild(go);
+          b.appendChild(h('p', 'tr-note tr-small tr-center', C.store));
+          return go;
+        }
+        b.appendChild(h('p', 'tr-note', C.intro));
+        list.forEach(function (x) {
+          var p = h('div', 'tr-panel tr-case');
+          var head = h('div', 'tr-case-head');
+          head.appendChild(h('span', 'tr-case-when', caseWhen(x.at)));
+          var del = btn('tr-link tr-case-del', C.del);
+          del.addEventListener('click', function () {
+            confirmBox({ title: C.del_q, text: fill(C.del_text, { x: caseCut(x.t) }), confirm: C.del_ok, cancel: U.my.cancel, danger: true,
+              onConfirm: function () {
+                db.removeNote(x);
+                showCases();
+                toast(C.deleted);
+              } });
+          });
+          head.appendChild(del);
+          p.appendChild(head);
+          var sc = cat.scnByKey[x.s];
+          if (sc && sc.sc && sc.sc.text) p.appendChild(h('p', 'tr-case-scn', sc.sc.text));
+          p.appendChild(h('p', 'tr-case-text', x.t));
+          b.appendChild(p);
+        });
+        b.appendChild(h('p', 'tr-note tr-small tr-center', C.store));
+        return null;
+      });
+    }
+
     // ===================== Занятия (настройки) =====================
     function showSettings(remMessage) {
       var Sx = U.settings;
@@ -2697,7 +2791,7 @@
     // Экран по прямой ссылке (уведомление): bell — колокольчик, study и прочее — «Сегодня»
     function goRoute(r) {
       if (sess) { saveAll(); sess = null; }
-      if (r === 'bell') showBell(); else showToday();
+      if (r === 'bell') showBell(); else if (r === 'cases') showCases(); else showToday();
     }
     goRoute(ctx.route || '');
     remSync();
