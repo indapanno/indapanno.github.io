@@ -264,7 +264,15 @@
       // Своя запись — без восстановления прокрутки: переход на неё («Вперёд», свайп от края в Safari) не двигает страницу
       try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ничего */ }
     }
-    function close() { if (dlg.open) dlg.close(); }
+    // Закрыли окно касанием (✕ по отпусканию пальца, тап мимо фото) — iPhone следом присылает click в ту же точку, но уже
+    // по странице под окном, обычно по превью галереи, и окно открывалось снова. Такой click в течение GHOST_MS гасим.
+    var GHOST_MS = 700, ghostUntil = 0;
+    document.addEventListener('click', function (e) {
+      if (dlg.open || Date.now() > ghostUntil) return;
+      ghostUntil = 0;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+    function close() { if (dlg.open) { ghostUntil = Date.now() + GHOST_MS; dlg.close(); } }
 
     window.addEventListener('popstate', function (e) {
       if (dlg.open) { pushed = false; dlg.close(); return; }

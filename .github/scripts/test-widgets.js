@@ -2,7 +2,8 @@
 // Клиентская часть «обогатителей публикаций»: `node .github/scripts/test-widgets.js`.
 // Лёгкая проверка без браузера и зависимостей: файл скрипта, подключение в шаблонах,
 // стили для классов, которые создаёт скрипт, запуск в CI. Поведение (поповер, чек-лист)
-// проверяется отдельно в Chromium перед выкаткой (widgets_TZ.md, шаг 4).
+// проверяется отдельно в Chromium перед выкаткой (widgets_TZ.md, шаг 4). Окна просмотра фото и рисунков:
+// гашение запоздалого click после закрытия касанием и :hover только для мыши — в конце файла.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -190,6 +191,41 @@ appsList.forEach(name => {
   }
   const probs = appRuleProblems(name, ajs || '', acss || '');
   check('приложение ' + name + ': правила 3.5 (CSS с приставкой, без сети, хранение через ctx.storage)', probs.length === 0, probs.join('; '));
+});
+
+// Окна просмотра фото («Галерея», «О монахе») и рисунков («Рисунок»)
+// Поведение (закрытие касанием на iPhone) проверяется в WebKit и Chromium перед выкаткой; здесь — то, что его держит.
+// rulesWithMedia: правила CSS вместе с условиями @media, внутри которых они стоят
+function rulesWithMedia(css) {
+  const out = [], stack = [];
+  let buf = '';
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const ch of css) {
+    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
+    else if (ch === '}') {
+      const head = stack.pop();
+      if (head !== undefined && !head.startsWith('@')) out.push({ sel: head, media: stack.filter(x => x.startsWith('@media')).join(' ') });
+      buf = '';
+    } else buf += ch;
+  }
+  return out;
+}
+{
+  const bad = rulesWithMedia('.a:hover { x: 1; } @media (hover: hover) and (pointer: fine) { .b:hover { x: 1; } }').filter(r => /:hover/.test(r.sel) && !/hover:\s*hover/.test(r.media)).map(r => r.sel);
+  check('проверка :hover сама работает: правило вне @media (hover: hover) ловится, внутри — нет', bad.join() === '.a:hover', bad.join());
+}
+[['js/gallery.js', 'css/gallery.css', ['.lb-btn', '.lb-pct']], ['js/figure-zoom.js', 'css/figure-zoom.css', ['.fz-btn', '.fz-pct']]].forEach(([jf, cf, btns]) => {
+  const gj = read(jf) || '', gc = read(cf) || '';
+  check(jf + ': синтаксис (node --check)', spawnSync(process.execPath, ['--check', path.join(ROOT, jf)], { encoding: 'utf8' }).status === 0);
+  // Закрыли окно касанием — iPhone следом шлёт click в ту же точку, уже по странице: окно открывалось снова (16.12.2026)
+  check(jf + ': закрытие запоминает время (ghostUntil), click по странице в это время гасится до всех (перехват, preventDefault)',
+    /ghostUntil\s*=\s*Date\.now\(\)\s*\+\s*GHOST_MS/.test(gj) && /document\.addEventListener\(\s*'click'[\s\S]{0,240}?preventDefault\(\)[\s\S]{0,40}?stopPropagation\(\)[\s\S]{0,40}?\},\s*true\)/.test(gj)
+    && /if \(dlg\.open \|\| Date\.now\(\) > ghostUntil\) return;/.test(gj));
+  const gm = /GHOST_MS\s*=\s*(\d+)/.exec(gj);
+  check(jf + ': окно гашения 300–1000 мс (дольше — мешает открыть фото снова)', gm && +gm[1] >= 300 && +gm[1] <= 1000, gm && gm[1]);
+  // На телефоне касание «залипает» в :hover — кнопки окна оставались рыжими (16.12.2026)
+  const loose = rulesWithMedia(gc).filter(r => btns.some(b => r.sel.includes(b + ':hover')) && !/hover:\s*hover/.test(r.media)).map(r => r.sel);
+  check(cf + ': подсветка кнопок окна при наведении — только внутри @media (hover: hover)', loose.length === 0 && rulesWithMedia(gc).some(r => btns.some(b => r.sel.includes(b + ':hover'))), loose.join(' | '));
 });
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

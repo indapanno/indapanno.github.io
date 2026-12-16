@@ -73,7 +73,10 @@ html.figzoom-open { overflow: hidden; }
 }
 .fz-btn { width: 44px; border-radius: 50%; font-size: 1.25rem; }
 .fz-pct { min-width: 64px; padding: 0 14px; border-radius: 22px; }
-.fz-btn:hover:not(:disabled), .fz-pct:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+/* Подсветка при наведении — только там, где есть мышь: на телефоне касание «залипает» в :hover */
+@media (hover: hover) and (pointer: fine) {
+  .fz-btn:hover:not(:disabled), .fz-pct:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+}
 .fz-btn:disabled { opacity: 0.4; cursor: default; }
 .fz-pct:disabled { cursor: default; color: var(--text-secondary); }
 .figzoom-dlg.fz-zoomed .fz-zoom .fz-pct { border-color: var(--accent); color: var(--accent); }

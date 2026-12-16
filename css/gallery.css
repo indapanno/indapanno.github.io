@@ -155,7 +155,10 @@ html.lightbox-open { overflow: hidden; }
 }
 .lb-btn { width: 44px; border-radius: 50%; font-size: 1.3rem; }
 .lb-pct { min-width: 64px; padding: 0 14px; border-radius: 22px; }
-.lb-btn:hover:not(:disabled), .lb-pct:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+/* Подсветка при наведении — только там, где есть мышь: на телефоне касание «залипает» в :hover и кнопка остаётся рыжей */
+@media (hover: hover) and (pointer: fine) {
+  .lb-btn:hover:not(:disabled), .lb-pct:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+}
 .lb-btn:disabled { opacity: 0.4; cursor: default; }
 .lb-pct:disabled { cursor: default; color: var(--text-secondary); }
 .lightbox.lb-zoomed .lb-zoom .lb-pct { border-color: var(--accent); color: var(--accent); }

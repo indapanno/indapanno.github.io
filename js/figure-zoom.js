@@ -213,8 +213,17 @@
       try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ничего */ }
       layout();
     }
+    // Закрыли окно касанием или щелчком по отпусканию — следующий click в ту же точку приходит уже по странице под окном
+    // (по рисунку — и окно открывалось бы снова). Такой click в течение GHOST_MS гасим.
+    var GHOST_MS = 700, ghostUntil = 0;
+    document.addEventListener('click', function (e) {
+      if (dlg.open || Date.now() > ghostUntil) return;
+      ghostUntil = 0;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
     function close(fromHistory) {
       if (!dlg.open) return;
+      if (!fromHistory) ghostUntil = Date.now() + GHOST_MS;
       dlg.close();
       document.documentElement.classList.remove('figzoom-open');
       dlg.style.opacity = '';
