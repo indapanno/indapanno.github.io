@@ -11,6 +11,20 @@ const REPO = path.resolve(__dirname, '../..');
 const REAL_TPL = path.join(REPO, '_src/publications/template');
 let passed = 0, failed = 0;
 
+// Коммит во временной папке с заданной датой (секунды, UTC) — для проверок дат по истории git
+const { execFileSync } = require('child_process');
+function gitAt(dir, sec, init) {
+  const stamp = '@' + sec + ' +0000';
+  const env = Object.assign({}, process.env, { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp });
+  const g = a => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'].concat(a), { cwd: dir, env, stdio: 'pipe' });
+  if (init) g(['init', '-q']);
+  g(['add', '-A']); g(['commit', '-q', '-m', 'test ' + sec]);
+}
+const SEC = iso => Date.parse(iso) / 1000;            // '2026-01-01T00:00:00Z' → секунды
+const ISO = iso => iso.replace('Z', '+00:00');        // как пишет git-dates.js
+const lastmodOf = (sm, url) => { const u = sm.split('<url>').find(c => c.includes('<loc>' + url + '</loc>')); if (!u) return undefined; const m = u.match(/<lastmod>([^<]*)<\/lastmod>/); return m ? m[1] : null; };
+const D1 = '2026-01-01T00:00:00Z', D2 = '2026-02-01T00:00:00Z', D3 = '2026-03-01T00:00:00Z', D4 = '2026-04-01T00:00:00Z', D5 = '2026-05-01T00:00:00Z';
+
 function check(name, cond, extra) {
   if (cond) passed++; else { failed++; console.error('ПРОВАЛ: ' + name + (extra ? ' — ' + extra : '')); }
 }
@@ -745,6 +759,79 @@ const appEnv = (html, apps, extra) => makeEnv(Object.assign({ json: { 'publicati
   check('check.js без ошибок: карточка есть, check.js видит оба языка', ok.errors.length === 0 && ok.read('a-one.html').includes('class="app-card"'), JSON.stringify(ok.errors));
   const msg = appEnv(APPW, {});
   check('25: сообщение называет приложение и папку', msg.errors[0] && /приложение «demo»/.test(msg.errors[0].msg) && /publications\/apps\/demo/.test(msg.errors[0].msg), msg.errors[0] && msg.errors[0].msg);
+}
+
+// 20. Разметка Article + BreadcrumbList и даты по истории git
+{
+  const SITE = 'https://indapanno.github.io';
+  const cfg = require('./site-config.js');
+  const graphOf = h => { const m = h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/); try { const j = m ? JSON.parse(m[1]) : null; return j && j['@graph'] ? j['@graph'] : []; } catch (e) { return []; } };
+  const typeOf = (h, t) => graphOf(h).find(x => x && x['@type'] === t);
+  const crumbs = h => { const b = typeOf(h, 'BreadcrumbList'); return b ? b.itemListElement.map(i => i.position + ':' + i.name + ':' + i.item).join('|') : ''; };
+  const metaOf = (h, p) => { const m = h.match(new RegExp('<meta property="' + p + '" content="([^"]*)">')); return m ? m[1] : null; };
+
+  // Без истории git: разметка есть, дат нет
+  const r0 = one(BODY);
+  const a0 = r0.read('a-one.html'), art0 = typeOf(a0, 'Article');
+  check('Article: поля статьи', !!art0 && art0['@id'] === SITE + '/publications/a-one.html#article' && art0.url === SITE + '/publications/a-one.html' && art0.mainEntityOfPage === art0.url
+    && art0.headline === 'Заголовок статьи' && art0.description === 'Короткий лид статьи.' && art0.inLanguage === 'ru'
+    && art0.image && art0.image.url === SITE + '/publications/covers/c1.png' && art0.image.width === 1200 && art0.image.height === 630, JSON.stringify(art0));
+  check('Article: автор — Индапаньо со ссылкой на «О монахе», сайт', !!art0 && art0.author.name === 'Индапаньо' && art0.author.url === SITE + '/about/phra_ru.html'
+    && art0.isPartOf && art0.isPartOf.url === SITE + '/');
+  check('BreadcrumbList: навигатор → публикации → статья', crumbs(a0) === '1:Навигатор по терминам:' + SITE + '/|2:Публикации:' + SITE + '/publications/|3:Заголовок статьи:' + SITE + '/publications/a-one.html', crumbs(a0));
+  check('без истории git: нет дат в разметке, article:*_time и lastmod', !!art0 && !('datePublished' in art0) && !('dateModified' in art0)
+    && !a0.includes('article:published_time') && !a0.includes('article:modified_time') && !r0.sitemap.includes('<lastmod>'));
+  check('Article: одна разметка на статью, в списке её нет', count(a0, 'application/ld+json') === 1 && !r0.read('index.html').includes('"Article"'));
+
+  // «<» в тексте не закрывает тег разметки
+  const rx = makeEnv({ json: { 'publication_1_ru.json': tile({ headline: 'Тег </script> в заголовке' }) }, html: { 'a-one.html': BODY }, covers: cov() });
+  const ax = rx.read('a-one.html'), artx = typeOf(ax, 'Article');
+  check('Article: «<» экранирован (\\u003c), JSON читается', !!artx && artx.headline === 'Тег </script> в заголовке' && ax.includes('\\u003c/script>'), JSON.stringify(rx.errors));
+
+  // Тайская статья
+  const rt = makeEnv({ json: { 'publication_1_thai.json': tileTh() }, html: { 'b-one.html': BODY_TH }, covers: cov() });
+  const at = rt.read('b-one.html'), artt = typeOf(at, 'Article');
+  check('Article thai: язык th, автор พระอินทปัญโญ, «О монахе» на тайском', !!artt && artt.inLanguage === 'th' && artt.author.name === 'พระอินทปัญโญ' && artt.author.url === SITE + '/about/phra_thai.html'
+    && artt.isPartOf.url === cfg.absUrl(cfg.navHomePath('thai')), JSON.stringify(artt));
+  const bt = typeOf(at, 'BreadcrumbList');
+  check('BreadcrumbList thai: адреса тайского навигатора и списка', !!bt && bt.itemListElement[0].item === cfg.absUrl(cfg.navHomePath('thai')) && bt.itemListElement[1].item === cfg.publications.url('thai', 1)
+    && bt.itemListElement[2].item === SITE + '/publications/b-one.html');
+
+  // С историей git: D1 — всё; D2 — текст статьи 1; D3 — JSON статьи 2; D4 — термин (не исходник публикаций); D5 — обложка статьи 2
+  const rg = makeEnv({
+    json: { 'publication_1_ru.json': tile(), 'publication_2_ru.json': tile({ headline: 'Вторая статья', html: 'a-two.html', cover: 'c2.png' }) },
+    html: { 'a-one.html': BODY, 'a-two.html': BODY }, covers: { 'c1.png': png(1200, 630), 'c2.png': png(1200, 630) },
+    before: pubDir => {
+      const site = path.dirname(pubDir), src = path.join(site, '_src/publications');
+      gitAt(site, SEC(D1), true);
+      fs.appendFileSync(path.join(src, 'html/a-one.html'), '\n'); gitAt(site, SEC(D2));
+      fs.writeFileSync(path.join(src, 'json/publication_2_ru.json'), JSON.stringify(tile({ headline: 'Вторая статья', lead: 'Новый лид второй статьи.', html: 'a-two.html', cover: 'c2.png' }))); gitAt(site, SEC(D3));
+      fs.writeFileSync(path.join(site, 'json/t1_ru.json'), '{"x":1}'); gitAt(site, SEC(D4));
+      fs.writeFileSync(path.join(pubDir, 'covers/c2.png'), png(1200, 630, 8)); gitAt(site, SEC(D5));
+    }
+  });
+  check('git: сборка без ошибок', rg.errors.length === 0, JSON.stringify(rg.errors));
+  const g1 = rg.read('a-one.html'), g2 = rg.read('a-two.html'), ga1 = typeOf(g1, 'Article'), ga2 = typeOf(g2, 'Article');
+  check('git: статья 1 — опубликована D1, изменена D2 (текст)', metaOf(g1, 'article:published_time') === ISO(D1) && metaOf(g1, 'article:modified_time') === ISO(D2)
+    && !!ga1 && ga1.datePublished === ISO(D1) && ga1.dateModified === ISO(D2), metaOf(g1, 'article:published_time') + ' / ' + metaOf(g1, 'article:modified_time'));
+  check('git: статья 2 — опубликована D1 (правка JSON D3 не меняет), изменена D5 (обложка), термин D4 не влияет', metaOf(g2, 'article:published_time') === ISO(D1) && metaOf(g2, 'article:modified_time') === ISO(D5)
+    && !!ga2 && ga2.datePublished === ISO(D1) && ga2.dateModified === ISO(D5), metaOf(g2, 'article:modified_time'));
+  check('git: lastmod статей и списка в sitemap_publications.xml', lastmodOf(rg.sitemap, SITE + '/publications/a-one.html') === ISO(D2)
+    && lastmodOf(rg.sitemap, SITE + '/publications/a-two.html') === ISO(D5) && lastmodOf(rg.sitemap, SITE + '/publications/') === ISO(D5), rg.sitemap);
+  // Новая статья (JSON, текст, обложка), ещё не закоммиченная: страница есть, дат нет
+  const rn = makeEnv({
+    json: { 'publication_1_ru.json': tile() }, html: { 'a-one.html': BODY }, covers: cov(),
+    before: pubDir => {
+      const site = path.dirname(pubDir), src = path.join(site, '_src/publications');
+      gitAt(site, SEC(D1), true);
+      fs.writeFileSync(path.join(src, 'json/publication_2_ru.json'), JSON.stringify(tile({ headline: 'Новая', html: 'a-new.html', cover: 'c3.png' })));
+      fs.writeFileSync(path.join(pubDir, 'covers/c3.png'), png(1200, 630));
+      fs.writeFileSync(path.join(src, 'html/a-new.html'), BODY);
+    }
+  });
+  const an = rn.read('a-new.html');
+  check('git: незакоммиченная статья — страница есть, без дат и lastmod', an.length > 0 && !an.includes('article:published_time') && lastmodOf(rn.sitemap, SITE + '/publications/a-new.html') === null
+    && lastmodOf(rn.sitemap, SITE + '/publications/a-one.html') === ISO(D1), rn.sitemap);
 }
 
 console.log('Пройдено: ' + passed + ', провалено: ' + failed);

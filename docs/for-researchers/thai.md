@@ -135,12 +135,12 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/build-bundles.js   # สคริปต์ Node สำหรับ build ชุดเนื้อหาที่เกี่ยวข้อง
 ├── scripts/test-bundles.js    # ชุดทดสอบของ build-bundles.js (รันใน workflow ก่อน build)
 ├── scripts/build-publications.js  # สคริปต์ Node สำหรับ build บทความ
-├── scripts/test-publications.js   # ชุดทดสอบของ build-publications.js (รันใน workflow ก่อน build)
+├── scripts/test-publications.js   # ชุดทดสอบของ build-publications.js รวมถึง markup Article และวันที่จากประวัติ git (รันใน workflow ก่อน build)
 ├── scripts/test-widgets.js    # ตรวจ js/publication-widgets.js และ js/app-launcher.js การเชื่อมเข้าโครงหน้า สไตล์ และกฎของแอปใน publications/apps/ แบบเบา (รันใน workflow ก่อน build)
 ├── scripts/test-trainer.js    # เทสต์ «เครื่องฝึกการแยกแยะ»: กลไก ข้อมูล ชุดของพระอินทปัญโญและลายนิ้วมือ ไฟล์ใน trainer-sets/ (ในบิลด์บทความ)
 ├── scripts/test-links.js      # ตรวจลิงก์ของเว็บไซต์ที่ build แล้ว (รันด้วยมือ)
 ├── scripts/test-seo.js        # ตรวจ canonical, hreflang, sitemap, robots.txt (รันด้วยมือ)
-├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources (รันใน workflow ก่อน build)
+├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources, git-dates.js และ lastmod ใน git repo ชั่วคราว (รันใน workflow ก่อน build)
 ├── scripts/check-sources.js   # ตรวจรูปแบบ sources[].location — แจ้งเตือนเท่านั้น (รันใน workflow ก่อน build)
 ├── scripts/git-dates.js       # วันที่ของไฟล์ต้นฉบับจากประวัติ git: <lastmod> ใน sitemap และวันที่ของบทความ (Article)
 ├── scripts/indexnow.js        # ส่ง URL ใหม่และที่เปลี่ยนไปยัง IndexNow อัตโนมัติ (ทุกการ build หลัง commit ของบอต)

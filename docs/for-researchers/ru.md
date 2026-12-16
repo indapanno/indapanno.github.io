@@ -139,12 +139,12 @@ indapanno.github.io/                  # корень репозитория = к
 ├── scripts/build-bundles.js   # Node-скрипт сборки связанных материалов
 ├── scripts/test-bundles.js    # автотесты build-bundles.js (запускаются в workflow перед сборкой)
 ├── scripts/build-publications.js  # Node-скрипт сборки публикаций
-├── scripts/test-publications.js   # автотесты build-publications.js (запускаются в workflow перед сборкой)
+├── scripts/test-publications.js   # автотесты build-publications.js, в т. ч. разметка Article и даты по истории git (запускаются в workflow перед сборкой)
 ├── scripts/test-widgets.js    # лёгкие проверки js/publication-widgets.js и js/app-launcher.js, их подключения и стилей, правил приложений в publications/apps/ (запускаются в workflow перед сборкой)
 ├── scripts/test-trainer.js    # тесты «Тренажёра различения»: мотор, данные, наборы Индапаньо и их отпечатки, файлы trainer-sets/ (в workflow публикаций)
 ├── scripts/test-links.js      # проверка ссылок собранного сайта (запускается вручную)
 ├── scripts/test-seo.js        # проверка canonical, hreflang, sitemap, robots.txt (запускается вручную)
-├── scripts/test-terms.js      # автотесты build-terms.js: smoke-проверки сборки, JSON-LD, og:image, check-sources (в workflow перед сборкой)
+├── scripts/test-terms.js      # автотесты build-terms.js: smoke-проверки сборки, JSON-LD, og:image, check-sources, git-dates.js и lastmod во временных git-репозиториях (в workflow перед сборкой)
 ├── scripts/check-sources.js   # проверка формата sources[].location — только предупреждения (в workflow перед сборкой)
 ├── scripts/git-dates.js       # даты исходников по истории git: <lastmod> в картах сайта, даты статей (Article)
 ├── scripts/indexnow.js        # автоотправка новых и изменённых адресов в IndexNow (в каждой сборке после коммита бота)

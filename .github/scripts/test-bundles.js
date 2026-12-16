@@ -11,13 +11,28 @@ const REPO = path.resolve(__dirname, '../..');
 const REAL_TPL = path.join(REPO, '_src/bundle/template');
 let passed = 0, failed = 0;
 
+// Коммит во временной папке с заданной датой (секунды, UTC) — для проверок дат по истории git
+const { execFileSync } = require('child_process');
+function gitAt(dir, sec, init) {
+  const stamp = '@' + sec + ' +0000';
+  const env = Object.assign({}, process.env, { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp });
+  const g = a => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'].concat(a), { cwd: dir, env, stdio: 'pipe' });
+  if (init) g(['init', '-q']);
+  g(['add', '-A']); g(['commit', '-q', '-m', 'test ' + sec]);
+}
+const SEC = iso => Date.parse(iso) / 1000;            // '2026-01-01T00:00:00Z' → секунды
+const ISO = iso => iso.replace('Z', '+00:00');        // как пишет git-dates.js
+const lastmodOf = (sm, url) => { const u = sm.split('<url>').find(c => c.includes('<loc>' + url + '</loc>')); if (!u) return undefined; const m = u.match(/<lastmod>([^<]*)<\/lastmod>/); return m ? m[1] : null; };
+const D1 = '2026-01-01T00:00:00Z', D2 = '2026-02-01T00:00:00Z', D3 = '2026-03-01T00:00:00Z', D4 = '2026-04-01T00:00:00Z', D5 = '2026-05-01T00:00:00Z';
+
 function check(name, cond, extra) {
   if (cond) passed++; else { failed++; console.error('ПРОВАЛ: ' + name + (extra ? ' — ' + extra : '')); }
 }
 
 // Термины: t1..t30 на обоих языках, onlyru — только русский, onlythai — только тайский
 // pubs: { 'publication_1_ru.json': {...} } — плитки публикаций; страница статьи создаётся, если built !== false
-function makeEnv(files, htmlFiles, pubs) {
+// before(termsDir) — вызывается перед сборкой (например, коммиты в git)
+function makeEnv(files, htmlFiles, pubs, before) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bundles-'));
   const termsDir = path.join(root, 'site'), bundleDir = path.join(termsDir, 'bundle');
   const srcDir = path.join(termsDir, '_src/bundle');
@@ -36,6 +51,7 @@ function makeEnv(files, htmlFiles, pubs) {
     fs.writeFileSync(path.join(termsDir, '_src/publications/json', f), typeof d === 'string' ? d : JSON.stringify({ cover: 'c.png', headline: d.headline, lead: d.lead, html: d.html }));
     if (typeof d !== 'string' && d.built !== false) fs.writeFileSync(path.join(termsDir, 'publications', d.html), 'статья');
   });
+  if (before) before(termsDir);
   const res = build({ termsDir, bundleDir });
   res.has = f => fs.existsSync(path.join(bundleDir, f));
   res.read = f => fs.readFileSync(path.join(bundleDir, f), 'utf8');
@@ -310,6 +326,22 @@ mat.forEach(([code, files]) => {
   const s = r.read('bundle_1_thai.html');
   check('заглушка: команда перевода — publications удалить, bundles не трогать', s.includes('หากมีคีย์ publications ให้ลบออกพร้อมค่า') && s.includes('terms และ bundles'));
   check('заглушка ru: текст про publications', makeEnv({ 'bundle_1_thai.json': th() }).read('bundle_1_ru.html').includes('Ключ publications, если он есть, удали'));
+}
+
+// lastmod в sitemap_bundles.xml по истории git: D1 — всё; D2 — JSON связки 2; D3 — термин (не исходник связок)
+{
+  const smOf = r => { const f = path.join(r.termsDir, 'sitemap_bundles.xml'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; };
+  const r0 = makeEnv({ 'bundle_1_ru.json': ru(), 'bundle_1_thai.json': th() });
+  check('без истории git: в sitemap_bundles.xml нет lastmod', smOf(r0).includes('<loc>') && !smOf(r0).includes('<lastmod>'));
+  const r = makeEnv({ 'bundle_1_ru.json': ru(), 'bundle_1_thai.json': th(), 'bundle_2_ru.json': ru(null, { name: 'Вторая' }) }, null, null, site => {
+    gitAt(site, SEC(D1), true);
+    fs.writeFileSync(path.join(site, '_src/bundle/json/bundle_2_ru.json'), JSON.stringify(ru(null, { name: 'Вторая', description: 'Новое описание' }))); gitAt(site, SEC(D2));
+    fs.writeFileSync(path.join(site, 'json/t1_ru.json'), JSON.stringify({ term_ru: 'другой', term_thai: 'คำ', interpretation: 'и', later_mentions: [] })); gitAt(site, SEC(D3));
+  });
+  const sm = smOf(r);
+  check('git: lastmod страницы связки — коммит её JSON', lastmodOf(sm, SITE + '/bundle/bundle_1_ru.html') === ISO(D1) && lastmodOf(sm, SITE + '/bundle/bundle_2_ru.html') === ISO(D2)
+    && lastmodOf(sm, SITE + '/bundle/bundle_1_thai.html') === ISO(D1), sm);
+  check('git: lastmod списка — самая свежая связка языка, термин не влияет', lastmodOf(sm, SITE + '/bundle/') === ISO(D2) && lastmodOf(sm, SITE + '/bundle/bundles_thai.html') === ISO(D1));
 }
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

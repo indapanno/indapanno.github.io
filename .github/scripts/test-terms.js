@@ -4,6 +4,7 @@
 //    (копия нужных файлов репозитория); проверяются карточки, заглушки, индексы, навигатор, sitemap.
 // 2) JSON-LD и og:image на карточках и первой странице навигатора.
 // 3) check-sources.js — проверка формата sources[].location (только предупреждения).
+// 4) git-dates.js и <lastmod> в sitemap.xml по истории git (временные репозитории).
 // Реальные файлы репозитория не меняются.
 const fs = require('fs');
 const os = require('os');
@@ -16,6 +17,20 @@ let passed = 0, failed = 0;
 function check(name, cond, extra) {
   if (cond) passed++; else { failed++; console.error('ПРОВАЛ: ' + name + (extra ? ' — ' + extra : '')); }
 }
+
+// Коммит во временной папке с заданной датой (секунды, UTC) — для проверок дат по истории git
+const { execFileSync } = require('child_process');
+function gitAt(dir, sec, init) {
+  const stamp = '@' + sec + ' +0000';
+  const env = Object.assign({}, process.env, { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp });
+  const g = a => execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'].concat(a), { cwd: dir, env, stdio: 'pipe' });
+  if (init) g(['init', '-q']);
+  g(['add', '-A']); g(['commit', '-q', '-m', 'test ' + sec]);
+}
+const SEC = iso => Date.parse(iso) / 1000;            // '2026-01-01T00:00:00Z' → секунды
+const ISO = iso => iso.replace('Z', '+00:00');        // как пишет git-dates.js
+const lastmodOf = (sm, url) => { const u = sm.split('<url>').find(c => c.includes('<loc>' + url + '</loc>')); if (!u) return undefined; const m = u.match(/<lastmod>([^<]*)<\/lastmod>/); return m ? m[1] : null; };
+const D1 = '2026-01-01T00:00:00Z', D2 = '2026-02-01T00:00:00Z', D3 = '2026-03-01T00:00:00Z', D4 = '2026-04-01T00:00:00Z', D5 = '2026-05-01T00:00:00Z';
 
 const copy = (rel, root) => { const to = path.join(root, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(REPO, rel), to); };
 
@@ -203,6 +218,52 @@ if (cs && cs.checkTerms) {
   check('пагинация: стрелки на краях неактивны, текущая — aria-current, одна страница — без пагинации',
     /page-prev is-disabled/.test(h1) && /href="\/p2"[^>]*aria-label="Далее"/.test(h1) && /page-next is-disabled/.test(h9)
     && /<span class="page-current" aria-current="page">1<\/span>/.test(h1) && P.render({ page: 1, total: 1, href: String, labels: P.LABELS.ru }) === '');
+}
+
+// ---------- 4. git-dates.js: даты по истории git (<lastmod> в картах сайта, даты статей) ----------
+{
+  const { gitDates } = require('./git-dates.js');
+  // Без git: дат нет, ошибки нет
+  const noGit = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nogit-')));
+  fs.writeFileSync(path.join(noGit, 'a.txt'), '1');
+  const n = gitDates(noGit, [noGit]);
+  check('git-dates: без git — дат нет', n.get(path.join(noGit, 'a.txt')) === null && n.last(path.join(noGit, 'a.txt')) === null && n.latest([path.join(noGit, 'a.txt')]) === null);
+  // Репозиторий: src/a.txt (D1, изменён D2), src/b.txt (D1, потом незакоммиченная правка), other/x.txt (D1, D3), src/c.txt не закоммичен
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gitdates-')));
+  const W = path.join(repo, 'src'), O = path.join(repo, 'other');
+  [W, O].forEach(d => fs.mkdirSync(d));
+  fs.writeFileSync(path.join(W, 'a.txt'), '1'); fs.writeFileSync(path.join(W, 'b.txt'), '1'); fs.writeFileSync(path.join(O, 'x.txt'), '1');
+  gitAt(repo, SEC(D1), true);
+  fs.writeFileSync(path.join(W, 'a.txt'), '2'); gitAt(repo, SEC(D2));
+  fs.writeFileSync(path.join(O, 'x.txt'), '2'); gitAt(repo, SEC(D3));
+  fs.writeFileSync(path.join(W, 'b.txt'), '2'); fs.writeFileSync(path.join(W, 'c.txt'), '1');
+  const d = gitDates(W, [W]);
+  const f = x => path.join(W, x);
+  check('git-dates: первая и последняя дата файла', d.first(f('a.txt')) === ISO(D1) && d.last(f('a.txt')) === ISO(D2), d.first(f('a.txt')) + ' / ' + d.last(f('a.txt')));
+  check('git-dates: незакоммиченная правка не меняет дату', d.first(f('b.txt')) === ISO(D1) && d.last(f('b.txt')) === ISO(D1));
+  check('git-dates: незакоммиченный файл — даты нет', d.last(f('c.txt')) === null && d.first(f('c.txt')) === null);
+  check('git-dates: файлы вне указанных папок не учитываются', d.last(path.join(O, 'x.txt')) === null);
+  check('git-dates: latest — самая свежая дата из списка', d.latest([f('b.txt'), f('c.txt')]) === ISO(D1) && d.latest([f('a.txt'), f('b.txt'), f('c.txt')]) === ISO(D2) && d.latest([]) === null);
+  check('git-dates: относительный путь', d.last(path.relative(process.cwd(), f('a.txt'))) === ISO(D2));
+  const outside = gitDates(W, [path.join(os.tmpdir(), 'нет-такой-папки-вне-репозитория')]);
+  check('git-dates: папка вне репозитория — без ошибки и без дат', outside.last(f('a.txt')) === null);
+
+  // Сборка терминов с историей git: lastmod карточек, навигатора и «О монахе»
+  check('без истории git: в sitemap.xml нет lastmod', !rd(root, 'sitemap.xml').includes('<lastmod>'));
+  const gr = fs.realpathSync(makeSite({ ru: ['dukkha', 'sacca'], thai: ['dukkha'] }, r => {
+    fs.mkdirSync(path.join(r, 'about'), { recursive: true });
+    fs.writeFileSync(path.join(r, 'about/phra_ru.html'), '<html></html>');
+  }));
+  gitAt(gr, SEC(D1), true);
+  fs.appendFileSync(path.join(gr, 'json/sacca_ru.json'), '\n'); gitAt(gr, SEC(D2));
+  const gb = build(gr);
+  check('git: сборка терминов без ошибки', gb.status === 0, gb.out.slice(-400));
+  const sm = rd(gr, 'sitemap.xml');
+  check('git: lastmod карточки — последний коммит её JSON', lastmodOf(sm, SITE + '/terms/dukkha_ru.html') === ISO(D1) && lastmodOf(sm, SITE + '/terms/sacca_ru.html') === ISO(D2)
+    && lastmodOf(sm, SITE + '/terms/dukkha_thai.html') === ISO(D1), sm.slice(0, 600));
+  check('git: lastmod навигатора — самый свежий термин языка', lastmodOf(sm, SITE + '/') === ISO(D2) && lastmodOf(sm, SITE + '/nav/nav_thai.html') === ISO(D1));
+  check('git: lastmod «О монахе» — коммит файла', lastmodOf(sm, SITE + '/about/phra_ru.html') === ISO(D1), String(lastmodOf(sm, SITE + '/about/phra_ru.html')));
+  check('git: lastmod стоит внутри <url> после <loc>', /<loc>[^<]*<\/loc>\n    <lastmod>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00<\/lastmod>/.test(sm));
 }
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

@@ -323,6 +323,7 @@ const digestOn = (date, n) => ({
   check('sitemap_news.xml: страницы списка есть', sm.includes('<loc>' + SITE + '/new/</loc>') && sm.includes('<loc>' + SITE + '/new/news_ru_2.html</loc>'));
   check('sitemap_news.xml: сводок нет', !/\/new\/\d{4}-\d{2}-\d{2}_/.test(sm));
   check('sitemap_news.xml: пустой тайский список не включён', !sm.includes('news_thai.html'));
+  check('sitemap_news.xml: lastmod страниц списка — дата свежей сводки', (sm.match(/<lastmod>2026-10-12<\/lastmod>/g) || []).length === 2 && (sm.match(/<lastmod>/g) || []).length === 2, sm);
 }
 
 // 11. Пустой список
