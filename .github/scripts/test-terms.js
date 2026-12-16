@@ -23,7 +23,7 @@ const copy = (rel, root) => { const to = path.join(root, rel); fs.mkdirSync(path
 // terms = { ru: [id…], thai: [id…] } — берутся настоящие json/<id>_<lang>.json
 function makeSite(terms, extra) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'terms-'));
-  ['.github/scripts/build-terms.js', '.github/scripts/site-config.js', 'js/render-term.js', 'js/thai-numerals.js', 'js/pagination.js']
+  ['.github/scripts/build-terms.js', '.github/scripts/site-config.js', '.github/scripts/git-dates.js', 'js/render-term.js', 'js/thai-numerals.js', 'js/pagination.js']
     .forEach(f => copy(f, root));
   if (fs.existsSync(path.join(REPO, '.github/scripts/check-sources.js'))) copy('.github/scripts/check-sources.js', root);
   fs.readdirSync(path.join(REPO, '_src/templates')).forEach(f => copy('_src/templates/' + f, root));

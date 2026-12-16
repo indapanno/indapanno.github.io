@@ -10,6 +10,7 @@ const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const cfg = require('./site-config.js');
+const { gitDates } = require('./git-dates.js');
 const { escapeHtml, capitalize } = require(path.join(REPO_ROOT, 'js/render-term.js'));
 const { toThaiNumerals } = require(path.join(REPO_ROOT, 'js/thai-numerals.js'));
 const Pagination = require(path.join(REPO_ROOT, 'js/pagination.js'));
@@ -428,9 +429,12 @@ function build(opts) {
     });
   });
   LANGS.forEach(lang => {
-    pages.push(...listPages(lang, published[lang].slice().sort((x, y) => y.n - x.n), terms, layouts[lang], listLangs)); // список: новые (больший номер) сверху
+    // src — исходники страницы: по их истории в git считается <lastmod> в sitemap_bundles.xml
+    const srcOf = b => path.join(jsonDir, 'bundle_' + b.n + '_' + lang + '.json');
+    pages.push(...listPages(lang, published[lang].slice().sort((x, y) => y.n - x.n), terms, layouts[lang], listLangs)
+      .map(p => Object.assign(p, { src: published[lang].map(srcOf) }))); // список: новые (больший номер) сверху
     // хвост плитки «+ 2 публикации, 1 связка» считается по отобранным материалам (см. выше)
-    published[lang].forEach(b => pages.push(...bundlePages(lang, b, terms, layouts[lang], langsOf(b.n))));
+    published[lang].forEach(b => pages.push(...bundlePages(lang, b, terms, layouts[lang], langsOf(b.n)).map(p => Object.assign(p, { src: [srcOf(b)] }))));
   });
   stubs.forEach(s => pages.push(stubPage(s.target, s.n, layouts[s.target])));
   // Переключатель языка: готовые адреса в HTML (видны поисковикам без JavaScript)
@@ -439,13 +443,17 @@ function build(opts) {
   const redirects = [{ file: cfg.bundles.name('ru', 1), html: cfg.stubHtml(cfg.bundles.url('ru', 1), 'ru') }];
   pages.concat(redirects).forEach(p => fs.writeFileSync(path.join(htmlDir, p.file), p.html, 'utf8'));
 
-  // sitemap_bundles.xml: опубликованные страницы связок и непустые списки (заглушки — нет); lastmod не пишем
+  // sitemap_bundles.xml: опубликованные страницы связок и непустые списки (заглушки — нет);
+  // lastmod — последний коммит JSON связки (для списков — самой свежей связки языка); без истории git не пишется
+  const dates = gitDates(jsonDir, [jsonDir]);
   const xmlEscape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const entries = pages.filter(p => p.indexable).sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
   const xml = ['<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'];
   entries.forEach(e => {
     xml.push('  <url>', '    <loc>' + xmlEscape(e.url) + '</loc>');
+    const lastmod = dates.latest(e.src || []);
+    if (lastmod) xml.push('    <lastmod>' + lastmod + '</lastmod>');
     if (e.alts.length > 1) {
       e.alts.forEach(a => xml.push('    <xhtml:link rel="alternate" hreflang="' + HREFLANG[a.lang] + '" href="' + xmlEscape(a.url) + '"/>'));
       xml.push('    <xhtml:link rel="alternate" hreflang="x-default" href="' + xmlEscape(e.alts[0].url) + '"/>');

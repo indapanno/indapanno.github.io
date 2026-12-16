@@ -327,15 +327,17 @@ function buildPages(root, errors) {
   const outDir = path.join(root, cfg.news.dir);
   fs.mkdirSync(outDir, { recursive: true });
   fs.readdirSync(outDir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.html')).forEach(e => fs.unlinkSync(path.join(outDir, e.name)));
-  const pages = [], sitemapUrls = [];
+  const pages = [], sitemapUrls = [], lastmods = [];
   LANGS.forEach(lang => {
     const layout = fs.readFileSync(path.join(tplDir, '_layout_' + lang + '.html'), 'utf8');
-    listPages(lang, byLang[lang], layout).forEach(p => { pages.push(p); if (p.indexable) sitemapUrls.push(p.url); });
+    // lastmod страниц списка — дата самой свежей сводки языка (новая сводка меняет все страницы списка)
+    const lastmod = byLang[lang].length ? byLang[lang][0].date : null;
+    listPages(lang, byLang[lang], layout).forEach(p => { pages.push(p); if (p.indexable) { sitemapUrls.push(p.url); lastmods.push(lastmod); } });
     byLang[lang].forEach(d => pages.push(digestPage(lang, d, layout, root)));
   });
   pages.forEach(p => fs.writeFileSync(path.join(outDir, p.file), p.html, 'utf8'));
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + sitemapUrls.map(u => '  <url>\n    <loc>' + u + '</loc>\n  </url>\n').join('') + '</urlset>\n';
+    + sitemapUrls.map((u, i) => '  <url>\n    <loc>' + u + '</loc>\n' + (lastmods[i] ? '    <lastmod>' + lastmods[i] + '</lastmod>\n' : '') + '  </url>\n').join('') + '</urlset>\n';
   fs.writeFileSync(path.join(root, 'sitemap_news.xml'), xml, 'utf8');
   return { pages: pages.map(p => cfg.news.dir + '/' + p.file), digests: byLang, sitemapUrls };
 }

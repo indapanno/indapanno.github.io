@@ -21,6 +21,7 @@ on:
       - '.github/scripts/test-widgets.js'
       - '.github/scripts/test-trainer.js'
       - '.github/scripts/site-config.js'
+      - '.github/scripts/git-dates.js'
   # После каждой сборки терминов: перепроверка ссылок на термины в статьях
   workflow_run:
     workflows: ['Build terms']

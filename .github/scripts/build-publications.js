@@ -12,6 +12,7 @@ const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const cfg = require('./site-config.js');
+const { gitDates } = require('./git-dates.js');
 const { escapeHtml } = require(path.join(REPO_ROOT, 'js/render-term.js'));
 const { toThaiNumerals } = require(path.join(REPO_ROOT, 'js/thai-numerals.js'));
 const Pagination = require(path.join(REPO_ROOT, 'js/pagination.js'));
@@ -22,6 +23,11 @@ const KEYS = ['cover', 'headline', 'lead', 'html'];
 const ALPHABET = { ru: /[А-Яа-яЁё]/, thai: /[\u0E00-\u0E7F]/ };
 const OG_LOCALE = { ru: 'ru_RU', thai: 'th_TH' };
 const NAV_TITLE_TEXT = { ru: 'Навигатор по палийским терминам', thai: 'นำทางคำศัพท์บาลี' };
+// Автор статей для разметки Article: тот же человек, что на странице «О монахе» (ProfilePage)
+const AUTHOR = { ru: 'Индапаньо', thai: 'พระอินทปัญโญ' };
+const HREFLANG = { ru: 'ru', thai: 'th' };
+// JSON для <script type="application/ld+json">: «<» экранируем, чтобы текст не закрыл тег
+const ldJson = o => '<script type="application/ld+json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
 const IMG_MAX_BYTES = 1024 * 1024;
 const THUMB_W = 600; // ширина превью в галерее (как на странице «О монахе»)
 const COVER_MIN_WIDTH = 1200;
@@ -983,7 +989,7 @@ function listPages(lang, items, layout) {
   return pages;
 }
 
-function articlePage(lang, pub, art, layout) {
+function articlePage(lang, pub, art, layout, dates) {
   const st = S[lang];
   const d = pub.data;
   let toc = '';
@@ -1009,7 +1015,30 @@ function articlePage(lang, pub, art, layout) {
   const head = metaTags(lang, {
     url, desc: clipMeta(d.lead, META_DESC_MAX, lang), type: 'article', title: d.headline, image: cfg.coverUrl(d.cover)
   });
-  const headAll = head + (art.gallery ? '\n<link rel="stylesheet" href="/css/gallery.css">' : '')
+  // Разметка Article + BreadcrumbList (schema.org) и даты для Open Graph. Даты — из истории git
+  // исходников статьи (dates.published / dates.modified); без истории даты не пишутся.
+  dates = dates || {};
+  const desc = clipMeta(d.lead, META_DESC_MAX, lang);
+  const article = {
+    '@type': 'Article', '@id': url + '#article', mainEntityOfPage: url, url, headline: d.headline, description: desc,
+    image: { '@type': 'ImageObject', url: cfg.coverUrl(d.cover), width: 1200, height: 630 },
+    inLanguage: HREFLANG[lang],
+    author: { '@type': 'Person', name: AUTHOR[lang], url: cfg.absUrl('/about/phra_' + lang + '.html') },
+    isPartOf: { '@type': 'WebSite', name: NAV_TITLE_TEXT[lang], url: cfg.absUrl(cfg.navHomePath(lang)) }
+  };
+  if (dates.published) article.datePublished = dates.published;
+  if (dates.modified) article.dateModified = dates.modified;
+  const breadcrumbs = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: st.nav, item: cfg.absUrl(cfg.navHomePath(lang)) },
+      { '@type': 'ListItem', position: 2, name: st.title, item: cfg.publications.url(lang, 1) },
+      { '@type': 'ListItem', position: 3, name: d.headline, item: url }
+    ]
+  };
+  const og = (dates.published ? '\n<meta property="article:published_time" content="' + dates.published + '">' : '')
+    + (dates.modified ? '\n<meta property="article:modified_time" content="' + dates.modified + '">' : '');
+  const headAll = head + og + '\n' + ldJson({ '@context': 'https://schema.org', '@graph': [article, breadcrumbs] }) + (art.gallery ? '\n<link rel="stylesheet" href="/css/gallery.css">' : '')
     + (art.figures ? '\n<link rel="stylesheet" href="/css/figure-zoom.css">' : '')
     + (art.apps && art.apps.size ? '\n<link rel="stylesheet" href="/css/app-launcher.css">'
       + Array.from(art.apps).map(([n, v]) => '\n<link rel="stylesheet" href="' + escAttr(cfg.appPath(n, 'app.css')) + '?v=' + encodeURIComponent(v) + '">').join('') : '');
@@ -1120,14 +1149,20 @@ function build(opts) {
   // 6. Страницы: publications/*.html пересобираются целиком (только файлы; covers/ не трогаем)
   fs.mkdirSync(ctx.pagesDir, { recursive: true });
   fs.readdirSync(ctx.pagesDir, { withFileTypes: true }).filter(d => d.isFile() && d.name.endsWith('.html')).forEach(d => fs.unlinkSync(path.join(ctx.pagesDir, d.name)));
-  const pages = [], sitemapUrls = [];
+  // Даты по истории git: публикация — первый коммит JSON плитки; изменение — последний коммит
+  // JSON, текста статьи или обложки. Списки — по самой свежей статье языка. Для <lastmod> и Article.
+  const dates = gitDates(srcDir, [ctx.jsonDir, ctx.htmlDir, ctx.coversDir]);
+  const srcOf = e => [path.join(ctx.jsonDir, e.file), path.join(ctx.htmlDir, e.data.html), path.join(ctx.coversDir, e.data.cover)];
+  const pages = [], sitemapUrls = [], lastmods = {};
   LANGS.forEach(lang => {
-    listPages(lang, published[lang], layouts[lang]).forEach(p => { pages.push(p); if (p.indexable) sitemapUrls.push(p.url); });
+    const listLastmod = dates.latest([].concat(...published[lang].map(srcOf)));
+    listPages(lang, published[lang], layouts[lang]).forEach(p => { pages.push(p); if (p.indexable) { sitemapUrls.push(p.url); lastmods[p.url] = listLastmod; } });
   });
   LANGS.forEach(lang => {
     published[lang].forEach(e => {
-      const p = articlePage(lang, e, articles.get(e.file), layouts[lang]);
-      pages.push(p); sitemapUrls.push(p.url);
+      const dd = { published: dates.first(path.join(ctx.jsonDir, e.file)), modified: dates.latest(srcOf(e)) };
+      const p = articlePage(lang, e, articles.get(e.file), layouts[lang], dd);
+      pages.push(p); sitemapUrls.push(p.url); lastmods[p.url] = dd.modified;
     });
   });
   // Заглушка на прежнем адресе первой страницы списка ru (publications_ru.html -> /publications/)
@@ -1136,7 +1171,7 @@ function build(opts) {
 
   // 7. sitemap_publications.xml
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + sitemapUrls.map(u => '  <url>\n    <loc>' + u + '</loc>\n  </url>\n').join('') + '</urlset>\n';
+    + sitemapUrls.map(u => '  <url>\n    <loc>' + u + '</loc>\n' + (lastmods[u] ? '    <lastmod>' + lastmods[u] + '</lastmod>\n' : '') + '  </url>\n').join('') + '</urlset>\n';
   fs.writeFileSync(path.join(termsDir, 'sitemap_publications.xml'), xml, 'utf8');
 
   return { errors, warnings, published, pages: pages.map(p => p.file), redirects: redirects.map(p => p.file), sitemapUrls };

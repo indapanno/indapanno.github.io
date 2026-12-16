@@ -4,6 +4,7 @@ const path = require('path');
 const SCRIPT_DIR = __dirname;
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '../..');
 const cfg = require('./site-config.js');
+const { gitDates } = require('./git-dates.js');
 const HTML_DIR = path.join(REPO_ROOT, 'terms');                 // карточки терминов
 const TEMPLATE_DIR = path.join(REPO_ROOT, '_src/templates');    // шаблоны (не публикуются)
 const JSON_DIR = path.join(REPO_ROOT, 'json');
@@ -385,8 +386,11 @@ LANGS.forEach(lang => {
 
 // 7. sitemap.xml — только реально существующие переводы
 // (заглушки «перевод отсутствует» в карту не попадают: это тонкие страницы).
-// lastmod намеренно не указываем: в GitHub Actions git-даты файлов недостоверны.
+// lastmod — дата последнего коммита исходника страницы (json/<id>_<lang>.json; для навигатора —
+// самый свежий термин языка; для «О монахе» — сам файл). Нет истории git — lastmod не пишется.
 (function buildSitemap() {
+  const dates = gitDates(REPO_ROOT, [JSON_DIR, path.join(REPO_ROOT, 'about')]);
+  const termSrc = (id, lang) => path.join(JSON_DIR, id + '_' + lang + '.json');
   const HREFLANG = { ru: 'ru', thai: 'th' }; // код тайского языка в hreflang — «th», не «thai»
   const SITEMAP_PATH = path.join(REPO_ROOT, 'sitemap.xml');
   const xmlEscape = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -400,18 +404,19 @@ LANGS.forEach(lang => {
       const alternates = present.length > 1
         ? present.map(l => ({ hreflang: HREFLANG[l], url: cfg.cardUrl(id, l), file: path.join('terms', id + '_' + l + '.html') }))
         : [];
-      entries.push({ url: cfg.cardUrl(id, lang), file: path.join('terms', id + '_' + lang + '.html'), alternates });
+      entries.push({ url: cfg.cardUrl(id, lang), file: path.join('terms', id + '_' + lang + '.html'), alternates, lastmod: dates.last(termSrc(id, lang)) });
     });
   });
 
   // Навигатор: только языки, где есть хотя бы один термин.
   const navLangs = LANGS.filter(lang => Object.keys(dataByLang[lang]).length > 0);
   navLangs.forEach(lang => {
+    const navLastmod = dates.latest(Object.keys(dataByLang[lang]).map(id => termSrc(id, lang)));
     for (let page = 1; page <= totalPagesByLang[lang]; page++) {
       const alternates = (page === 1 && navLangs.length > 1)
         ? navLangs.map(l => ({ hreflang: HREFLANG[l], url: cfg.nav.url(l, 1), file: cfg.nav.file(l, 1) }))
         : [];
-      entries.push({ url: cfg.nav.url(lang, page), file: cfg.nav.file(lang, page), alternates });
+      entries.push({ url: cfg.nav.url(lang, page), file: cfg.nav.file(lang, page), alternates, lastmod: navLastmod });
     }
   });
 
@@ -423,7 +428,7 @@ LANGS.forEach(lang => {
     const alternates = about.length > 1
       ? about.map(p => ({ hreflang: HREFLANG[p.lang], url: cfg.absUrl('/' + p.file), file: p.file }))
       : [];
-    about.forEach(p => entries.push({ url: cfg.absUrl('/' + p.file), file: p.file, alternates }));
+    about.forEach(p => entries.push({ url: cfg.absUrl('/' + p.file), file: p.file, alternates, lastmod: dates.last(path.join(REPO_ROOT, p.file)) }));
   }
 
   entries.sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
@@ -442,6 +447,7 @@ LANGS.forEach(lang => {
   entries.forEach(e => {
     lines.push('  <url>');
     lines.push('    <loc>' + xmlEscape(e.url) + '</loc>');
+    if (e.lastmod) lines.push('    <lastmod>' + e.lastmod + '</lastmod>');
     e.alternates.forEach(a => {
       lines.push('    <xhtml:link rel="alternate" hreflang="' + a.hreflang + '" href="' + xmlEscape(a.url) + '"/>');
     });

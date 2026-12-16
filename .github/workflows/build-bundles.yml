@@ -10,6 +10,7 @@ on:
       - 'js/pagination.js'
       - '.github/scripts/build-bundles.js'
       - '.github/scripts/site-config.js'
+      - '.github/scripts/git-dates.js'
   # После каждой сборки терминов и публикаций: перепроверка связок
   # (термин удалён или потерял перевод; публикация удалена или её страница собрана впервые)
   workflow_run:

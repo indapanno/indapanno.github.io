@@ -13,6 +13,7 @@ on:
       - '.github/scripts/test-terms.js'
       - '.github/scripts/check-sources.js'
       - '.github/scripts/site-config.js'
+      - '.github/scripts/git-dates.js'
   # Ручной запуск (Actions → Build terms → Run workflow): нужен после правок шаблонов
   workflow_dispatch:
 
