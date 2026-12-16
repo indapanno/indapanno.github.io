@@ -48,7 +48,7 @@ const UI = {
   'scn.next': [], 'scn.coll_line': ['{n}', '{t}'], 'scn.locked': [],
   'bell.tile': [], 'bell.tile_line': ['{n}'], 'bell.tile_act': [], 'bell.history_link': [], 'bell.locked': ['{list}'], 'bell.title': [], 'bell.note': [],
   'bell.unsure': [], 'bell.skip': [], 'bell.save': [], 'bell.saved': [], 'bell.history': [], 'bell.week': [], 'bell.month': [], 'bell.empty': [],
-  'bell.noticed': [], 'bell.top': ['{q}', '{a}', '{n}', '{t}'], 'bell.when': ['{a}', '{part}'], 'bell.store_note': [],
+  'bell.few': ['{n}', '{m}', '{min}'], 'bell.of': ['{n}', '{t}'], 'bell.when': ['{part}'], 'bell.tie': [], 'bell.tie_and': [], 'bell.store_note': [],
   'bell.parts.morning': [], 'bell.parts.day': [], 'bell.parts.evening': [], 'bell.parts.night': [],
   'remind.bell_title': [], 'remind.bell_note': [], 'remind.times': [], 'remind.window': [], 'remind.from': [], 'remind.to': [],
   'remind.study_title': [], 'remind.study_note': [], 'remind.at': [], 'remind.hour': ['{h}'], 'remind.on': [], 'remind.off': [],

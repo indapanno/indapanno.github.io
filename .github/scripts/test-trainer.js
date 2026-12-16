@@ -433,5 +433,22 @@ check('сводка колокольчика: считает за период, 
   check('мои случаи: стили плашки сценария и текста', /\.tr-case-scn \{[^}]*border-left: 3px solid var\(--tr-ink\)/.test(css) && /\.tr-case-text \{/.test(css));
 }
 
+// --- 1.16: «Что мы замечаем» — карточка вопроса своего цвета, доли от всех отметок ---
+{
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), css = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  const v = E.bellView({ mano: 9, cakkhu: 5, '?': 1, kaya: 3, sota: 2 });
+  check('колокольчик: доли от всех отметок, по убыванию, «не ясно» в конце', v.tot === 20 && v.rows.map(r => r.k).join() === 'mano,cakkhu,kaya,sota,?' && v.rows[0].p === 45 && v.rows[4].p === 5);
+  check('колокольчик: главный ответ один', v.top.length === 1 && v.top[0] === 'mano');
+  const t = E.bellView({ sota: 1, kaya: 1 });
+  check('колокольчик: поровну — оба ответа', t.top.length === 2 && t.rows.every(r => r.p === 50));
+  const u = E.bellView({ '?': 3, dosa: 1 });
+  check('колокольчик: «не ясно» не бывает главным, даже если его больше', u.top.join() === 'dosa' && u.rows[1].k === '?');
+  check('колокольчик: пусто — без ответов', E.bellView({}).tot === 0 && E.bellView(null).top.length === 0);
+  check('колокольчик: главный ответ — с 5 отметок за период', E.BELL_MIN === 5 && /sum\.total >= BELL_MIN/.test(src) && /sum\.total < BELL_MIN\) b\.appendChild/.test(src));
+  check('колокольчик: цвета вопросов в обеих темах, блока «Замечено» больше нет',
+    /--tr-q0: #6E98CC; --tr-q1: #D98E3E; --tr-q2: #86B892;/.test(css) && /data-app-theme="light"\] \{[^}]*--tr-q0: #3D72B8; --tr-q1: #C77A2E; --tr-q2: #2F6B3E;/.test(css)
+    && !/tr-insight/.test(css + src) && /'tr-panel tr-bq tr-bq-' \+ \(qi % 3\)/.test(src));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

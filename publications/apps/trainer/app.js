@@ -32,6 +32,7 @@
   var SCN_INTERVALS = [7, 30];         // сценарий решён верно — через 7, потом через 30 дней; с ошибкой — завтра
   var SCN_NEW_PER_DAY = 3;             // новых сценариев в день
   var NOTES_MAX = 500;                 // записей «Ваш случай»
+  var BELL_MIN = 5;                    // с этого числа отметок за период — главный ответ («чаще всего»)
   var BELL_MAX = 2000;                 // отметок колокольчика
   var ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -407,6 +408,19 @@
     });
     return out;
   }
+  // Ответы одного вопроса колокольчика: доли от всех отметок, по убыванию, «не ясно» (?) в конце;
+  // top — самые частые ответы (кроме «не ясно»): один — главный, несколько — поровну
+  function bellView(counts) {
+    var keys = Object.keys(counts || {}).filter(function (k) { return typeof counts[k] === 'number' && counts[k] > 0; });
+    var tot = keys.reduce(function (n, k) { return n + counts[k]; }, 0);
+    keys.sort(function (a, b) { return (a === '?') - (b === '?') || counts[b] - counts[a]; });
+    var real = keys.filter(function (k) { return k !== '?'; }), max = real.length ? counts[real[0]] : 0;
+    return {
+      tot: tot,
+      rows: keys.map(function (k) { return { k: k, n: counts[k], p: tot ? Math.round(counts[k] * 100 / tot) : 0 }; }),
+      top: real.filter(function (k) { return counts[k] === max; })
+    };
+  }
   // Часть суток по часу: утро 5–11, день 12–16, вечер 17–22, ночь 23–4
   function dayPart(hour) { return hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'day' : hour >= 17 && hour < 23 ? 'evening' : 'night'; }
   // Сводка отметок: items [{ t: мс, a: { вопрос: ответ } }] за период с since.
@@ -485,7 +499,7 @@
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
-    dayPart: dayPart, bellSummary: bellSummary, casesList: casesList, dropCase: dropCase,
+    dayPart: dayPart, bellSummary: bellSummary, bellView: bellView, BELL_MIN: BELL_MIN, casesList: casesList, dropCase: dropCase,
     mergeDay: mergeDay, unknownEntries: unknownEntries, withUnknown: withUnknown, cleanBackup: cleanBackup, BACKUP_MAX: BACKUP_MAX,
     cleanRem: cleanRem, bellPlan: bellPlan, utcHour: utcHour, nextMidnight: nextMidnight, remindTags: remindTags,
     REM_TIMES: REM_TIMES, REM_FROM: REM_FROM, REM_TO: REM_TO, REM_HOURS: REM_HOURS, REM_STEP_MAX: REM_STEP_MAX
@@ -2087,41 +2101,38 @@
         if (!sum.total) {
           b.appendChild(h('p', 'tr-note', qs.some(function (x) { return x.open; }) ? B.empty : bellLockedText(qs)));
         } else {
-          // Замечено: самый частый ответ и часть суток, когда он особенно част
-          var lines = [];
-          qs.forEach(function (x) {
+          // Каждый вопрос — карточка своего цвета: главный ответ крупно (с BELL_MIN отметок), ниже доли всех ответов
+          if (sum.total < BELL_MIN) b.appendChild(h('p', 'tr-note', fill(B.few, { n: N(sum.total), m: plural(sum.total, B.marks, lang), min: N(BELL_MIN) })));
+          qs.forEach(function (x, qi) {
             var counts = sum.q[x.setKey];
             if (!counts) return;
-            var top = Object.keys(counts).filter(function (k) { return k !== '?'; }).sort(function (a, c) { return counts[c] - counts[a]; })[0];
-            if (!top) return;
-            var c = cat.byKey[x.setKey + '/' + top], label = c ? words(c).meaning : top;
-            var tot = Object.keys(counts).reduce(function (n, k) { return n + counts[k]; }, 0);
-            lines.push(fill(B.top, { q: x.q, a: label, n: N(counts[top]), t: N(tot) }));
-            var parts = sum.when[x.setKey][top], best = null;
-            Object.keys(parts).forEach(function (pt) { if (!best || parts[pt] > parts[best]) best = pt; });
-            if (counts[top] >= 3 && best && parts[best] * 2 > counts[top]) lines.push(fill(B.when, { a: label, part: B.parts[best] }));
-          });
-          if (lines.length) {
-            var ins = h('div', 'tr-insight');
-            ins.appendChild(h('div', 'tr-label tr-accent', B.noticed));
-            lines.forEach(function (l) { ins.appendChild(h('p', '', l)); });
-            b.appendChild(ins);
-          }
-          qs.forEach(function (x) {
-            var counts = sum.q[x.setKey];
-            if (!counts) return;
-            var box = h('div', 'tr-panel tr-bars');
-            box.appendChild(h('div', 'tr-panel-title', x.q));
-            var keys = Object.keys(counts).sort(function (a, c) { return counts[c] - counts[a]; });
-            var max = counts[keys[0]];
-            keys.forEach(function (k) {
-              var c = cat.byKey[x.setKey + '/' + k];
-              var row = h('div', 'tr-barrow');
-              row.appendChild(h('span', 'tr-barrow-l', k === '?' ? B.unsure : c ? words(c).meaning : k));
-              var bar = h('span', 'tr-barrow-bar'), bi = h('i');
-              bi.style.width = Math.round(counts[k] / max * 100) + '%';
+            var v = bellView(counts), many = sum.total >= BELL_MIN;
+            var label = function (k) { var c = cat.byKey[x.setKey + '/' + k]; return k === '?' ? B.unsure : c ? words(c).meaning : k; };
+            var box = h('div', 'tr-panel tr-bq tr-bq-' + (qi % 3));
+            box.appendChild(h('div', 'tr-bq-q', x.q));
+            if (many && v.top.length === 1) {
+              var top = v.top[0], parts = sum.when[x.setKey][top], best = null;
+              Object.keys(parts).forEach(function (pt) { if (!best || parts[pt] > parts[best]) best = pt; });
+              box.appendChild(h('p', 'tr-bq-big', label(top)));
+              var sub = h('p', 'tr-bq-sub');
+              sub.appendChild(h('b', '', fill(B.of, { n: N(counts[top]), t: N(v.tot) })));
+              if (counts[top] >= 3 && best && parts[best] * 2 > counts[top]) sub.appendChild(document.createTextNode(' · ' + fill(B.when, { part: B.parts[best] })));
+              box.appendChild(sub);
+            } else if (many && v.top.length > 1) {
+              box.appendChild(h('p', 'tr-bq-big', B.tie));
+              box.appendChild(h('p', 'tr-bq-sub', v.top.map(label).join(B.tie_and)));
+            }
+            if (many && v.top.length) box.appendChild(h('div', 'tr-bq-sep'));
+            v.rows.forEach(function (r) {
+              var row = h('div', 'tr-bqrow' + (many && v.top.length === 1 && r.k === v.top[0] ? ' tr-bqrow-top' : '') + (r.k === '?' ? ' tr-bqrow-unsure' : ''));
+              row.appendChild(h('span', 'tr-bqrow-l', label(r.k)));
+              var nn = h('span', 'tr-bqrow-n');
+              nn.appendChild(h('b', '', N(r.n)));
+              nn.appendChild(document.createTextNode(' · ' + N(r.p) + '%'));
+              row.appendChild(nn);
+              var bar = h('span', 'tr-bqrow-bar'), bi = h('i');
+              bi.style.width = r.p + '%';
               bar.appendChild(bi); row.appendChild(bar);
-              row.appendChild(h('span', 'tr-barrow-n', N(counts[k])));
               box.appendChild(row);
             });
             b.appendChild(box);

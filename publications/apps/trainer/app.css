@@ -9,6 +9,8 @@
   --tr-rev: #6E98CC; --tr-chip: #2A231E; --tr-dash: #5A4A3C; --tr-mean-bg: rgba(217, 142, 62, 0.14);
   /* рамка всплывающих окон: в тёмной теме — оранжевая, иначе тёмное окно сливается с затемнённым фоном */
   --tr-pop-bd: var(--tr-pri);
+  /* цвета вопросов колокольчика: двери, чувства, корни (макет 11) */
+  --tr-q0: #6E98CC; --tr-q1: #D98E3E; --tr-q2: #86B892;
 }
 .app-trainer {
   /* Окно тренажёра не увеличивается щипком и двойным касанием: прокрутка и касания работают как обычно.
@@ -19,6 +21,7 @@
   --tr-ink: #8B3A2E; --tr-pri: #8B3A2E; --tr-pritx: #FFFFFF; --tr-ok: #2F6B3E; --tr-oktx: #FFFFFF; --tr-no: #A63D2F;
   --tr-rev: #3D72B8; --tr-chip: #F3ECDF; --tr-dash: #C9B79C; --tr-mean-bg: rgba(199, 122, 46, 0.12);
   --tr-pop-bd: var(--tr-bd);
+  --tr-q0: #3D72B8; --tr-q1: #C77A2E; --tr-q2: #2F6B3E;
 }
 
 /* --- Каркас: колонка по центру, отступы под вырез и полосу «домой» --- */
@@ -388,14 +391,24 @@
 .app-trainer .tr-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--tr-bd); background: var(--tr-el); }
 .app-trainer .tr-tab { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--tr-tx2); font-size: 14px; }
 .app-trainer .tr-tab-on { background: var(--tr-hl); color: var(--tr-tx); font-weight: 700; }
-.app-trainer .tr-insight { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--tr-dash); background: var(--tr-mean-bg); }
-.app-trainer .tr-insight p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
-.app-trainer .tr-bars { gap: 6px; padding: 10px 12px; }
-.app-trainer .tr-barrow { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.app-trainer .tr-barrow-l { flex: none; width: 140px; color: var(--tr-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app-trainer .tr-barrow-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--tr-hl); overflow: hidden; }
-.app-trainer .tr-barrow-bar i { display: block; height: 8px; border-radius: 4px; background: var(--tr-pri); }
-.app-trainer .tr-barrow-n { flex: none; width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.app-trainer .tr-bq { padding: 12px 16px 14px; }
+.app-trainer .tr-bq-0 { --tr-qc: var(--tr-q0); } .app-trainer .tr-bq-1 { --tr-qc: var(--tr-q1); } .app-trainer .tr-bq-2 { --tr-qc: var(--tr-q2); }
+.app-trainer .tr-bq-q { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tr-tx2); }
+.app-trainer .tr-bq-q::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--tr-qc); }
+.app-trainer .tr-bq-big { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 1.25; color: var(--tr-tx); }
+.app-trainer .tr-bq-sub { margin: 3px 0 0; font-size: 13px; color: var(--tr-tx2); }
+.app-trainer .tr-bq-sub b { color: var(--tr-qc); font-weight: 700; }
+.app-trainer .tr-bq-sep { height: 1px; margin: 12px 0 2px; background: var(--tr-bd); }
+.app-trainer .tr-bqrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin-top: 9px; }
+.app-trainer .tr-bqrow-l { font-size: 14px; color: var(--tr-tx2); overflow-wrap: anywhere; }
+.app-trainer .tr-bqrow-n { font-size: 13px; color: var(--tr-tx2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.app-trainer .tr-bqrow-n b { color: var(--tr-tx); font-weight: 700; }
+.app-trainer .tr-bqrow-bar { grid-column: 1 / 3; height: 6px; border-radius: 3px; background: var(--tr-hl); overflow: hidden; }
+.app-trainer .tr-bqrow-bar i { display: block; height: 6px; border-radius: 3px; background: var(--tr-qc); opacity: 0.45; }
+.app-trainer .tr-bqrow-top .tr-bqrow-l { color: var(--tr-tx); font-weight: 700; }
+.app-trainer .tr-bqrow-top .tr-bqrow-bar i { opacity: 1; }
+.app-trainer .tr-bqrow-unsure .tr-bqrow-l { font-style: italic; }
+.app-trainer .tr-bqrow-unsure .tr-bqrow-bar i { background: var(--tr-dash); opacity: 1; }
 
 /* --- Плашка --- */
 .app-trainer .tr-toast {
