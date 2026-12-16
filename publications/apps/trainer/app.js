@@ -18,8 +18,8 @@
   var AHEAD_MAX = 20;                  // «Повторить наперёд»: карточек за раз
   var GOALS = [15, 20, 30, 45];        // дневная цель, минут; ниже 15 нельзя
   // Время занятия идёт только на экранах, где вспоминают и сверяют. Без касаний, прокрутки и клавиш таймер встаёт
-  // на паузу: на вопросе карточки через 15 с, на ответе через 30 с, в сценарии (вопрос и разбор) через 45 с
-  var IDLE_BY_SCREEN = { front: 15000, answer: 30000, scn: 45000, scnres: 45000 };
+  // на паузу: на вопросе и ответе карточки через 15 с, в сценарии (вопрос и разбор) через 45 с
+  var IDLE_BY_SCREEN = { front: 15000, answer: 15000, scn: 45000, scnres: 45000 };
   function countsTime(screenName) { return Object.prototype.hasOwnProperty.call(IDLE_BY_SCREEN, screenName); }
   function idleMs(screenName) { return countsTime(screenName) ? IDLE_BY_SCREEN[screenName] : 0; }
   var PRACTICE_MAX = 3;                // «Не помню» в одном занятии — не больше трёх повторов карточки

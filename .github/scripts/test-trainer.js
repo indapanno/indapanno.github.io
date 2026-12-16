@@ -225,7 +225,7 @@ check('сценарии используют не меньше 8 наборов'
 // --- Таймер: только экраны занятия ---
 check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
 check('время не идёт на остальных экранах', ['today', 'collection', 'set', 'setmap', 'view', 'own', 'mine', 'settings', 'bell', 'bellhist', 'done', 'goal', 'tester', 'help', 'cases', undefined].every(n => !E.countsTime(n)));
-check('пауза без касаний: вопрос карточки 15 с, ответ 30 с, сценарий 45 с', E.idleMs('front') === 15000 && E.idleMs('answer') === 30000 && E.idleMs('scn') === 45000 && E.idleMs('scnres') === 45000 && E.idleMs('today') === 0);
+check('пауза без касаний: вопрос и ответ карточки 15 с, сценарий 45 с', E.idleMs('front') === 15000 && E.idleMs('answer') === 15000 && E.idleMs('scn') === 45000 && E.idleMs('scnres') === 45000 && E.idleMs('today') === 0);
 // Все экраны из app.js известны тесту: новый экран должен осознанно попасть в список выше или в TIMED_SCREENS
 {
   const names = Array.from(new Set((fs.readFileSync(path.join(DIR, 'app.js'), 'utf8').match(/setScreen\('([a-z_-]+)'/g) || []).map(x => x.slice(11, -1))));
