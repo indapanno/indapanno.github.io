@@ -184,6 +184,16 @@
     return n;
   }
   function cleanGoal(g) { return GOALS.indexOf(g) !== -1 ? g : GOALS[0]; }
+  // Сегодня в днях цели — только если набрано не меньше текущей цели (цель меняли — пересчитываем).
+  // Прошлые дни не трогаем. Возвращает true, если список изменился
+  function goalToday(day, goalSec) {
+    var met = day.s >= goalSec, has = day.done.indexOf(day.d) !== -1;
+    if (met === has) return false;
+    if (met) day.done.push(day.d);
+    else day.done = day.done.filter(function (x) { return x !== day.d; });
+    day.done.sort(function (a, b) { return a - b; });
+    return true;
+  }
 
   // Проверка набора — те же правила, что checkSet в check.js (тест сверяет их на примерах).
   // Возвращает список проблем { code, n? } (n — номер карточки); тексты — в ui.my.issues.
@@ -495,7 +505,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, goalToday: goalToday, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
@@ -861,7 +871,7 @@
     var ticks = 0;
     function goalSec() { return settings.goal * 60; }
     function checkGoal() {
-      if (day.s >= goalSec() && day.done.indexOf(day.d) === -1) { day.done.push(day.d); db.saveDay(day); remGoalMet(); }
+      if (day.s >= goalSec() && day.done.indexOf(day.d) === -1) { day.done.push(day.d); db.saveDay(day); remGoalState(); }
       if (day.s >= goalSec() && !day.gs) { db.syncDay(day); if (!day.gs) goalPending = true; }
     }
     function rollover() {
@@ -2239,8 +2249,14 @@
           o.addEventListener('click', function () {
             if (g === settings.goal) return;
             settings.goal = g; db.saveSettings(settings);
-            // Цель подняли выше набранного — экран минимума покажется снова, когда наберём новую цель
-            if (day.s < goalSec()) { day.gs = false; db.saveDay(day, true); }
+            // Выполнен ли сегодня минимум — решает новая цель. Подняли выше набранного — экран минимума покажется снова,
+            // когда наберём новую цель, и напоминание о занятии снова в силе. День пишем без слияния: иначе слияние
+            // вернёт прежнюю отметку «выполнено»; перед этим подтягиваем записанное другой копией
+            db.syncDay(day);
+            if (day.s < goalSec()) day.gs = false;
+            goalToday(day, goalSec());
+            db.saveDay(day, true);
+            remGoalState();
             showSettings();
             toast(fill(Sx.saved, { n: N(g) }));
           });
@@ -2408,10 +2424,11 @@
         return p.keep('trainer', remTagsOf(settings.rem));
       }).catch(function () { /* нет сети — обновим при следующем запуске */ });
     }
-    function remGoalMet() {
+    // Метка g у поставщика: до какого момента минимум выполнен (0 — не выполнен). Минимум набран или цель сменили
+    function remGoalState() {
       var p = pushApi();
       if (!settings.rem.study.on || !p || !p.supported) return;
-      p.setTags({ g: String(nextMidnight(Date.now())) }).catch(function () { /* при следующем запуске */ });
+      p.setTags({ g: String(goalUntil()) }).catch(function () { /* при следующем запуске */ });
     }
     function remSwitch(title, on, fn) {
       var R = U.remind;
