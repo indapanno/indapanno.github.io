@@ -184,6 +184,18 @@
     return n;
   }
   function cleanGoal(g) { return GOALS.indexOf(g) !== -1 ? g : GOALS[0]; }
+  // Варианты ответов: на пали (название карточки) или по-русски (смысл). Сценарии — проверка, по умолчанию на пали;
+  // колокольчик — быстрая отметка мгновения, по умолчанию по-русски
+  var LABELS_DEFAULT = { scn: 'pali', bell: 'ru' };
+  function cleanLabels(r) {
+    var x = r && typeof r === 'object' ? r : {};
+    return { scn: x.scn === 'ru' || x.scn === 'pali' ? x.scn : LABELS_DEFAULT.scn, bell: x.bell === 'ru' || x.bell === 'pali' ? x.bell : LABELS_DEFAULT.bell };
+  }
+  // Подпись ответа: name — название карточки, meaning — смысл (свой, если есть); full — с другим в скобках (для разбора)
+  function answerText(mode, name, meaning, full) {
+    var a = mode === 'pali' ? name : meaning, b = mode === 'pali' ? meaning : name;
+    return full ? a + ' (' + b + ')' : a;
+  }
   // Сегодня в днях цели — только если набрано не меньше текущей цели (цель меняли — пересчитываем).
   // Прошлые дни не трогаем. Возвращает true, если список изменился
   function goalToday(day, goalSec) {
@@ -524,7 +536,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, goalToday: goalToday, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, goalToday: goalToday, cleanLabels: cleanLabels, answerText: answerText, LABELS_DEFAULT: LABELS_DEFAULT, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
@@ -582,7 +594,7 @@
     return s;
   }
   var I_X = ['M6 6l12 12M18 6L6 18'], I_BACK = ['M15 5l-7 7 7 7'], I_CHEV = ['M9 6l6 6-6 6'], I_MORE = ['M5 12h.01M12 12h.01M19 12h.01'],
-    I_GRID = ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+    I_GRID = ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'], I_SWAP = ['M4 7h11M4 17h7M17 4v6M13 14v6M17 7h3M13 17h7'],
     I_HELP = ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.1-2.5 3.8', 'M12 17.2v.1'];
   function clockIcon() {
     var s = svg('svg', { viewBox: '0 0 14 14', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'aria-hidden': 'true', focusable: 'false' });
@@ -721,10 +733,10 @@
         var active = typeof r.active === 'string' && own(cat.setByKey, r.active) ? r.active : null;
         // keep — выбранный набор, которого сейчас нет в каталоге: не теряем выбор, вернётся набор — вернётся и выбор
         var keep = typeof r.active === 'string' && !active ? r.active : null;
-        return { goal: cleanGoal(r.goal), active: active, keepActive: keep, mixed: mixed, rem: cleanRem(r.rem), lost: cleanLost(r.lost) };
+        return { goal: cleanGoal(r.goal), active: active, keepActive: keep, mixed: mixed, rem: cleanRem(r.rem), lost: cleanLost(r.lost), labels: cleanLabels(r.labels) };
       },
       saveSettings: function (s) {
-        var o = { v: 1, goal: s.goal, active: s.active || s.keepActive || null, mixed: s.mixed, rem: s.rem };
+        var o = { v: 1, goal: s.goal, active: s.active || s.keepActive || null, mixed: s.mixed, rem: s.rem, labels: s.labels };
         if (s.lost) o.lost = s.lost;
         put('settings:' + L, o);
       },
@@ -1794,11 +1806,19 @@
     // ===================== Сценарий =====================
     function chipLabel(setKey, id) {
       var c = cat.byKey[setKey + '/' + id];
-      return c ? words(c).meaning : id;
+      return c ? answerText(settings.labels.scn, c.card.name, words(c).meaning) : id;
     }
     function chipFull(setKey, id) {
       var c = cat.byKey[setKey + '/' + id];
-      return c ? words(c).meaning + ' (' + c.card.name + ')' : id;
+      return c ? answerText(settings.labels.scn, c.card.name, words(c).meaning, true) : id;
+    }
+    // Подсказка под ответами: какие сейчас и где сменить (⋯ → «Занятия»)
+    function labelsHint(mode) {
+      var L = U.labels, p = h('p', 'tr-ans-hint');
+      if (!L) return null;
+      p.appendChild(icon(I_SWAP, 14));
+      p.appendChild(h('span', '', mode === 'pali' ? L.hint_pali : L.hint_ru));
+      return p;
     }
 
     function showScenario(it) {
@@ -1843,9 +1863,9 @@
         check.disabled = true;
         entry.cards.forEach(function (c) {
           var id = c.card.id;
-          var ch = btn('tr-pick', words(c).meaning);
+          var ch = btn('tr-pick', chipLabel(a.setKey, id));
           ch.setAttribute('aria-pressed', 'false');
-          ch.setAttribute('aria-label', words(c).meaning + ', ' + c.card.name);
+          ch.setAttribute('aria-label', answerText(settings.labels.scn, c.card.name, words(c).meaning) + ', ' + answerText(settings.labels.scn === 'pali' ? 'ru' : 'pali', c.card.name, words(c).meaning));
           ch.addEventListener('click', function () {
             var i = chosen.indexOf(id);
             if (a.multi) { if (i === -1) chosen.push(id); else chosen.splice(i, 1); }
@@ -1860,6 +1880,8 @@
           chips.appendChild(ch);
         });
         fs.appendChild(chips);
+        var sh = labelsHint(settings.labels.scn);
+        if (sh) fs.appendChild(sh);
         b.appendChild(fs);
         var shownAt = Date.now();
         check.addEventListener('click', function () {
@@ -2071,12 +2093,12 @@
           var fs = h('fieldset', 'tr-panel tr-bell-q');
           fs.appendChild(h('legend', 'tr-bell-legend', x.q));
           var chips = h('div', 'tr-chips');
-          var opts = x.entry.cards.map(function (c) { return { id: c.card.id, label: words(c).meaning, name: c.card.name }; });
+          var opts = x.entry.cards.map(function (c) { return { id: c.card.id, label: answerText(settings.labels.bell, c.card.name, words(c).meaning), other: answerText(settings.labels.bell === 'pali' ? 'ru' : 'pali', c.card.name, words(c).meaning) }; });
           opts.push({ id: '?', label: B.unsure, unsure: true });
           opts.forEach(function (o) {
             var ch = btn('tr-pick' + (o.unsure ? ' tr-pick-unsure' : ''), o.label);
             ch.setAttribute('aria-pressed', 'false');
-            if (o.name) ch.setAttribute('aria-label', o.label + ', ' + o.name);
+            if (o.other) ch.setAttribute('aria-label', o.label + ', ' + o.other);
             ch.addEventListener('click', function () {
               answers[x.setKey] = answers[x.setKey] === o.id ? undefined : o.id;
               if (answers[x.setKey] === undefined) delete answers[x.setKey];
@@ -2093,6 +2115,8 @@
           fs.appendChild(chips);
           b.appendChild(fs);
         });
+        var bh = labelsHint(settings.labels.bell);
+        if (bh) b.appendChild(bh);
         var row = h('div', 'tr-actions tr-actions-2');
         var skip = btn('tr-btn tr-btn-sec', B.skip);
         skip.addEventListener('click', function () { showToday(); });
@@ -2137,7 +2161,7 @@
             var counts = sum.q[x.setKey];
             if (!counts) return;
             var v = bellView(counts), many = sum.total >= BELL_MIN;
-            var label = function (k) { var c = cat.byKey[x.setKey + '/' + k]; return k === '?' ? B.unsure : c ? words(c).meaning : k; };
+            var label = function (k) { var c = cat.byKey[x.setKey + '/' + k]; return k === '?' ? B.unsure : c ? answerText(settings.labels.bell, c.card.name, words(c).meaning) : k; };
             var box = h('div', 'tr-panel tr-bq tr-bq-' + (qi % 3));
             box.appendChild(h('div', 'tr-bq-q', x.q));
             if (many && v.top.length === 1) {
@@ -2251,6 +2275,34 @@
     }
 
     // ===================== Занятия (настройки) =====================
+    // «Варианты ответов»: сценарии и колокольчик — на пали или по-русски
+    function labelsPanel() {
+      var L = U.labels, p = h('div', 'tr-panel tr-labels');
+      p.appendChild(h('div', 'tr-panel-title', L.title));
+      p.appendChild(h('p', 'tr-note', L.note));
+      [['scn', L.scn, ['pali', 'ru']], ['bell', L.bell, ['ru', 'pali']]].forEach(function (r) {
+        var key = r[0];
+        p.appendChild(h('div', 'tr-label', r[1]));
+        var g = h('div', 'tr-goals tr-goals-2');
+        g.setAttribute('role', 'radiogroup');
+        g.setAttribute('aria-label', r[1]);
+        r[2].forEach(function (m) {
+          var on = settings.labels[key] === m;
+          var o = btn('tr-goal-opt' + (on ? ' tr-goal-on' : ''), m === 'pali' ? L.pali : L.ru);
+          o.setAttribute('role', 'radio');
+          o.setAttribute('aria-checked', on ? 'true' : 'false');
+          o.addEventListener('click', function () {
+            if (settings.labels[key] === m) return;
+            settings.labels[key] = m; db.saveSettings(settings);
+            showSettings();
+            toast(fill(L.saved, { what: r[1], how: m === 'pali' ? L.pali : L.ru }));
+          });
+          g.appendChild(o);
+        });
+        p.appendChild(g);
+      });
+      return p;
+    }
     function showSettings(remMessage) {
       var Sx = U.settings;
       setScreen('settings', function (b) {
@@ -2285,6 +2337,7 @@
         });
         p.appendChild(grid);
         b.appendChild(p);
+        if (U.labels) b.appendChild(labelsPanel());
         remPanels(b, remMessage);
         if (U.help) b.appendChild(helpTile());
         if (tester) b.appendChild(testerPanel());

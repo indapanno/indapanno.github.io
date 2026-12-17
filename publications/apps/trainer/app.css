@@ -298,6 +298,9 @@
 
 /* --- Напоминания (экран «Занятия») --- */
 .app-trainer .tr-goals-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app-trainer .tr-goals-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-trainer .tr-ans-hint { display: flex; align-items: center; gap: 6px; width: 100%; margin: 12px 0 0; font-size: 13px; line-height: 1.35; color: var(--tr-tx2); }
+.app-trainer .tr-ans-hint svg { flex: none; }
 .app-trainer .tr-rem-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .app-trainer .tr-switch {
   flex: none; min-width: 72px; min-height: 44px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--tr-bd);

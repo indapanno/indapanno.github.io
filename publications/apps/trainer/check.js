@@ -33,6 +33,7 @@ const UI = {
   'view.next': ['{date}'], 'view.repeat': [], 'view.edit': [], 'view.restore': [], 'view.restore_file': [],
   'own.title': [], 'own.note': [], 'own.meaning_label': [], 'own.cloud_label': [], 'own.word_aria': ['{n}'], 'own.add_word': [], 'own.remove_word': [],
   'own.save': [], 'own.cancel': [], 'own.err_meaning': [], 'own.err_cloud': [], 'own.saved': [], 'own.restored': [],
+  'labels.title': [], 'labels.note': [], 'labels.scn': [], 'labels.bell': [], 'labels.pali': [], 'labels.ru': [], 'labels.saved': ['{what}', '{how}'], 'labels.hint_pali': [], 'labels.hint_ru': [],
   'settings.title': [], 'settings.goal_title': [], 'settings.goal_note': [], 'settings.goal_opt': ['{n}'], 'settings.saved': ['{n}'],
   'my.coll': [], 'my.title': [], 'my.none': [], 'my.upload_title': [], 'my.upload_note': [], 'my.choose': [], 'my.sample': [], 'my.sample_file': [],
   'my.loaded': ['{name}', '{n}', '{c}'], 'my.replaced': ['{name}'], 'my.copied': ['{name}'], 'my.replace_title': ['{name}'], 'my.replace_text': [], 'my.replace_ok': [],
