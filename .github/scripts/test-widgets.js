@@ -86,7 +86,22 @@ check('запуск приложений: js/app-launcher.js существуе�
 if (ljs !== null) {
   const syn = spawnSync(process.execPath, ['--check', path.join(ROOT, LJS)], { encoding: 'utf8' });
   check('app-launcher.js: синтаксис корректен (node --check)', syn.status === 0, (syn.stderr || '').split('\n')[0]);
-  check('app-launcher.js: без сети и исполнения строк', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\beval\s*\(|new Function|document\.write|\bimport\s*\(/.test(ljs));
+  // Сеть — только в блоке ASSET-BEGIN … ASSET-END (ctx.asset: свой сайт, папка /publications/apps/<имя>/)
+  const assetBlock = (ljs.match(/\/\/ ASSET-BEGIN([\s\S]*?)\/\/ ASSET-END/) || [])[1] || '';
+  const ljsRest = ljs.replace(/\/\/ ASSET-BEGIN[\s\S]*?\/\/ ASSET-END/, '');
+  check('app-launcher.js: без сети и исполнения строк (кроме ctx.asset)', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\beval\s*\(|new Function|document\.write|\bimport\s*\(/.test(ljsRest));
+  check('app-launcher.js: ctx.asset — один fetch, только /publications/apps/<имя>/, путь по шаблону без «..»',
+    (assetBlock.match(/\bfetch\s*\(/g) || []).length === 1 && assetBlock.includes("'/publications/apps/' + name + '/' + path") &&
+    assetBlock.includes('ASSET_RE.test(path)') && !/XMLHttpRequest|WebSocket|https?:\/\//.test(assetBlock) && assetBlock.includes("credentials: 'same-origin'"));
+  {
+    const m = assetBlock.match(/var ASSET_RE = (\/.*\/);/);
+    let re = null;
+    try { re = m ? new RegExp(m[1].slice(1, -1)) : null; } catch (e) { re = null; }
+    const good = ['1.mp3', 'audio/yakkhe-bhante/1.mp3', 'a_b-c/d.json'];
+    const bad = ['../x.mp3', '/abs.mp3', 'a/../b.mp3', 'https://x.y/a.mp3', 'a//b.mp3', 'A.mp3', 'a.mp3?x', 'noext'];
+    check('app-launcher.js: шаблон пути ctx.asset пропускает свои файлы и не пропускает чужие',
+      !!re && good.every(x => re.test(x)) && bad.every(x => !re.test(x)), re ? bad.filter(x => re.test(x)).concat(good.filter(x => !re.test(x))).join(', ') : 'нет ASSET_RE');
+  }
   check('app-launcher.js: разметку строит через createElement (нет innerHTML)', !/innerHTML|insertAdjacentHTML|outerHTML/.test(ljs));
 }
 const l = ljs || '';
@@ -97,6 +112,10 @@ check('app-launcher.js: «Назад» закрывает окно (pushState и
 check('app-launcher.js: хранилище с приставкой terms-app: и try/catch', l.includes("'terms-app:'") && /try\s*\{[\s\S]*localStorage[\s\S]*\}\s*catch/.test(l));
 check('app-launcher.js: контекст приложения (lang, data, storage, close, track, reportError, reducedMotion, rereadArticle)',
   ['lang:', 'data:', 'storage:', 'ctx.close', 'ctx.track', 'ctx.reportError', 'reducedMotion:', 'ctx.rereadArticle'].every(k => l.includes(k)));
+check('app-launcher.js: ctx.files — IndexedDB terms-app-files, ключи <имя>:<ключ>, get/set/remove/list/persist',
+  l.includes('files: makeFiles(name)') && l.includes("indexedDB.open('terms-app-files', 1)") && l.includes("var prefix = name + ':'") &&
+  ['get:', 'set:', 'remove:', 'list:', 'persist:'].every(k => l.slice(l.indexOf('function makeFiles')).includes(k)) && l.includes('FILE_KEY_RE.test(k)'));
+check('app-launcher.js: ctx.asset передаётся приложению', l.includes('asset: function (path) { return loadAsset(name,'));
 check('app-launcher.js: события GoatCounter app/<имя>/<событие>, запуск — launch', l.includes("'app/' + name + '/' + event") && l.includes("track(name, 'launch')"));
 check('app-launcher.js: монтирование в try/catch, экран ошибки своими силами', /try\s*\{\s*current\.instance\s*=\s*def\.mount/.test(l) && l.includes('showError'));
 check('app-launcher.js: тексты ошибки и частного режима на двух языках', l.includes('Не удалось открыть тренажёр') && l.includes('เปิดแบบฝึกไม่สำเร็จ') && l.includes('Прогресс не сохранится') && l.includes('max.ru/channel_buddhism') && l.includes('line.me/ti/g2/'));

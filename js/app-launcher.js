@@ -11,6 +11,8 @@
 // (так ведут уведомления: #app-trainer/bell); экран приходит приложению в ctx.route, а если окно
 // уже открыто — в instance.route(экран). Метка тут же убирается из адреса.
 // ctx.push() — подписка на уведомления сайта (window.SitePush из js/push.js) или null.
+// ctx.asset(путь) — файл из папки самого приложения по запросу (Promise<ArrayBuffer>), например аудио плеера.
+// ctx.files — файлы читателя в IndexedDB (база terms-app-files, ключи <имя>:<ключ>): get/set/remove/list/persist.
 // Плавающая кнопка: после первого экрана статьи справа внизу — быстрый путь к приложению (см. «Плавающая кнопка»).
 (function () {
   'use strict';
@@ -99,6 +101,86 @@
     };
   }
 
+  // ASSET-BEGIN
+  // --- Файлы приложения по запросу: ctx.asset('audio/yakkhe-bhante/1.mp3') → Promise<ArrayBuffer> ---
+  // Единственное место, где launcher ходит в сеть: только свой сайт и только папка /publications/apps/<имя>/.
+  // Путь — строчные латинские буквы, цифры, «_» и «-», папки через «/», расширение после точки; без «..» и адресов.
+  var ASSET_RE = /^(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
+  function loadAsset(name, version, path) {
+    if (typeof path !== 'string' || !ASSET_RE.test(path)) return Promise.reject(new Error('недопустимый путь файла приложения: ' + String(path).slice(0, 80)));
+    if (typeof window.fetch !== 'function') return Promise.reject(new Error('браузер не умеет загружать файлы'));
+    var url = '/publications/apps/' + name + '/' + path + (version ? '?v=' + encodeURIComponent(version) : '');
+    return window.fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('файл приложения не загрузился (' + r.status + '): ' + path);
+      return r.arrayBuffer();
+    });
+  }
+  // ASSET-END
+
+  // --- Файлы читателя: IndexedDB, база terms-app-files, хранилище files, ключи <имя>:<ключ> ---
+  // Для того, что не помещается в localStorage (аудио своих молитв). Значения — Blob или JSON-совместимые данные.
+  var idbOpen = null;
+  function idb() {
+    if (idbOpen) return idbOpen;
+    idbOpen = new Promise(function (resolve, reject) {
+      try {
+        if (!window.indexedDB) { reject(new Error('браузер не хранит файлы (нет IndexedDB)')); return; }
+        var req = window.indexedDB.open('terms-app-files', 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore('files'); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('хранилище файлов не открылось')); };
+        req.onblocked = function () { reject(new Error('хранилище файлов занято другой вкладкой')); };
+      } catch (e) { reject(e); }
+    });
+    idbOpen.catch(function () { idbOpen = null; });
+    return idbOpen;
+  }
+  function idbDo(mode, fn) {
+    return idb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx, req;
+        try { tx = db.transaction('files', mode); req = fn(tx.objectStore('files')); } catch (e) { reject(e); return; }
+        tx.oncomplete = function () { resolve(req ? req.result : undefined); };
+        tx.onerror = function () { reject(tx.error || new Error('хранилище файлов: ошибка')); };
+        tx.onabort = function () { reject(tx.error || new Error('хранилище файлов: запись прервана (нет места?)')); };
+      });
+    });
+  }
+  var FILE_KEY_RE = /^[A-Za-z0-9_.:\/-]{1,200}$/;
+  function makeFiles(name) {
+    var prefix = name + ':';
+    function key(k) {
+      if (typeof k !== 'string' || !FILE_KEY_RE.test(k)) throw new Error('недопустимый ключ файла: ' + String(k).slice(0, 80));
+      return prefix + k;
+    }
+    function safe(fn) { try { return fn(); } catch (e) { return Promise.reject(e); } }
+    return {
+      available: !!window.indexedDB,
+      get: function (k) {
+        return safe(function () { var kk = key(k); return idbDo('readonly', function (st) { return st.get(kk); }); })
+          .then(function (v) { return v === undefined ? null : v; });
+      },
+      set: function (k, value) {
+        return safe(function () { var kk = key(k); return idbDo('readwrite', function (st) { return st.put(value, kk); }); })
+          .then(function () { return true; });
+      },
+      remove: function (k) {
+        return safe(function () { var kk = key(k); return idbDo('readwrite', function (st) { return st['delete'](kk); }); })
+          .then(function () { return true; });
+      },
+      list: function () {
+        return idbDo('readonly', function (st) { return st.getAllKeys(window.IDBKeyRange.bound(prefix, prefix + '\uffff')); })
+          .then(function (keys) { return (keys || []).map(function (x) { return String(x).slice(prefix.length); }); });
+      },
+      // Просьба к браузеру не стирать данные сайта при нехватке места; ответ — true/false
+      persist: function () {
+        try {
+          return navigator.storage && typeof navigator.storage.persist === 'function' ? navigator.storage.persist() : Promise.resolve(false);
+        } catch (e) { return Promise.resolve(false); }
+      }
+    };
+  }
+
   // --- Счётчик: события GoatCounter app/<имя>/<событие>; сбой ни на что не влияет ---
   function track(name, event) {
     try {
@@ -137,6 +219,8 @@
       data: dataOf(name),
       version: card.getAttribute('data-app-version') || '',
       storage: makeStorage(name),
+      files: makeFiles(name),
+      asset: function (path) { return loadAsset(name, card.getAttribute('data-app-version') || '', path); },
       num: function (n) { return num(n, lang); },
       push: function () { return window.SitePush || null; },
       reducedMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
