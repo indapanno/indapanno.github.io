@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Тест плеера</title>
+<style>
+body { font: 17px/1.45 -apple-system, system-ui, sans-serif; margin: 0; padding: 16px; background: #111; color: #eee; }
+h1 { font-size: 22px; margin: 0 0 12px; }
+ol { padding-left: 22px; margin: 8px 0 12px; }
+button, select { font: inherit; min-height: 48px; padding: 0 16px; margin: 6px 6px 6px 0; border-radius: 10px; border: 1px solid #555; background: #222; color: #eee; }
+button:disabled { opacity: .4; }
+.st { font-size: 20px; margin: 12px 0; }
+#log { white-space: pre-wrap; font: 13px/1.4 ui-monospace, Menlo, monospace; background: #000; padding: 10px; border-radius: 8px; margin-top: 12px; min-height: 40px; }
+</style>
+</head>
+<body>
+<h1>Тест: звук при заблокированном экране</h1>
+<ol>
+  <li>Нажмите «Вариант А» и сразу заблокируйте экран.</li>
+  <li>Слушайте около 5 минут: фраза, сигнал, фраза с паузой, сигнал, фраза с паузой, сигнал, тишина, сигнал.</li>
+  <li>Разблокируйте и сделайте снимок экрана журнала.</li>
+  <li>То же самое с «Вариантом Б».</li>
+</ol>
+<p>Часть цикла: <select id="len"><option value="1" selected>1 минута</option><option value="2">2 минуты</option></select></p>
+<button id="a" disabled>Вариант А</button><button id="b" disabled>Вариант Б</button><button id="stop">Стоп</button><button id="clr">Очистить журнал</button>
+<div class="st" id="st">Загрузка звука…</div>
+<div id="log"></div>
+<script>
+(function () {
+  'use strict';
+  var SRC = '/lab/player-test/1.mp3';
+  var LOGKEY = 'player-test-log';
+  var audio = new Audio();
+  audio.setAttribute('playsinline', '');
+  var logEl = document.getElementById('log');
+  var stEl = document.getElementById('st');
+  var btnA = document.getElementById('a');
+  var btnB = document.getElementById('b');
+
+  var lines = [];
+  try { lines = JSON.parse(localStorage.getItem(LOGKEY) || '[]'); } catch (e) { lines = []; }
+  function render() { logEl.textContent = lines.join('\n'); }
+  function log(s) {
+    lines.push(new Date().toTimeString().slice(0, 8) + '  ' + s);
+    try { localStorage.setItem(LOGKEY, JSON.stringify(lines.slice(-300))); } catch (e) { /* ничего */ }
+    render();
+  }
+  render();
+
+  // --- звук ---
+  var pcm = null, rate = 48000;
+  function concat(arrs) {
+    var n = 0, p = 0, i;
+    for (i = 0; i < arrs.length; i++) n += arrs[i].length;
+    var o = new Float32Array(n);
+    for (i = 0; i < arrs.length; i++) { o.set(arrs[i], p); p += arrs[i].length; }
+    return o;
+  }
+  function silence(sec) { return new Float32Array(Math.round(sec * rate)); }
+  function bell() {
+    var n = Math.round(0.7 * rate), a = new Float32Array(n);
+    for (var i = 0; i < n; i++) { var t = i / rate; a[i] = 0.35 * Math.sin(2 * Math.PI * 880 * t) * Math.exp(-t * 5); }
+    return concat([a, silence(0.3)]);
+  }
+  function repeatTo(unit, sec) {
+    var n = Math.round(sec * rate), o = new Float32Array(n);
+    for (var p = 0; p < n; p += unit.length) o.set(unit.subarray(0, Math.min(unit.length, n - p)), p);
+    return o;
+  }
+  function wavUrl(f) {
+    var n = f.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    function s(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    s(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+
+  fetch(SRC).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ac = new AC();
+    return new Promise(function (res, rej) { ac.decodeAudioData(buf, res, rej); }).then(function (b) {
+      rate = b.sampleRate;
+      pcm = new Float32Array(b.getChannelData(0));
+      if (ac.close) ac.close();
+      stEl.textContent = 'Готово. Фраза ' + (pcm.length / rate).toFixed(1) + ' с.';
+      btnA.disabled = false; btnB.disabled = false;
+    });
+  }).catch(function (e) { stEl.textContent = 'Ошибка загрузки звука'; log('ошибка загрузки: ' + e); });
+
+  function units() {
+    var withPause = concat([pcm, silence(pcm.length / rate)]);
+    return [pcm, withPause, withPause, silence(1)];
+  }
+  var NAMES = ['1: без паузы', '2: с паузой', '3: с паузой', '4: тишина'];
+
+  // --- общее ---
+  var run = null, tickTimer = null, lastTick = 0, maxGap = 0;
+  function mediaSession(title) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: title, artist: 'Тест плеера' });
+      navigator.mediaSession.setActionHandler('pause', function () { audio.pause(); });
+      navigator.mediaSession.setActionHandler('play', function () { audio.play(); });
+    } catch (e) { /* ничего */ }
+  }
+  var switching = false;
+  function play(url, loop) {
+    switching = true;
+    audio.loop = !!loop;
+    audio.src = url;
+    var p = audio.play();
+    if (p && p.then) p.then(function () { switching = false; }, function (e) { switching = false; log('play() отказ: ' + e.name); });
+    else switching = false;
+  }
+  function since() { return Math.round((Date.now() - run.t0) / 1000); }
+  function setPart(k) {
+    run.part = k;
+    var expect = k * (run.len + 1); // сигнал между частями — 1 с
+    var txt = k < 4 ? 'часть ' + NAMES[k] : 'цикл завершён';
+    log(run.v + ': ' + txt + ' — через ' + since() + ' с (ожидалось ' + expect + ')' + (document.hidden ? ' [экран скрыт]' : ''));
+    stEl.textContent = run.v + ' · ' + txt;
+    mediaSession(run.v + ' · ' + txt);
+  }
+  function stop(reason) {
+    if (tickTimer) clearInterval(tickTimer);
+    tickTimer = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    if (run && reason) log(run.v + ': ' + reason);
+    run = null;
+  }
+  function startTicks() {
+    lastTick = Date.now(); maxGap = 0;
+    tickTimer = setInterval(function () {
+      var now = Date.now();
+      maxGap = Math.max(maxGap, now - lastTick);
+      lastTick = now;
+      if (run && run.tick) run.tick();
+    }, 1000);
+  }
+
+  // --- Вариант А: короткий звук по кругу, части переключает таймер JS ---
+  btnA.addEventListener('click', function () {
+    stop();
+    var len = Number(document.getElementById('len').value) * 60;
+    var u = units();
+    var urls = u.map(function (x) { return wavUrl(x); });
+    var bellUrl = wavUrl(bell());
+    run = { v: 'А', len: len, t0: Date.now(), part: 0, inBell: false };
+    var r = run;
+    function goPart(k) {
+      setPart(k);
+      if (k >= 4) { play(bellUrl, false); audio.onended = function () { audio.onended = null; stop(); }; return; }
+      r.partStart = Date.now();
+      play(urls[k], true);
+    }
+    r.tick = function () {
+      if (r.inBell || r.part >= 4) return;
+      if (Date.now() - r.partStart >= len * 1000) {
+        r.inBell = true;
+        play(bellUrl, false);
+        audio.onended = function () { audio.onended = null; r.inBell = false; goPart(r.part + 1); };
+      }
+    };
+    audio.ontimeupdate = function () { if (run === r) r.tick(); };
+    log('А: старт, часть ' + (len / 60) + ' мин');
+    startTicks();
+    goPart(0);
+  });
+
+  // --- Вариант Б: каждая часть — готовый файл на всю длину, следующий по событию ended ---
+  btnB.addEventListener('click', function () {
+    stop();
+    var len = Number(document.getElementById('len').value) * 60;
+    var u = units();
+    var b = bell();
+    var urls = u.map(function (x, i) { return wavUrl(i === 0 ? repeatTo(x, len) : concat([b, repeatTo(x, len)])); });
+    urls.push(wavUrl(b));
+    run = { v: 'Б', len: len, t0: Date.now(), part: 0 };
+    var r = run;
+    audio.ontimeupdate = null;
+    function goPart(k) {
+      setPart(k);
+      play(urls[k], false);
+      audio.onended = function () {
+        if (run !== r) return;
+        if (k >= 4) { stop(); return; }
+        goPart(k + 1);
+      };
+    }
+    log('Б: старт, часть ' + (len / 60) + ' мин');
+    startTicks();
+    goPart(0);
+  });
+
+  document.getElementById('stop').addEventListener('click', function () { stop('остановлено вручную'); });
+  document.getElementById('clr').addEventListener('click', function () { lines = []; try { localStorage.removeItem(LOGKEY); } catch (e) { /* ничего */ } render(); });
+  audio.addEventListener('pause', function () { if (run && !audio.ended && !switching) log(run.v + ': пауза (система или пользователь)'); });
+  audio.addEventListener('error', function () { log('ошибка аудио: ' + (audio.error && audio.error.code)); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { if (run) log((run.v) + ': экран скрыт'); }
+    else if (run) log(run.v + ': экран снова виден; самый долгий перерыв таймера ' + Math.round(maxGap / 1000) + ' с');
+  });
+})();
+</script>
+</body>
+</html>
