@@ -196,6 +196,16 @@
     }
     function rel(e) { var r = stage.getBoundingClientRect(); return { x: e.clientX - r.left - W / 2, y: e.clientY - r.top - H / 2 }; }
 
+    // Тема сайта сменилась при открытом окне: рисунок другой темы подменяется на месте, увеличение не сбрасывается
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        if (!cur || !dlg.open) return;
+        requestAnimationFrame(function () {
+          if (cur) loadImage(cur);
+        });
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+
     function open(f, btn) {
       cur = f; opener = btn;
       sc = 1; tx = 0; ty = 0;

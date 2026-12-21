@@ -485,5 +485,23 @@ check('сводка колокольчика: считает за период, 
     && !/tr-insight/.test(css + src) && /'tr-panel tr-bq tr-bq-' \+ \(qi % 3\)/.test(src));
 }
 
+// Раунд 5 (21.12.2026): справка о наборе на обороте, порядок «Занятий», ссылка в «Помощи», отмена отметки, счёт очереди
+{
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), css = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('оборот: внизу под линией — название набора и «чьи слова»',
+    /var foot = h\('div', 'tr-card-foot'\);\s*foot\.appendChild\(h\('div', 'tr-card-set', c\.setObj\.title\)\);/.test(src) && /\.tr-card-foot \{[^}]*margin-top: auto;[^}]*border-top: 1px solid/.test(css));
+  const sp = src.slice(src.indexOf('function showSettings'), src.indexOf('function showSettings') + 3000);
+  check('«Занятия»: цель → напоминания → варианты ответов → помощь',
+    sp.indexOf('remPanels(b, remMessage)') > 0 && sp.indexOf('remPanels(b, remMessage)') < sp.indexOf('labelsPanel()') && sp.indexOf('labelsPanel()') < sp.indexOf('helpTile()'));
+  check('напоминания: о занятии выше колокольчика', /b\.appendChild\(p2\);\s*b\.appendChild\(p1\);/.test(src));
+  check('«Помощь»: название канала — текстом, ссылка только на кнопке', !/tx\.appendChild\(extLink/.test(src) && /tx\.appendChild\(document\.createTextNode\(Hp\.link/.test(src));
+  check('очередь: повторы после «Не помню» считаются отдельно', /if \(sess\.items\[j\]\.practice\) k\+\+; else n\+\+;/.test(src) && /'tr-queue', queueText\(\)/.test(src));
+  check('отмена: снимок до отметки, восстановление карточки, счётчиков дня (без слияния) и очереди',
+    /JSON\.parse\(JSON\.stringify\(srs\[it\.key\]\)\)/.test(src) && /sess\.items\.length = snap\.len;/.test(src) && /db\.saveDay\(day, true\);\s*\/\/ без слияния/.test(src) && /UNDO_MS = 5000/.test(src));
+  check('отмена: плашка ставится после смены экрана (setScreen убирает плашки)', /showItem\(\);\s*\/\/ Плашка после смены экрана[\s\S]{0,200}?undoToast\(/.test(src));
+  check('отмена: кнопка в плашке нажимается', /\.tr-toast-undo \{ pointer-events: auto;/.test(css));
+  check('занятие через полночь: очередь дня пересобирается, повторы остаются', /if \(sess\.day !== today\)[\s\S]{0,400}?sessionOrder\(queueNow\(\)\), rep\)/.test(src));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

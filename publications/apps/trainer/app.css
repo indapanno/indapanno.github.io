@@ -199,6 +199,8 @@
 .app-trainer .tr-example { align-self: stretch; padding: 10px 12px; border-radius: 10px; background: var(--tr-hl); text-align: left; }
 .app-trainer .tr-example p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
 .app-trainer .tr-src { margin-top: auto; font-size: 12px; color: var(--tr-tx2); }
+.app-trainer .tr-card-foot { margin-top: auto; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 14px; border-top: 1px solid var(--tr-bd); text-align: center; }
+.app-trainer .tr-card-foot .tr-src { margin-top: 0; }
 .app-trainer .tr-src-own { color: var(--tr-ink); }
 
 /* --- Итоги --- */
@@ -429,6 +431,10 @@
 }
 .app-trainer .tr-toast-anim { animation: app-trainer-toast 2.6s ease both; }
 .app-trainer .tr-toast-long { animation-duration: 4s; border-radius: 14px; }
+/* Плашка «Отменить» после отметки: кнопка в плашке нажимается, 5 с */
+.app-trainer .tr-toast-undo { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 16px; }
+.app-trainer .tr-toast-anim-undo { animation-duration: 5s; }
+.app-trainer .tr-toast-btn { min-height: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--tr-ink); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @keyframes app-trainer-toast {
   0% { opacity: 0; transform: translate(-50%, 8px); }
   10%, 85% { opacity: 1; transform: translate(-50%, 0); }

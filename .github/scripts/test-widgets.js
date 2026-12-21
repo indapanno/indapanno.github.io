@@ -228,5 +228,24 @@ function rulesWithMedia(css) {
   check(cf + ': подсветка кнопок окна при наведении — только внутри @media (hover: hover)', loose.length === 0 && rulesWithMedia(gc).some(r => btns.some(b => r.sel.includes(b + ':hover'))), loose.join(' | '));
 });
 
+// Системная тема сменилась сама, пока окно открыто (21.12.2026): окно приложения и картинки в окнах просмотра
+// перекрашиваются вместе с сайтом — иначе плашки тренажёра оставались тёмными с тёмным текстом
+{
+  const lj = read('js/app-launcher.js') || '', lc = read('css/app-launcher.css') || '', tj = read('js/theme.js') || '';
+  check('app-launcher.js: следит за data-theme на <html> и переписывает data-app-theme открытого окна',
+    /new MutationObserver\(syncAppTheme\)\.observe\(document\.documentElement,\s*\{\s*attributes:\s*true,\s*attributeFilter:\s*\['data-theme'\]/.test(lj)
+    && /function syncAppTheme\(\)[\s\S]{0,300}?setAttribute\('data-app-theme', t\)/.test(lj));
+  check('theme.js: при возврате на страницу (pageshow, visibilitychange) системная тема сверяется заново',
+    /addEventListener\('pageshow', recheck\)/.test(tj) && /visibilitychange[\s\S]{0,120}?recheck\(\)/.test(tj));
+  ['js/gallery.js', 'js/figure-zoom.js'].forEach(f => check(f + ': при смене темы в открытом окне картинка подменяется на месте',
+    /new MutationObserver\([\s\S]{0,400}?\.observe\(document\.documentElement,\s*\{\s*attributes:\s*true,\s*attributeFilter:\s*\['data-theme'\]/.test(read(f) || '')));
+  // Щипок в окне любого приложения не увеличивает экран (раньше — только в тренажёре различения)
+  check('app-launcher: окно приложения не увеличивается щипком (touch-action у .app-dialog + gesturestart/gesturechange)',
+    rulesWithMedia(lc).some(r => r.sel === '.app-dialog') && /\.app-dialog\s*\{[^}]*touch-action:\s*pan-x pan-y/.test(lc)
+    && /dlg\.addEventListener\('gesturestart', noGesture, \{ passive: false \}\)/.test(lj) && /dlg\.addEventListener\('gesturechange', noGesture, \{ passive: false \}\)/.test(lj)
+    && /function noGesture\(e\) \{ if \(e\.cancelable\) e\.preventDefault\(\); \}/.test(lj));
+  ['js/app-launcher.js', 'js/theme.js'].forEach(f => check(f + ': синтаксис (node --check)', spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' }).status === 0));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

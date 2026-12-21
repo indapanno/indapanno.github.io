@@ -74,6 +74,9 @@
   font-family: var(--font-body);
   overflow: hidden;
   overscroll-behavior: contain;
+  /* Окно приложения не увеличивается щипком и двойным касанием (Safari — ещё и gesturestart в app-launcher.js);
+     прокрутка и касания работают как обычно, статья по-прежнему увеличивается */
+  touch-action: pan-x pan-y;
 }
 
 .app-dialog[open] { display: flex; flex-direction: column; animation: app-launcher-in 0.18s ease-out; }

@@ -22,6 +22,7 @@
   var IDLE_BY_SCREEN = { front: 15000, answer: 15000, scn: 45000, scnres: 45000 };
   function countsTime(screenName) { return Object.prototype.hasOwnProperty.call(IDLE_BY_SCREEN, screenName); }
   function idleMs(screenName) { return countsTime(screenName) ? IDLE_BY_SCREEN[screenName] : 0; }
+  var UNDO_MS = 5000;   // сколько висит «Отменить» после отметки
   var PRACTICE_MAX = 3;                // «Не помню» в одном занятии — не больше трёх повторов карточки
   var USER_SETS_MAX = 20;              // своих наборов
   var FILE_MAX = 200 * 1024;           // файл своего набора и своих слов
@@ -1079,7 +1080,7 @@
       if (info.kind === 'new') day.ex = Math.max(day.ex, day.nw + info.n - NEW_PER_DAY);
       if (info.scn) day.xs = Math.max(day.xs, day.ns + info.scn - SCN_NEW_PER_DAY);
       db.saveDay(day);
-      startSession(sessionOrder(queueNow()));
+      startSession(sessionOrder(queueNow()), null, true);
     }
     // Кнопка продолжения: надпись и подпись — что именно будет
     function moreButton(info, cls) {
@@ -1195,7 +1196,7 @@
         var start = null, info = null;
         if (q.reviews.length || q.fresh.length || nScn) {
           start = btn('tr-btn tr-btn-pri', T.start);
-          start.addEventListener('click', function () { startSession(sessionOrder(queueNow())); });
+          start.addEventListener('click', function () { startSession(sessionOrder(queueNow()), null, true); });
           panel.appendChild(start);
         } else if ((info = moreInfo())) {
           panel.appendChild(h('div', 'tr-today-next', info.kind === 'ahead' ? T.ahead_title : T.more_title));
@@ -1551,8 +1552,12 @@
         ex.appendChild(h('p', '', c.card.example));
         card.appendChild(ex);
       }
+      // Внизу под линией — справка, не для запоминания: из какого набора карточка и чьи слова
+      var foot = h('div', 'tr-card-foot');
+      foot.appendChild(h('div', 'tr-card-set', c.setObj.title));
       var src = srcLabel(c, w);
-      if (src) card.appendChild(src);
+      if (src) foot.appendChild(src);
+      card.appendChild(foot);
       return card;
     }
 
@@ -1671,12 +1676,25 @@
     // ===================== Занятие =====================
     var sess = null;   // { items: [...], i, counts, onEnd }
 
-    function startSession(items, onEnd) {
+    // daily — очередь дня (с «Сегодня»): если занятие пережило полночь, остаток пересобирается по новому дню
+    function startSession(items, onEnd, daily) {
       if (!items.length) { showToday(); return; }
-      sess = { items: items, i: 0, counts: {}, onEnd: onEnd || null, rv: 0, nw: 0, sc: 0 };
+      sess = { items: items, i: 0, counts: {}, onEnd: onEnd || null, rv: 0, nw: 0, sc: 0, daily: !!daily, day: today };
       showItem();
     }
-    function sessionLeft() { return sess ? sess.items.length - sess.i : 0; }
+    // Сколько осталось: карточки и сценарии очереди отдельно от повторов после «Не помню» —
+    // первое число совпадает с «Сегодня», повторы на «Сегодня» не видны (21.12.2026)
+    function sessionLeft() {
+      var n = 0, k = 0;
+      if (sess) for (var j = sess.i; j < sess.items.length; j++) { if (sess.items[j].practice) k++; else n++; }
+      return { n: n, k: k };
+    }
+    function queueText() {
+      var x = sessionLeft(), S = U.session;
+      if (!x.k || !S.queue_rep) return fill(S.queue, { n: N(x.n + (S.queue_rep ? 0 : x.k)) });
+      var r = plural(x.k, U.forms.repeats || ['', '', ''], lang);
+      return x.n ? fill(S.queue_rep, { n: N(x.n), k: N(x.k), r: r }) : fill(S.queue_rep_only, { k: N(x.k), r: r });
+    }
     function endSession() {
       var cb = sess && sess.onEnd;
       saveAll(); sess = null;
@@ -1685,7 +1703,7 @@
 
     function sessionTop() {
       var close = roundBtn(I_X, U.aria.end_session, function () { endSession(); });
-      var mid = h('div', 'tr-queue', fill(U.session.queue, { n: N(sessionLeft()) }));
+      var mid = h('div', 'tr-queue', queueText());
       return topBar(close, mid, null);
     }
     function sideRow(side) {
@@ -1705,6 +1723,14 @@
 
     function showItem() {
       if (!sess) { showToday(); return; }
+      if (sess.day !== today) {
+        // Наступил новый день, а занятие открыто: очередь дня — заново, повторы «ещё раз» остаются в конце
+        if (sess.daily) {
+          var rep = sess.items.slice(sess.i).filter(function (x) { return x.practice; });
+          sess.items = sess.items.slice(0, sess.i).concat(sessionOrder(queueNow()), rep);
+        }
+        sess.day = today;
+      }
       if (sess.i >= sess.items.length) { if (sess.onEnd) endSession(); else showDone(); return; }
       var it = sess.items[sess.i];
       if (it.kind === 'scn') { showScenario(it); return; }
@@ -1775,6 +1801,10 @@
 
     function onAnswer(ok) {
       var it = sess.items[sess.i], c = cat.byKey[it.key];
+      var ck0 = it.key + '|' + it.side;
+      // Снимок до отметки — для «Отменить» (5 с, пока на экране следующая карточка)
+      var snap = { i: sess.i, len: sess.items.length, ck: ck0, cnt: sess.counts[ck0], nw: sess.nw, rv: sess.rv,
+        dnw: day.nw, drv: day.rv, rec: srs[it.key] ? JSON.parse(JSON.stringify(srs[it.key])) : null, practice: !!it.practice };
       var rec = {};
       if (srs[it.key]) { rec.f = srs[it.key].f; if (srs[it.key].r) rec.r = srs[it.key].r; }
       if (!it.practice) {
@@ -1786,12 +1816,12 @@
         day.rv++;
         db.saveDay(day);
       }
-      var ck = it.key + '|' + it.side;
+      var ck = ck0, again = false;
       if (!ok) {
         sess.counts[ck] = (sess.counts[ck] || 0) + 1;
         if (sess.counts[ck] <= PRACTICE_MAX) {
           sess.items.push({ key: it.key, side: it.side, practice: true });
-          toast(fill(U.session.again_later, { name: it.side === 'r' ? words(c).meaning : c.card.name }));
+          again = true;
         }
       } else if (it.fresh && settings.mixed[c.set] && !rec.r) {
         // «Вперемешку»: обратная сторона новой карточки — в этом же занятии
@@ -1801,6 +1831,39 @@
       checkGoal();
       if (goalPending) { goalPending = false; day.gs = true; db.saveDay(day); showGoal(); return; }
       showItem();
+      // Плашка после смены экрана (setScreen убирает плашки прошлого экрана)
+      var S = U.session;
+      if (sess && sess.i === snap.i + 1 && S.undo) {
+        undoToast(ok ? S.marked_ok : again ? S.marked_again : S.marked_no, function () { undoAnswer(snap, it); });
+      } else if (again) toast(fill(S.again_later, { name: it.side === 'r' ? words(c).meaning : c.card.name }));
+    }
+    function undoAnswer(snap, it) {
+      if (!sess || sess.i !== snap.i + 1) return;
+      sess.items.length = snap.len;
+      sess.i = snap.i;
+      if (snap.cnt === undefined) delete sess.counts[snap.ck]; else sess.counts[snap.ck] = snap.cnt;
+      sess.nw = snap.nw; sess.rv = snap.rv;
+      if (!snap.practice) {
+        if (snap.rec) srs[it.key] = snap.rec; else delete srs[it.key];
+        db.saveSrs(srs);
+        day.nw = snap.dnw; day.rv = snap.drv;
+        db.saveDay(day, true);   // без слияния: иначе слияние вернёт отменённую отметку в счётчики дня
+      }
+      showAnswer();
+      toast(U.session.undone);
+    }
+    // Плашка с кнопкой «Отменить»: над кнопками, 5 с; исчезает и при переходе на другой экран
+    function undoToast(text, fn) {
+      var old = wrap.querySelector('.tr-toast');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var t = h('div', 'tr-toast tr-toast-undo' + (RM ? '' : ' tr-toast-anim tr-toast-anim-undo'));
+      t.setAttribute('role', 'status');
+      t.appendChild(h('span', '', text));
+      var b = btn('tr-toast-btn', U.session.undo);
+      b.addEventListener('click', function () { if (t.parentNode) t.parentNode.removeChild(t); fn(); });
+      t.appendChild(b);
+      wrap.appendChild(t);
+      timers.push(setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, UNDO_MS));
     }
 
     // ===================== Сценарий =====================
@@ -2337,8 +2400,9 @@
         });
         p.appendChild(grid);
         b.appendChild(p);
-        if (U.labels) b.appendChild(labelsPanel());
+        // Порядок: цель → напоминание о занятии → колокольчик → варианты ответов → помощь
         remPanels(b, remMessage);
+        if (U.labels) b.appendChild(labelsPanel());
         if (U.help) b.appendChild(helpTile());
         if (tester) b.appendChild(testerPanel());
         return first;
@@ -2373,7 +2437,8 @@
         p.appendChild(h('div', 'tr-panel-title', Hp.who));
         var tx = h('p', 'tr-help-text'), parts = String(Hp.text).split('{link}');
         tx.appendChild(document.createTextNode(parts[0] || ''));
-        tx.appendChild(extLink('', Hp.link, Hp.url));
+        // Название канала — обычным текстом: ведёт туда кнопка ниже, вторая ссылка не нужна
+        tx.appendChild(document.createTextNode(Hp.link || ''));
         tx.appendChild(document.createTextNode(parts[1] || ''));
         p.appendChild(tx);
         var open = extLink('tr-btn tr-btn-pri tr-btn-link', Hp.open, Hp.url);
@@ -2612,7 +2677,6 @@
         w.appendChild(st2); controls.push(st2);
         p1.appendChild(w);
       }
-      b.appendChild(p1);
       // Напоминание о занятии
       var p2 = h('div', 'tr-panel');
       var hd2 = h('div', 'tr-rem-head');
@@ -2654,7 +2718,9 @@
           p2.appendChild(add); controls.push(add);
         } else p2.appendChild(h('p', 'tr-note tr-rem-max', R.max_times));
       }
+      // Порядок в «Занятиях»: напоминание о занятии, затем колокольчик (21.12.2026)
       b.appendChild(p2);
+      b.appendChild(p1);
       if (message) msg.say(message, true);
       b.appendChild(msg);
       b.appendChild(h('p', 'tr-note tr-small tr-center', R.foot));

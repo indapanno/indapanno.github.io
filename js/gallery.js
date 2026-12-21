@@ -248,6 +248,16 @@
       preload(i - 1);
     }
     function go(d) { if (!zoomed()) show(index + d); }
+    // Тема сайта сменилась при открытом окне: светлое/тёмное фото подменяется на месте, увеличение не сбрасывается
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        var a = items[index];
+        if (!dlg.open || !a || !a.getAttribute('data-dark')) return;
+        var t = thumbOf(a);
+        img.src = hrefOf(a);
+        miniImg.src = t ? (t.currentSrc || t.src) : img.src;
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
 
     function open(gallery, link) {
       items = Array.prototype.slice.call(gallery.querySelectorAll('.gallery-link'));

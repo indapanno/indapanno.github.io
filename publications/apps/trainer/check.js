@@ -15,9 +15,9 @@ const UI = {
   'today.more_title': [], 'today.more': [], 'today.more_new': ['{n}', '{w}', '{set}'], 'today.more_scn': ['{n}', '{s}'], 'today.more_note': [], 'today.other_set': [],
   'today.ahead_title': [], 'today.ahead': [], 'today.ahead_sub': ['{n}', '{c}'], 'today.ahead_note': [], 'today.new_sets': [], 'today.new_sets_line': [], 'today.my_line': [],
   'today.coll_line': ['{s}', '{n}', '{t}'],
-  'session.queue': ['{n}'], 'session.forward': [], 'session.reverse': [], 'session.side': ['{i}'], 'session.show_answer': [], 'session.show_name': [],
+  'session.queue': ['{n}'], 'session.queue_rep': ['{n}', '{k}', '{r}'], 'session.queue_rep_only': ['{k}', '{r}'], 'session.forward': [], 'session.reverse': [], 'session.side': ['{i}'], 'session.show_answer': [], 'session.show_name': [],
   'session.hint_forward': [], 'session.hint_reverse': [], 'session.ph_meaning': [], 'session.ph_cloud': [], 'session.ph_name': [], 'session.ph_sub': [],
-  'session.not_yet': [], 'session.remembered': [], 'session.next_tomorrow': [], 'session.next_in': ['{n}', '{d}'], 'session.again_later': ['{name}'],
+  'session.not_yet': [], 'session.remembered': [], 'session.next_tomorrow': [], 'session.next_in': ['{n}', '{d}'], 'session.again_later': ['{name}'], 'session.marked_ok': [], 'session.marked_no': [], 'session.marked_again': [], 'session.undo': [], 'session.undone': [],
   'session.src_monk': [], 'session.src_own': [], 'session.example': [], 'session.done_title': [], 'session.done_back': [], 'session.again_end': [],
   'session.sum_rv': ['{n}', '{c}'], 'session.sum_nw': ['{n}', '{w}'], 'session.sum_sc': ['{n}', '{s}'], 'session.done_goal': [], 'session.done_left': ['{n}', '{m}'],
   'goal.title': [], 'goal.minutes': [], 'goal.summary': ['{n}', '{c}'], 'goal.tomorrow': ['{n}', '{c}'], 'goal.streak': ['{n}', '{d}'], 'goal.phrase': [],
@@ -71,7 +71,7 @@ const UI = {
 };
 // Коды проблем своего набора (validateSet в app.js) — у каждого должен быть текст в ui.my.issues
 const ISSUES = ['object', 'id', 'title', 'level', 'order', 'empty', 'sources', 'groups', 'cards', 'card_id', 'dup', 'name', 'meaning', 'long', 'cloud', 'fields', 'group', 'count', 'scenario', 'other'];
-const FORMS = ['minutes', 'days', 'sets', 'cards', 'scenarios', 'new', 'new_acc'];
+const FORMS = ['minutes', 'days', 'sets', 'cards', 'scenarios', 'new', 'new_acc', 'repeats'];
 
 // Отпечаток набора: cyrb53 от JSON с ключами по алфавиту (тот же, что в app.js)
 function canonical(v) {

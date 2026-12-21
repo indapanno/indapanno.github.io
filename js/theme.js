@@ -53,6 +53,11 @@
       if (getSavedTheme() === 'system') applyTheme('system');
     });
   }
+  // Возврат на страницу (телефон сменил тему, пока сайт был в фоне): сверить тему ещё раз —
+  // событие change приходит не во всех браузерах и не в режиме «На экран Домой»
+  function recheck() { if (getSavedTheme() === 'system') applyTheme('system'); }
+  window.addEventListener('pageshow', recheck);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recheck(); });
 
   document.addEventListener('DOMContentLoaded', function () {
     // Новая разметка: группа кнопок #theme-switch с data-theme-value.

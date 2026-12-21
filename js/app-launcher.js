@@ -467,6 +467,19 @@
   document.addEventListener('pointerdown', function () { if (current && (!current.dlg.isConnected || !current.dlg.open)) reconcile(); }, true);
   window.addEventListener('focus', function () { if (current && !current.dlg.open) reconcile(); });
 
+  function noGesture(e) { if (e.cancelable) e.preventDefault(); }
+
+  // Тема сайта поменялась, пока окно открыто (системная тема телефона сменилась сама, или переключили вручную):
+  // окно приложения перекрашивается вместе с сайтом, иначе его собственные цвета остаются от прежней темы
+  function syncAppTheme() {
+    if (!current || !current.root) return;
+    var t = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    if (current.root.getAttribute('data-app-theme') !== t) current.root.setAttribute('data-app-theme', t);
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(syncAppTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
   function open(card, route) {
     if (current) reconcile();
     if (current) return;
@@ -485,6 +498,9 @@
     root.setAttribute('data-app-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
     dlg.appendChild(root);
     document.body.appendChild(dlg);
+    // Safari на iPhone: щипок в окне приложения не увеличивает экран (вместе с touch-action в app-launcher.css)
+    dlg.addEventListener('gesturestart', noGesture, { passive: false });
+    dlg.addEventListener('gesturechange', noGesture, { passive: false });
 
     current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, pushed: false, after: null, failed: false };
     fabToastClose();
