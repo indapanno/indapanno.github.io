@@ -537,7 +537,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, goalToday: goalToday, cleanLabels: cleanLabels, answerText: answerText, LABELS_DEFAULT: LABELS_DEFAULT, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, askPool: askPool, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, goalToday: goalToday, cleanLabels: cleanLabels, answerText: answerText, LABELS_DEFAULT: LABELS_DEFAULT, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, askPool: askPool, dmy: dmy, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
@@ -619,9 +619,10 @@
     var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
-  function dmy(ms) {
+  // Дата «дд.мм.гггг»; в тайском — год по буддийскому календарю (2026 → 2569)
+  function dmy(ms, lang) {
     var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + (d.getFullYear() + (lang === 'thai' ? 543 : 0));
   }
   // Скачать JSON файлом (как выгрузка своих слов в тренажёре 12 звеньев)
   function download(name, obj) {
@@ -1589,7 +1590,7 @@
           var s = rec[x[0]], row = h('div', 'tr-side-line');
           row.appendChild(h('i', 'tr-bar-' + sideState(s)));
           var txt = x[1] + ' — ' + U.map.card[sideState(s)];
-          if (s && s.d > today) txt += ' · ' + fill(U.view.next, { date: dmy(Date.now() + (s.d - today) * 864e5) });
+          if (s && s.d > today) txt += ' · ' + fill(U.view.next, { date: N(dmy(Date.now() + (s.d - today) * 864e5, lang)) });
           row.appendChild(h('span', '', txt));
           st.appendChild(row);
         });
@@ -2054,7 +2055,7 @@
       if (x.sc) parts.push(fill(S.sum_sc, { n: N(x.sc), s: plural(x.sc, U.forms.scenarios, lang) }));
       if (!parts.length) return '';
       var t = parts.join(', ');
-      return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+      return t.charAt(0).toUpperCase() + t.slice(1) + (typeof U.period === 'string' ? U.period : '.');   // в тайском точки нет
     }
     // Конец порции — не тупик: сразу можно заниматься дальше
     function showDone() {
@@ -2301,13 +2302,13 @@
     }
     function caseWhen(ms) {
       var C = U.cases, d = new Date(ms), now = new Date(), loc = lang === 'thai' ? 'th-TH' : 'ru-RU';
-      var hm = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      var hm = N(d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }));   // в тайском — тайские цифры
       var dd = dayNum(ms), td = dayNum(now.getTime());
       if (dd === td) return fill(C.today, { t: hm });
       if (dd === td - 1) return fill(C.yesterday, { t: hm });
       var o = { day: 'numeric', month: 'long' };
       if (d.getFullYear() !== now.getFullYear()) o.year = 'numeric';
-      return d.toLocaleDateString(loc, o);
+      return N(d.toLocaleDateString(loc, o));
     }
     function caseCut(text) {
       var s = String(text).replace(/\s+/g, ' ').trim(), w = s.split(' ');
@@ -2894,7 +2895,7 @@
         if (!err) { try { obj = JSON.parse(text); } catch (e) { obj = null; } }
         if (!obj || obj.app !== 'trainer' || obj.kind !== 'backup' || obj.lang !== lang || !obj.data || typeof obj.data !== 'object') { msg.say(M.backup_err, true); return; }
         confirmBox({
-          title: M.backup_title_q, text: fill(M.backup_text, { date: typeof obj.created === 'number' ? dmy(obj.created) : '—' }),
+          title: M.backup_title_q, text: fill(M.backup_text, { date: typeof obj.created === 'number' ? N(dmy(obj.created, lang)) : '—' }),
           confirm: M.backup_ok, cancel: M.cancel, danger: true,
           onConfirm: function () {
             if (!db.restore(obj.data)) { msg.say(U.storage_full || M.backup_err, true); return; }

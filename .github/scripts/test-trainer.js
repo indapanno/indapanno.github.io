@@ -524,6 +524,8 @@ check('сводка колокольчика: считает за период, 
   const sk = d => d.collections[0].scenarios.map(x => x.id + ':' + x.ask.map(a => a.set + '=' + a.answer.join('+') + '|' + (a.ok || []).join('+')).join(',')).join(';');
   check('тайские данные: те же сценарии, вопросы и ответы', sk(thd) === sk(rud));
   check('тайские данные: те же углублённые наборы', thd.extra_sets.map(s => s.id + ':' + s.cards.length).join() === rud.extra_sets.map(s => s.id + ':' + s.cards.length).join());
+  check('дата: в тайском — буддийский год', E.dmy(new Date(2026, 11, 22).getTime(), 'thai') === '22.12.2569' && E.dmy(new Date(2026, 11, 22).getTime(), 'ru') === '22.12.2026');
+  check('тайские данные: итог занятия без точки, «บัตรใหม่ 7 ใบ»', thd.ui.period === '' && thd.ui.forms.new_acc[0] === 'ใบ');
   check('тайские данные: без кириллицы и без « »', !/[\u0400-\u04ff«»]/.test(JSON.stringify(thd)));
   check('тайские данные: кавычки “ ”, помощь — OpenChat в LINE', thd.ui.quote === '“”' && /^https:\/\/line\.me\//.test(thd.ui.help.url));
   const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');

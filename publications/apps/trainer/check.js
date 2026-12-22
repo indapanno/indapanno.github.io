@@ -173,6 +173,7 @@ function check(data) {
     // {r} — форма слова «повтор» после числа; в тайском форм нет, подстановка не нужна
     else UI[k].forEach(ph => { if (ph === '{r}' && data.lang !== 'ru') return; if (!v.includes(ph)) p.push('ui.' + k + ': нет ' + ph); });
   });
+  if ('period' in ui && !(typeof ui.period === 'string' && ui.period.length <= 1)) p.push('ui.period: пусто или один знак');
   if ('quote' in ui && !(typeof ui.quote === 'string' && Array.from(ui.quote).length === 2)) p.push('ui.quote: два знака — открывающая и закрывающая кавычки');
   FORMS.forEach(k => { if (!ui.forms || !strs(ui.forms[k], 3, 3)) p.push('ui.forms.' + k + ': нужно 3 формы слова'); });
   if (!ui.coll || !strs(ui.coll.levels, 4, 4)) p.push('ui.coll.levels: нужно 4 названия уровней');

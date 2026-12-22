@@ -22,7 +22,7 @@ const cfg = require('../site-config.js');
 const { uuidFrom, defaultProvider, REPO_ROOT } = require('./send.js');
 
 // Публикация с тренажёром на каждом языке (уведомление открывает её и сразу нужный экран)
-const PAGES = { ru: 'trenazher-razlicheniya' };
+const PAGES = { ru: 'trenazher-razlicheniya', thai: 'rian-aphitham-wanla-15-nathi' };
 const BELL_STEP_MAX = 8;   // шаг между колокольчиками, часов (тренажёр берёт не больше)
 const BELL_TIMES_MAX = 3;  // колокольчиков в день
 const STUDY_TIMES_MAX = 3; // напоминаний о занятии в день (тренажёр берёт не больше)
