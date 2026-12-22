@@ -156,6 +156,18 @@ check('«уже знаю 1–3»: предложения и связки вну�
 check('«уже знаю»: следующий шаг — предложение 4', E.plan(l7, pk, 100).next.id === 'p4');
 E.unmarkKnown(pk, l7, 2);
 check('«вернуть в учёбу» 2: снимаются p2, j1-2, j2-3', ['p2', 'j1-2', 'j2-3'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p1') === 'learned');
+pk = { u: {} };
+E.markKnown(pk, l7, 1, 7, 100); pk.u['w1-7'] = { s: 'learned', c: 1, d: 100, h: [] };
+E.unmarkUnit(pk, l7, 'p4', 4);
+check('карта: «не знаю» 4 снимает p4, j3-4, j4-5 и всю запись', ['p4', 'j3-4', 'j4-5', 'w1-7'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p3') === 'learned');
+check('после «не знаю» 4 следующий шаг — предложение 4', E.plan(l7, pk, 100).next.id === 'p4');
+pk = { u: {} }; E.markKnown(pk, l7, 1, 7, 100); pk.u['w1-7'] = { s: 'learned', c: 1, d: 100, h: [] };
+E.unmarkUnit(pk, l7, 'j3-4', 3);
+check('карта: «не знаю» связке 3–4 — предложения остаются', E.stateOf(pk, 'j3-4') === 'new' && E.stateOf(pk, 'p3') === 'learned' && E.stateOf(pk, 'p4') === 'learned' && E.stateOf(pk, 'w1-7') === 'new');
+check('после «не знаю» связке — следующий шаг она', E.plan(l7, pk, 100).next.id === 'j3-4');
+E.markKnown(pk, l7, 3, 4, 100);
+check('карта: «знаю» связке 3–4', E.stateOf(pk, 'j3-4') === 'learned');
+check('UI 0.8: легенда и сброс', ['lg_ok', 'lg_now', 'lg_new'].every(k => data.ui.prayer[k]) && data.ui.set.reset_go && data.ui.cycle.peek_text);
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

@@ -34,7 +34,11 @@ const UI = {
   'prayer.learned_steps': ['{n}', '{m}'], 'prayer.learned_ph': ['{n}', '{m}'], 'prayer.folded': ['{a}', '{b}'], 'prayer.resume_at': ['{t}', '{n}'],
   'prayer.sec_count': ['{l}', '{n}'], 'prayer.undo': [], 'prayer.know_title': [], 'prayer.know_one': [], 'prayer.know_upto': ['{a}', '{b}'],
   'prayer.known_one': ['{n}'], 'prayer.known_range': ['{a}', '{b}'], 'prayer.unknow': [], 'prayer.unknown_done': ['{n}'],
-  'cycle.edit': [], 'edit.from_cycle': [], 'lib.request_title': [], 'lib.request_text': [], 'lib.request_link': []
+  'cycle.edit': [], 'edit.from_cycle': [], 'lib.request_title': [], 'lib.request_text': [], 'lib.request_link': [],
+  'cycle.peek_text': [], 'cycle.peek_voice': [], 'prayer.lg_ok': [], 'prayer.lg_now': [], 'prayer.lg_new': [], 'prayer.st_check': [],
+  'prayer.know_aria': ['{u}'], 'prayer.known_t': ['{u}'], 'prayer.unknown_t': ['{u}'], 'prayer.now_t': ['{u}'], 'prayer.start_pair': [], 'prayer.start_note': [],
+  'set.reset': [], 'set.reset_note': [], 'set.reset_btn': [], 'set.reset_q': [], 'set.reset_prog': [], 'set.reset_prog_note': [], 'set.reset_all': [], 'set.reset_all_note': [],
+  'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': []
 };
 
 function get(obj, p) {
