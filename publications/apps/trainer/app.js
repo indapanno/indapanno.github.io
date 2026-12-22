@@ -537,7 +537,7 @@
     INTERVALS: INTERVALS, LEARNED_STEP: LEARNED_STEP, NEW_PER_DAY: NEW_PER_DAY, GOALS: GOALS,
     dayNum: dayNum, remember: remember, forget: forget, nextDays: nextDays, sideLearned: sideLearned, sideState: sideState,
     cardState: cardState, reverseOpen: reverseOpen, buildQueue: buildQueue, cleanSrs: cleanSrs, rollDay: rollDay, streak: streak,
-    cleanGoal: cleanGoal, goalToday: goalToday, cleanLabels: cleanLabels, answerText: answerText, LABELS_DEFAULT: LABELS_DEFAULT, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
+    cleanGoal: cleanGoal, goalToday: goalToday, cleanLabels: cleanLabels, answerText: answerText, LABELS_DEFAULT: LABELS_DEFAULT, validateSet: validateSet, setHash: setHash, countsTime: countsTime, idleMs: idleMs, askPool: askPool, cleanOwnEntry: cleanOwnEntry, rangeText: rangeText,
     MORE_NEW: MORE_NEW, MORE_SCN: MORE_SCN, AHEAD_MAX: AHEAD_MAX, hasNew: hasNew, nextActive: nextActive, aheadQueue: aheadQueue,
     shiftDays: shiftDays, markPassed: markPassed, markStarted: markStarted,
     scenarioProblem: scenarioProblem, checkAsk: checkAsk, scenarioNext: scenarioNext, setPassed: setPassed, buildScenarioQueue: buildScenarioQueue,
@@ -803,6 +803,23 @@
         return true;
       }
     };
+  }
+
+  // Варианты ответа в сценарии (1.20, 22.12.2026). В большом наборе (больше POOL_MIN_SET карточек) с группами —
+  // только карточки групп верных и допустимых ответов. Все карточки — если набор маленький, у ответа нет группы
+  // или среди карточек его групп нет ни одного неверного варианта.
+  var POOL_MIN_SET = 12;
+  function askPool(entry, a) {
+    if (entry.cards.length <= POOL_MIN_SET) return entry.cards;
+    var ids = (a.answer || []).concat(a.ok || []), groups = {}, all = true;
+    ids.forEach(function (id) {
+      var c = entry.cards.filter(function (x) { return x.card.id === id; })[0];
+      if (c && c.card.group) groups[c.card.group] = true; else all = false;
+    });
+    if (!all) return entry.cards;
+    var pool = entry.cards.filter(function (c) { return c.card.group && groups[c.card.group]; });
+    var wrong = pool.some(function (c) { return ids.indexOf(c.card.id) === -1; });
+    return wrong ? pool : entry.cards;
   }
 
   function setStats(entry, srs) {
@@ -1924,7 +1941,8 @@
         var chosen = [];
         var check = btn('tr-btn tr-btn-pri', S.check);
         check.disabled = true;
-        entry.cards.forEach(function (c) {
+        var pool = askPool(entry, a);
+        pool.forEach(function (c) {
           var id = c.card.id;
           var ch = btn('tr-pick', chipLabel(a.setKey, id));
           ch.setAttribute('aria-pressed', 'false');
@@ -1934,7 +1952,7 @@
             if (a.multi) { if (i === -1) chosen.push(id); else chosen.splice(i, 1); }
             else chosen = i === -1 ? [id] : [];
             Array.prototype.forEach.call(chips.children, function (el, j) {
-              var on = chosen.indexOf(entry.cards[j].card.id) !== -1;
+              var on = chosen.indexOf(pool[j].card.id) !== -1;
               el.setAttribute('aria-pressed', on ? 'true' : 'false');
               el.classList.toggle('tr-pick-on', on);
             });

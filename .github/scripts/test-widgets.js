@@ -116,6 +116,11 @@ check('app-launcher.js: ctx.files — IndexedDB terms-app-files, ключи <и�
   l.includes('files: makeFiles(name)') && l.includes("indexedDB.open('terms-app-files', 1)") && l.includes("var prefix = name + ':'") &&
   ['get:', 'set:', 'remove:', 'list:', 'persist:'].every(k => l.slice(l.indexOf('function makeFiles')).includes(k)) && l.includes('FILE_KEY_RE.test(k)'));
 check('app-launcher.js: ctx.asset передаётся приложению', l.includes('asset: function (path) { return loadAsset(name,'));
+{
+  const bp = read('.github/scripts/build-publications.js') || '';
+  check('сборка: шрифт приложения (app.json «fonts») — по шаблону и только к статьям с приложением',
+    bp.includes('APP_FONTS_RE.test(app.fonts)') && bp.includes('wstate.fonts.add(a.app.fonts)') && bp.includes("fonts.googleapis.com/css2?family=' + escAttr(f)"));
+}
 check('app-launcher.js: события GoatCounter app/<имя>/<событие>, запуск — launch', l.includes("'app/' + name + '/' + event") && l.includes("track(name, 'launch')"));
 check('app-launcher.js: монтирование в try/catch, экран ошибки своими силами', /try\s*\{\s*current\.instance\s*=\s*def\.mount/.test(l) && l.includes('showError'));
 check('app-launcher.js: тексты ошибки и частного режима на двух языках', l.includes('Не удалось открыть тренажёр') && l.includes('เปิดแบบฝึกไม่สำเร็จ') && l.includes('Прогресс не сохранится') && l.includes('max.ru/channel_buddhism') && l.includes('line.me/ti/g2/'));

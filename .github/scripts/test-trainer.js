@@ -503,5 +503,18 @@ check('сводка колокольчика: считает за период, 
   check('занятие через полночь: очередь дня пересобирается, повторы остаются', /if \(sess\.day !== today\)[\s\S]{0,400}?sessionOrder\(queueNow\(\)\), rep\)/.test(src));
 }
 
+// 1.20 (22.12.2026): варианты ответа сценария в большом наборе — карточки групп ответа
+{
+  const mk = (n, g) => ({ cards: Array.from({ length: n }, (_, i) => ({ card: { id: 'c' + i, group: g ? g(i) : undefined } })) });
+  const big = mk(35, i => i < 12 ? 'link' : i < 14 ? 'mind' : 'other');
+  check('варианты: большой набор — только группа ответа', E.askPool(big, { answer: ['c12'], ok: [] }).length === 2 && E.askPool(big, { answer: ['c3'], ok: [] }).length === 12);
+  check('варианты: ответы из двух групп — обе группы', E.askPool(big, { answer: ['c3'], ok: ['c13'] }).length === 14);
+  check('варианты: маленький набор (≤ 12) — все карточки', E.askPool(mk(12, i => i < 2 ? 'a' : 'b'), { answer: ['c0'], ok: [] }).length === 12);
+  check('варианты: в группе нет неверных — все карточки', E.askPool(mk(20, i => i === 0 ? 'solo' : 'rest'), { answer: ['c0'], ok: [] }).length === 20);
+  check('варианты: у ответа нет группы — все карточки', E.askPool(mk(20), { answer: ['c0'], ok: [] }).length === 20);
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  check('сценарий: кнопки из askPool, отметка по pool', /var pool = askPool\(entry, a\);\s*pool\.forEach/.test(src) && /pool\[j\]\.card\.id/.test(src));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;

@@ -20,6 +20,7 @@ on:
       - '.github/scripts/test-publications.js'
       - '.github/scripts/test-widgets.js'
       - '.github/scripts/test-trainer.js'
+      - '.github/scripts/test-player.js'
       - '.github/scripts/site-config.js'
       - '.github/scripts/git-dates.js'
   # После каждой сборки терминов: перепроверка ссылок на термины в статьях
@@ -65,6 +66,9 @@ jobs:
 
       - name: Run trainer tests
         run: node .github/scripts/test-trainer.js
+
+      - name: Run player tests
+        run: node .github/scripts/test-player.js
 
       - name: Site version in footers
         run: node .github/scripts/test-version.js

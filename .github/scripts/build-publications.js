@@ -227,6 +227,7 @@ const plain = s => s.replace(/&[A-Za-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim(
 const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks'];
 const APP_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const APP_FILES = ['app.json', 'app.js', 'app.css'];
+const APP_FONTS_RE = /^[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?(?:&family=[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?)*$/;
 
 // --- Приложение: publications/apps/<имя>/ (app.json, app.js, app.css, data_<язык>.json, необязательный check.js) ---
 // Сборка ничего не знает о содержимом приложения: проверяет файлы, общие поля app.json и данных,
@@ -250,6 +251,8 @@ function loadApp(ctx, name, lang) {
     for (const k of ['title', 'description']) {
       if (!app[k] || !str(app[k][lang])) return { error: 'app.json: нет «' + k + '» на языке «' + lang + '»' };
     }
+    // Необязательный шрифт Google Fonts для приложения (например, тайский Sarabun у плеера): подключается только к статьям с приложением
+    if (app.fonts !== undefined && (!str(app.fonts) || !APP_FONTS_RE.test(app.fonts))) return { error: 'app.json: «fonts» — семейства Google Fonts вида «Sarabun:wght@400;500»' };
     try { data = readJson('data_' + lang + '.json'); } catch (e) { return { error: 'data_' + lang + '.json: невалидный JSON (' + e.message + ')' }; }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { error: 'data_' + lang + '.json: корень должен быть объектом' };
     if (data.app !== name) return { error: 'data_' + lang + '.json: «app» должно быть «' + name + '»' };
@@ -680,6 +683,7 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     if (a.error) { soft.push({ code: 25, msg: 'приложение «' + name + '»: ' + a.error + '; карточка не выведена' }); return { soft, text, html: '' }; }
     const first = !wstate.apps.has(name);
     wstate.apps.set(name, a.app.version);
+    if (a.app.fonts) wstate.fonts.add(a.app.fonts);
     const st = S[lang].app;
     const nojs = a.app.nojs && typeof a.app.nojs[lang] === 'string' && a.app.nojs[lang].trim() ? a.app.nojs[lang] : st.nojs;
     // Необязательное короткое название (app.json «short») — для плавающей кнопки на телефоне
@@ -712,7 +716,7 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
 
 function processArticle(src, lang, ctx, opts) {
   const errors = [], soft = [];
-  const wstate = { check: 0, gallery: false, figures: false, apps: new Map() };
+  const wstate = { check: 0, gallery: false, figures: false, apps: new Map(), fonts: new Set() };
   const fail = msg => errors.push({ code: 11, msg });
   const out = [];
   const stack = [];
@@ -902,7 +906,7 @@ function processArticle(src, lang, ctx, opts) {
 
   const clean = text.replace(/\s+/g, ' ').trim();
   if (!errors.length && !clean && !(opts && opts.inner)) errors.push({ code: 12, msg: 'статья пустая' });
-  return { errors, soft, html: out.join(''), text: clean, h2s, gallery: wstate.gallery, figures: wstate.figures, apps: wstate.apps };
+  return { errors, soft, html: out.join(''), text: clean, h2s, gallery: wstate.gallery, figures: wstate.figures, apps: wstate.apps, fonts: wstate.fonts };
 }
 
 // --- HTML страниц ---
@@ -1041,7 +1045,8 @@ function articlePage(lang, pub, art, layout, dates) {
   const headAll = head + og + '\n' + ldJson({ '@context': 'https://schema.org', '@graph': [article, breadcrumbs] }) + (art.gallery ? '\n<link rel="stylesheet" href="/css/gallery.css">' : '')
     + (art.figures ? '\n<link rel="stylesheet" href="/css/figure-zoom.css">' : '')
     + (art.apps && art.apps.size ? '\n<link rel="stylesheet" href="/css/app-launcher.css">'
-      + Array.from(art.apps).map(([n, v]) => '\n<link rel="stylesheet" href="' + escAttr(cfg.appPath(n, 'app.css')) + '?v=' + encodeURIComponent(v) + '">').join('') : '');
+      + Array.from(art.apps).map(([n, v]) => '\n<link rel="stylesheet" href="' + escAttr(cfg.appPath(n, 'app.css')) + '?v=' + encodeURIComponent(v) + '">').join('') : '')
+    + (art.fonts && art.fonts.size ? Array.from(art.fonts).map(f => '\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=' + escAttr(f) + '&amp;display=swap">').join('') : '');
   return { file: d.html, html: cfg.withLangSwitch(fill(layout, { title: escapeHtml(d.headline), head: headAll, h1: escapeHtml(d.headline), main }), cfg.articlePath(d.html), lang), url };
 }
 

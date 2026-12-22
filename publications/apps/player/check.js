@@ -1,0 +1,96 @@
+'use strict';
+// Проверка данных плеера молитв (вызывают сборка публикаций и .github/scripts/test-player.js; ТЗ: claude/TZ_player.md).
+// Возвращает список проблем; пустой список — данные в порядке.
+
+const str = v => typeof v === 'string' && v.trim() !== '';
+const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Путь аудио — тот же шаблон, что у ctx.asset в js/app-launcher.js
+const ASSET_RE = /^(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
+
+// Подписи интерфейса: путь → что должно быть в строке
+const UI = {
+  title: [], credit: ['{link}'], credit_name: [], credit_url: [],
+  'aria.close': [], 'aria.back': [], 'aria.settings': [], 'aria.exit_cycle': [], 'aria.part': ['{n}'], 'aria.play': [], 'aria.pause': [],
+  'aria.prev_part': [], 'aria.next_part': [], 'aria.hold_peek': [], 'aria.hold_listen': [], 'aria.less': [], 'aria.more': [],
+  'unit.phrase': ['{n}'], 'unit.phrase_cap': ['{n}'], 'unit.pair': ['{a}', '{b}'], 'unit.pair_cap': ['{a}', '{b}'], 'unit.pair_acc': ['{a}', '{b}'],
+  'unit.whole': [], 'unit.whole_cap': [], 'unit.whole_acc': [],
+  'today.title': [], 'today.check_label': [], 'today.check_text': ['{unit}'], 'today.check_btn': [], 'today.next': ['{unit}'], 'today.next_sub': ['{t}'],
+  'today.continue': ['{unit}'], 'today.continue_sub': ['{n}'], 'today.note': [], 'today.done': [], 'today.all': [],
+  'prayer.source': ['{name}'], 'prayer.learned': ['{n}', '{m}'], 'prayer.check_due': ['{unit}'], 'prayer.start': [], 'prayer.listen': [], 'prayer.hard': [],
+  'prayer.edit': [], 'prayer.in_cycle': [], 'prayer.learned_mark': [],
+  'start.question': [], 'start.custom': [], 'start.summary': ['{n}', '{t}'], 'start.go': [],
+  'cycle.left': ['{n}'], 'cycle.part': ['{n}'], 'cycle.paused': [], 'cycle.hard': [], 'cycle.together': [], 'cycle.length': [], 'cycle.together_label': [],
+  'cycle.voice': [], 'cycle.you': [], 'cycle.media_part': ['{n}', '{what}'], 'cycle.done_title': [], 'cycle.done_text': ['{unit}'],
+  'check.title': [], 'check.text': ['{what}'], 'check.text_one': ['{what}'], 'check.yes': [], 'check.no': [], 'check.learned': ['{unit}'], 'check.learned_m': ['{unit}'],
+  'check.again': ['{unit}'], 'check.compare': [], 'check.next': ['{unit}'], 'check.now': [], 'check.later': [],
+  'hard.title': [], 'hard.hint': [], 'hard.loop': [], 'hard.no_pause': [], 'hard.with_pause': [], 'hard.saved': [], 'hard.save': [], 'hard.sec': ['{n}'],
+  'edit.thai': [], 'edit.translit': [], 'edit.done': [], 'edit.listen': [], 'edit.note': [], 'edit.restore': [],
+  'time.hour_approx': [], 'time.approx_min': ['{n}']
+};
+
+function get(obj, p) {
+  return p.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj);
+}
+
+// Молитва: та же схема у встроенной и у своей молитвы читателя (ru — нужна кириллическая транскрипция)
+function checkPrayer(p, lang, where) {
+  const out = [];
+  const at = where || ('молитва «' + (p && p.id) + '»');
+  if (!p || typeof p !== 'object') return [at + ': не объект'];
+  if (!str(p.id) || !ID_RE.test(p.id)) out.push(at + ': id — строчные латинские буквы, цифры и дефис');
+  const pr = p.prayer || {};
+  if (!str(pr.name_pali_phonetic_thai)) out.push(at + ': нет prayer.name_pali_phonetic_thai');
+  if (lang === 'ru' && !str(pr.name_pali_phonetic_cyrillic)) out.push(at + ': нет prayer.name_pali_phonetic_cyrillic');
+  if (!p.author || !str(p.author.source_audio)) out.push(at + ': нет author.source_audio');
+  if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 40) {
+    out.push(at + ': phrases — от 1 до 40 предложений');
+    return out;
+  }
+  const ids = new Set();
+  p.phrases.forEach((f, i) => {
+    const w = at + ', предложение ' + (i + 1);
+    if (!f || typeof f !== 'object') { out.push(w + ': не объект'); return; }
+    if (f.id !== i + 1) out.push(w + ': id должен быть ' + (i + 1));
+    if (ids.has(f.id)) out.push(w + ': повтор id');
+    ids.add(f.id);
+    if (!str(f.audio) || !ASSET_RE.test(f.audio)) out.push(w + ': audio — путь вида audio/<молитва>/1.mp3');
+    if (!str(f.pali_phonetic_thai)) out.push(w + ': нет pali_phonetic_thai');
+    if (lang === 'ru' && !str(f.pali_phonetic_cyrillic)) out.push(w + ': нет pali_phonetic_cyrillic');
+    ['pali_thai', 'translation_russian', 'translation_thai'].forEach(k => {
+      if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
+    });
+  });
+  return out;
+}
+
+function check(data, opts) {
+  const lang = (opts && opts.lang) || data.lang;
+  const out = [];
+  if (!data || typeof data !== 'object') return ['данные — не объект'];
+  if (!data.ui || typeof data.ui !== 'object') out.push('нет ui');
+  else {
+    Object.keys(UI).forEach(p => {
+      const v = get(data.ui, p);
+      if (!str(v)) { out.push('ui.' + p + ': нет строки'); return; }
+      UI[p].forEach(ph => { if (!v.includes(ph)) out.push('ui.' + p + ': нет ' + ph); });
+    });
+    const mw = get(data.ui, 'cycle.media_what');
+    if (!Array.isArray(mw) || mw.length !== 4 || !mw.every(str)) out.push('ui.cycle.media_what: 4 строки — по одной на часть');
+    const tm = get(data.ui, 'time.min');
+    if (!Array.isArray(tm) || tm.length !== 3 || !tm.every(str)) out.push('ui.time.min: 3 формы слова «минута»');
+  }
+  if (!Array.isArray(data.prayers) || !data.prayers.length) out.push('нет prayers');
+  else {
+    const ids = new Set();
+    data.prayers.forEach(p => {
+      out.push(...checkPrayer(p, lang));
+      if (p && ids.has(p.id)) out.push('повтор id молитвы «' + p.id + '»');
+      if (p) ids.add(p.id);
+    });
+  }
+  return out;
+}
+
+module.exports = check;
+module.exports.checkPrayer = checkPrayer;
+module.exports.ASSET_RE = ASSET_RE;

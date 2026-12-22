@@ -1,0 +1,210 @@
+{
+  "app": "player",
+  "lang": "ru",
+  "version": "0.1",
+  "ui": {
+    "title": "Плеер молитв",
+    "credit": "Создано монахом {link}",
+    "credit_name": "Индапаньо",
+    "credit_url": "https://indapanno.github.io/about/phra_ru.html",
+    "aria": {
+      "close": "Закрыть",
+      "back": "Назад",
+      "settings": "Настройки и данные",
+      "exit_cycle": "Выйти из цикла",
+      "part": "Часть {n} из 4",
+      "play": "Играть",
+      "pause": "Пауза",
+      "prev_part": "Предыдущая часть",
+      "next_part": "Следующая часть",
+      "hold_peek": "Держите, чтобы увидеть текст",
+      "hold_listen": "Держите, чтобы прослушать запись",
+      "less": "Меньше",
+      "more": "Больше"
+    },
+    "unit": {
+      "phrase": "предложение {n}",
+      "phrase_cap": "Предложение {n}",
+      "pair": "связка {a}–{b}",
+      "pair_cap": "Связка {a}–{b}",
+      "pair_acc": "связку {a}–{b}",
+      "whole": "вся молитва",
+      "whole_cap": "Вся молитва",
+      "whole_acc": "всю молитву"
+    },
+    "today": {
+      "title": "Сегодня",
+      "check_label": "Проверка · после сна",
+      "check_text": "Вспомните по памяти {unit} — вчерашний цикл",
+      "check_btn": "Вспомнить",
+      "next": "Дальше — {unit}",
+      "next_sub": "можно и сегодня · цикл ≈ {t}",
+      "continue": "Продолжить — {unit}",
+      "continue_sub": "часть {n} из 4",
+      "note": "Сон закрепляет выученное, поэтому проверку лучше делать на следующий день. Но темп ваш: идти дальше можно в любой момент.",
+      "done": "Молитва выучена целиком",
+      "all": "Все молитвы"
+    },
+    "prayer": {
+      "source": "голос и текст: {name}",
+      "learned": "Выучено {n} из {m}",
+      "check_due": "{unit} — проверка",
+      "start": "Начать цикл",
+      "listen": "Прослушать",
+      "hard": "Трудное место",
+      "edit": "Править текст",
+      "in_cycle": "идёт цикл",
+      "learned_mark": "выучено"
+    },
+    "start": {
+      "question": "Минут на часть?",
+      "custom": "…",
+      "summary": "4 части по {n} мин — {t}",
+      "go": "Начать"
+    },
+    "cycle": {
+      "left": "ещё {n} мин",
+      "part": "Часть {n} из 4",
+      "paused": "на паузе",
+      "hard": "Трудное место",
+      "together": "Вместе с диктором · 5 мин",
+      "length": "Минут на часть в этом цикле",
+      "together_label": "вместе с диктором",
+      "voice": "голос",
+      "you": "вы",
+      "media_part": "Часть {n} · {what}",
+      "media_what": [
+        "слушайте",
+        "повторяйте в паузе",
+        "повторяйте на слух",
+        "повторяйте по памяти"
+      ],
+      "done_title": "Цикл пройден",
+      "done_text": "Вспомните {unit} завтра, после сна."
+    },
+    "check": {
+      "title": "Вспомните по памяти",
+      "text": "{what} подряд, вслух. Без текста и без записи.",
+      "text_one": "{what} вслух. Без текста и без записи.",
+      "yes": "Вспомнил",
+      "no": "Не вспомнил",
+      "learned": "{unit} выучена",
+      "learned_m": "{unit} выучено",
+      "again": "{unit} — ещё один цикл",
+      "compare": "Сверьтесь:",
+      "next": "Дальше — {unit}",
+      "now": "Начать сейчас",
+      "later": "Позже"
+    },
+    "hard": {
+      "title": "Трудное место",
+      "hint": "Потяните края, чтобы выделить трудное место",
+      "loop": "Играть фрагмент по кругу",
+      "no_pause": "без паузы",
+      "with_pause": "с паузой",
+      "saved": "Сохранённые",
+      "save": "+ Сохранить это место",
+      "sec": "{n} с"
+    },
+    "edit": {
+      "thai": "Тайский",
+      "translit": "Транскрипция",
+      "done": "Готово",
+      "listen": "Прослушать",
+      "note": "Исправления видны только на этом устройстве. Исходный текст Индапаньо сохраняется.",
+      "restore": "Вернуть исходный текст"
+    },
+    "time": {
+      "min": [
+        "минута",
+        "минуты",
+        "минут"
+      ],
+      "hour_approx": "около часа",
+      "approx_min": "около {n} мин"
+    }
+  },
+  "prayers": [
+    {
+      "id": "yakkhe-bhante",
+      "prayer": {
+        "name_pali_thai": null,
+        "name_pali_phonetic_thai": "ยัคเค ภันเต",
+        "name_pali_phonetic_cyrillic": "я-кхе панте"
+      },
+      "author": {
+        "source_audio": "Индапаньо",
+        "source_pali_thai": null,
+        "source_pali_phonetic_thai": "Индапаньо",
+        "source_pali_phonetic_cyrillic": "Индапаньо",
+        "source_translation_russian": null,
+        "source_translation_thai": null
+      },
+      "phrases": [
+        {
+          "id": 1,
+          "audio": "audio/yakkhe-bhante/1.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "ยัคเค ภันเต สังโฆขานาตุ",
+          "pali_phonetic_cyrillic": "я-кхе панте санко джянату",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 2,
+          "audio": "audio/yakkhe-bhante/2.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "อะยัง ปะถะมะภาโค เถรัสสะปาปูนาติ",
+          "pali_phonetic_cyrillic": "а-ян па-та-ма пха-кхо тэ-ра-са па-пу-на-ти",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 3,
+          "audio": "audio/yakkhe-bhante/3.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "อาวะเสสา ภาคา อัมหากัง ปาปูนันติ",
+          "pali_phonetic_cyrillic": "а-ва сэ-са пха-кха ам-ха-кан па-пу-нан-ти",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 4,
+          "audio": "audio/yakkhe-bhante/4.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "ภิกขูจะ สามเณราจะ คะหัสถาจะ",
+          "pali_phonetic_cyrillic": "пи-ку-ца сама-нера-ца кха-та-ца",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 5,
+          "audio": "audio/yakkhe-bhante/5.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "ยะถาสุขัง ปะริพุนชันตุ",
+          "pali_phonetic_cyrillic": "я-та сукан пари-пун-чан-ту",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 6,
+          "audio": "audio/yakkhe-bhante/6.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "ยะถาสุขัง ปริพุนยะถะ",
+          "pali_phonetic_cyrillic": "я-та сукан пари-нун-ча-та",
+          "translation_russian": null,
+          "translation_thai": null
+        },
+        {
+          "id": 7,
+          "audio": "audio/yakkhe-bhante/7.mp3",
+          "pali_thai": null,
+          "pali_phonetic_thai": "เชิญท่านทั้งนำไปรับประทานตามสบยาเถิด",
+          "pali_phonetic_cyrillic": "чён тан-тан-лай нам-пера па-тан-тан сабай тхыд",
+          "translation_russian": null,
+          "translation_thai": null
+        }
+      ]
+    }
+  ]
+}
