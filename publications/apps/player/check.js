@@ -29,7 +29,12 @@ const UI = {
   'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}'],
   'lib.title': [], 'lib.line': ['{n}', '{l}', '{m}'], 'lib.current': [], 'lib.own': [], 'lib.edit': ['{name}'], 'lib.own_none': [], 'lib.add': [], 'lib.import': [], 'lib.device_note': [], 'own.title_new': [], 'own.title_edit': [], 'own.name_th': [], 'own.name_tr': [], 'own.phrases': [], 'own.add_files': [], 'own.files_note': [], 'own.save': [], 'own.export': [], 'own.exported': [], 'own.delete': [], 'own.delete_sure': [], 'own.up': [], 'own.remove': [], 'own.ph_th': [], 'own.ph_tr': [], 'own.aria_th': ['{n}'], 'own.aria_tr': ['{n}'], 'own.source_me': [], 'own.err_name': [], 'own.err_none': [], 'own.texts_note': [], 'own.ph_tl': [], 'own.aria_tl': ['{n}'], 'own.err_big': ['{name}'], 'own.err_audio': [], 'own.err_store': [], 'own.err_file': [], 'set.title': [], 'set.len': [], 'set.len_note': [], 'set.data': [], 'set.data_note': [], 'set.export': [], 'set.import': [], 'set.import_sure': [], 'set.import_ok': [], 'set.exported': [], 'set.err_file': [], 'set.home': [], 'set.help': [], 'set.help_text': ['{link}'], 'set.help_link': [], 'set.help_url': [],
   'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': [],
-  'edit.translation': [], 'edit.optional': [], 'cycle.translation': [], 'unit.num_one': [], 'unit.num_many': []
+  'edit.translation': [], 'edit.optional': [], 'cycle.translation': [], 'unit.num_one': [], 'unit.num_many': [],
+  'unit.section': ['{t}'], 'unit.section_cap': ['{t}'], 'today.current': [], 'today.map_btn': [],
+  'prayer.learned_steps': ['{n}', '{m}'], 'prayer.learned_ph': ['{n}', '{m}'], 'prayer.folded': ['{a}', '{b}'], 'prayer.resume_at': ['{t}', '{n}'],
+  'prayer.sec_count': ['{l}', '{n}'], 'prayer.undo': [], 'prayer.know_title': [], 'prayer.know_one': [], 'prayer.know_upto': ['{a}', '{b}'],
+  'prayer.known_one': ['{n}'], 'prayer.known_range': ['{a}', '{b}'], 'prayer.unknow': [], 'prayer.unknown_done': ['{n}'],
+  'cycle.edit': [], 'edit.from_cycle': [], 'lib.request_title': [], 'lib.request_text': [], 'lib.request_link': []
 };
 
 function get(obj, p) {
@@ -47,8 +52,9 @@ function checkPrayer(p, lang, where) {
   if (!str(pr.name_pali_phonetic_thai)) out.push(at + ': нет prayer.name_pali_phonetic_thai');
   if (pr.name_pali_phonetic_cyrillic != null && typeof pr.name_pali_phonetic_cyrillic !== 'string') out.push(at + ': prayer.name_pali_phonetic_cyrillic — строка или null');
   if (!p.author || !str(p.author.source_audio)) out.push(at + ': нет author.source_audio');
-  if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 40) {
-    out.push(at + ': phrases — от 1 до 40 предложений');
+  if (pr.name_russian != null && typeof pr.name_russian !== 'string') out.push(at + ': prayer.name_russian — строка или null');
+  if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 1000) {
+    out.push(at + ': phrases — от 1 до 1000 предложений');
     return out;
   }
   const ids = new Set();
@@ -63,6 +69,21 @@ function checkPrayer(p, lang, where) {
       if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
     });
   });
+  // Разделы длинной записи: подряд от 1 до последнего предложения, у каждого — название на языке
+  if (p.sections != null) {
+    if (!Array.isArray(p.sections) || !p.sections.length) out.push(at + ': sections — непустой список или нет поля');
+    else {
+      let next = 1;
+      p.sections.forEach((x, k) => {
+        const w = at + ', раздел ' + (k + 1);
+        if (!x || typeof x !== 'object') { out.push(w + ': не объект'); return; }
+        if (x.from !== next || !Number.isInteger(x.to) || x.to < x.from) out.push(w + ': from/to — подряд, без пропусков');
+        if (!str(lang === 'ru' ? x.title_ru : x.title_thai)) out.push(w + ': нет названия на языке');
+        next = (Number.isInteger(x.to) ? x.to : next) + 1;
+      });
+      if (next !== p.phrases.length + 1) out.push(at + ': sections должны покрывать все предложения');
+    }
+  }
   return out;
 }
 
@@ -81,6 +102,10 @@ function check(data, opts) {
     if (!Array.isArray(mw) || mw.length !== 4 || !mw.every(str)) out.push('ui.cycle.media_what: 4 строки — по одной на часть');
     const hs = get(data.ui, 'set.home_steps');
     if (!Array.isArray(hs) || !hs.length || !hs.every(str)) out.push('ui.set.home_steps: список строк');
+    ['unit.phr_forms', 'unit.sec_forms'].forEach(k => {
+      const v = get(data.ui, k);
+      if (!Array.isArray(v) || v.length !== 3 || !v.every(str)) out.push('ui.' + k + ': 3 формы слова');
+    });
     const tm = get(data.ui, 'time.min');
     if (!Array.isArray(tm) || tm.length !== 3 || !tm.every(str)) out.push('ui.time.min: 3 формы слова «минута»');
   }

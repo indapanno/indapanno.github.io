@@ -135,5 +135,28 @@ check('формы числительных', E.plural(1, ui.time.min) === 'ми�
   check('день по местному времени', E.dayOf(Date.now()) === E.dayOf(Date.now() + 1));
 }
 
+// ---- 0.7: разделы, «уже знаю», русское название ----
+const secs = [{ from: 1, to: 3, title: 'А' }, { from: 4, to: 7, title: 'Б' }];
+const us = E.units(7, secs);
+check('разделы: связки только внутри раздела', !us.some(u => u.id === 'j3-4') && us.some(u => u.id === 'j4-5'));
+check('разделы: «раздел целиком» в конце каждого', us.filter(u => u.kind === 'section').map(u => u.id).join() === 's1,s2' && us[us.length - 1].id === 's2');
+check('разделы: нет цикла по всей записи', !us.some(u => u.kind === 'whole'));
+check('подпись раздела', E.unitLabel(ui, us.find(u => u.id === 's2'), 'cap') === 'Раздел «Б»');
+const pr = JSON.parse(JSON.stringify(data.prayers[0]));
+pr.sections = [{ from: 1, to: 3, title_ru: 'А' }, { from: 4, to: 7, title_ru: 'Б' }];
+check('sectionsOf: верные разделы', E.sectionsOf(pr, 'ru').length === 2);
+check('check.js: верные разделы — без ошибок', checkData.checkPrayer(pr, 'ru').length === 0, checkData.checkPrayer(pr, 'ru').join('; '));
+const prBad = JSON.parse(JSON.stringify(pr)); prBad.sections[1].from = 5;
+check('sectionsOf: дыра — разделов нет', E.sectionsOf(prBad, 'ru') === null);
+check('check.js: дыра в разделах — ошибка', checkData.checkPrayer(prBad, 'ru').some(x => x.includes('подряд')));
+const l7 = E.units(7);
+let pk = { u: {} };
+E.markKnown(pk, l7, 1, 3, 100);
+check('«уже знаю 1–3»: предложения и связки внутри', ['p1', 'p2', 'p3', 'j1-2', 'j2-3'].every(id => E.stateOf(pk, id) === 'learned') && E.stateOf(pk, 'j3-4') === 'new');
+check('«уже знаю»: следующий шаг — предложение 4', E.plan(l7, pk, 100).next.id === 'p4');
+E.unmarkKnown(pk, l7, 2);
+check('«вернуть в учёбу» 2: снимаются p2, j1-2, j2-3', ['p2', 'j1-2', 'j2-3'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p1') === 'learned');
+check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

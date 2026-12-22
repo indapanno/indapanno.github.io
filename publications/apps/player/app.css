@@ -406,3 +406,53 @@
   .app-player .pl-stage .pl-texts--many .pl-tl { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .app-player .pl-switch-knob { transition: none; } }
+
+/* 0.7: русское название, карточка записи, номера на карте, «уже знаю», разделы, плашка, просьба о записи */
+.app-player .pl-title-ru { font-family: var(--font-display); }
+.app-player .pl-map-title.pl-title-ru { font-size: 30px; line-height: 1.25; }
+.app-player .pl-card-th.pl-title-ru { font-size: 17px; }
+.app-player .pl-today-prayer.pl-today-prayer { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--pl-el); border: 1px solid var(--pl-bd); border-radius: 18px; }
+.app-player .pl-meta-top { display: flex; align-items: center; gap: 10px; color: var(--pl-tx2); }
+.app-player .pl-meta-th { color: var(--pl-tx); font-size: 22px; line-height: 1.25; }
+.app-player .pl-meta-th.pl-title-ru { font-size: 22px; }
+.app-player .pl-today-prayer .pl-lib-bar { margin-top: 0; height: 6px; border-radius: 3px; }
+.app-player .pl-today-prayer .pl-lib-fill { height: 6px; border-radius: 3px; }
+.app-player .pl-meta-map { display: flex; align-items: center; gap: 8px; color: var(--pl-ink); font-size: 15px; font-weight: 600; }
+.app-player .pl-map { padding-left: 14px; }
+.app-player .pl-row { padding-left: 10px; }
+.app-player .pl-row-num { flex: none; width: 28px; height: 28px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--pl-faint); color: var(--pl-tx2); display: flex; align-items: center; justify-content: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.app-player .pl-row--ok .pl-row-num { background: var(--pl-ok); border-color: var(--pl-ok); color: var(--pl-oktx); font-weight: 600; }
+.app-player .pl-row--check .pl-row-num { border: 2px solid var(--pl-ink); color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-row--next .pl-row-num { border: 2px solid var(--pl-ac); color: var(--pl-ac); font-weight: 600; }
+.app-player .pl-fold { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 10px 12px; border: 1px dashed var(--pl-bd); border-radius: 12px; background: transparent; color: var(--pl-tx2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.app-player .pl-secrow { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-top: 6px; border: 1px solid var(--pl-bd); border-radius: 14px; background: transparent; color: var(--pl-tx); font: inherit; text-align: left; cursor: pointer; }
+.app-player .pl-secrow--cur { background: var(--pl-hl); border-color: var(--pl-ac); }
+.app-player .pl-secrow--cur .pl-row-num { border: 2px solid var(--pl-ac); color: var(--pl-ac); font-weight: 600; }
+.app-player .pl-secrow--ok .pl-row-num { background: var(--pl-ok); border-color: var(--pl-ok); color: var(--pl-oktx); }
+.app-player .pl-secrow--future { opacity: 0.6; }
+.app-player .pl-secrow svg { color: var(--pl-tx2); flex: none; }
+.app-player .pl-secrow-t { font-size: 16px; }
+.app-player .pl-secrow-line { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.app-player .pl-secrow-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--pl-bd); }
+.app-player .pl-secrow-n { font-size: 12px; color: var(--pl-tx2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app-player .pl-body--map > .pl-btn--pri { margin: 4px 0 6px; min-height: 48px; font-size: 15px; }
+.app-player .pl-toast { position: absolute; left: 16px; right: 16px; bottom: max(44px, calc(env(safe-area-inset-bottom) + 30px)); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--pl-tx); color: var(--pl-bg); font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+.app-player .pl-toast-b { flex: none; min-height: 40px; padding: 0 6px; border: none; background: transparent; color: var(--pl-ac); font: inherit; font-weight: 700; cursor: pointer; }
+.app-player .pl-know { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.app-player .pl-know-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.app-player .pl-btn--know { min-height: 46px; font-size: 14px; color: var(--pl-ok); border-color: var(--pl-ok); background: transparent; }
+.app-player .pl-req { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--pl-bd); border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+.app-player .pl-req-t { font-size: 15px; font-weight: 600; }
+.app-player .pl-req .pl-note { padding: 0; }
+.app-player .pl-req .pl-link { text-decoration: none; }
+.app-player .pl-chips--wrap { flex-wrap: wrap; }
+/* Горизонтально: пауза в две колонки — слева время и кнопка, справа меню целиком */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-over { flex-direction: row; flex-wrap: wrap; }
+  .app-player .pl-over > .pl-top { position: absolute; left: 0; top: 0; }
+  .app-player .pl-over-mid { flex: 1 1 auto; gap: 6px; }
+  .app-player .pl-over-left { font-size: 30px; }
+  .app-player .pl-over .pl-big-play { margin-top: 8px; width: 72px; height: 72px; border-radius: 36px; }
+  .app-player .pl-over .pl-sheet { flex: 0 0 auto; width: min(340px, 46%); box-sizing: border-box; align-self: stretch; overflow-y: auto; border-radius: 20px 0 0 20px; padding: 8px 20px max(8px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; }
+  .app-player .pl-over .pl-sheet-row { min-height: 44px; font-size: 15px; }
+}
