@@ -1,7 +1,7 @@
 {
   "app": "player",
   "lang": "ru",
-  "version": "0.5",
+  "version": "0.6",
   "ui": {
     "title": "Плеер для заучивания",
     "credit": "Создано монахом {link}",
@@ -218,7 +218,7 @@
         "source_pali_thai": null,
         "source_pali_phonetic_thai": "Индапаньо",
         "source_pali_phonetic_cyrillic": "Индапаньо",
-        "source_translation_russian": null,
+        "source_translation_russian": "ИИ (Claude), черновой перевод",
         "source_translation_thai": null
       },
       "phrases": [
@@ -228,7 +228,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "ยัคเค ภันเต สังโฆขานาตุ",
           "pali_phonetic_cyrillic": "я-кхе панте санко джянату",
-          "translation_russian": null,
+          "translation_russian": "Прошу внимания, почтенные: пусть Сангха знает.",
           "translation_thai": null
         },
         {
@@ -237,7 +237,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "อะยัง ปะถะมะภาโค เถรัสสะปาปูนาติ",
           "pali_phonetic_cyrillic": "а-ян па-та-ма пха-кхо тэ-ра-са па-пу-на-ти",
-          "translation_russian": null,
+          "translation_russian": "Эта первая доля — старшему монаху.",
           "translation_thai": null
         },
         {
@@ -246,7 +246,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "อาวะเสสา ภาคา อัมหากัง ปาปูนันติ",
           "pali_phonetic_cyrillic": "а-ва сэ-са пха-кха ам-ха-кан па-пу-нан-ти",
-          "translation_russian": null,
+          "translation_russian": "Остальные доли достаются нам.",
           "translation_thai": null
         },
         {
@@ -255,7 +255,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "ภิกขูจะ สามเณราจะ คะหัสถาจะ",
           "pali_phonetic_cyrillic": "пи-ку-ца сама-нера-ца кха-та-ца",
-          "translation_russian": null,
+          "translation_russian": "И монахи, и послушники, и миряне —",
           "translation_thai": null
         },
         {
@@ -264,7 +264,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "ยะถาสุขัง ปะริพุนชันตุ",
           "pali_phonetic_cyrillic": "я-та сукан пари-пун-чан-ту",
-          "translation_russian": null,
+          "translation_russian": "пусть вкушают, как им удобно.",
           "translation_thai": null
         },
         {
@@ -273,7 +273,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "ยะถาสุขัง ปริพุนยะถะ",
           "pali_phonetic_cyrillic": "я-та сукан пари-нун-ча-та",
-          "translation_russian": null,
+          "translation_russian": "вкушайте, как вам удобно.",
           "translation_thai": null
         },
         {
@@ -282,7 +282,7 @@
           "pali_thai": null,
           "pali_phonetic_thai": "เชิญท่านทั้งนำไปรับประทานตามสบยาเถิด",
           "pali_phonetic_cyrillic": "чён тан-тан-лай нам-пера па-тан-тан сабай тхыд",
-          "translation_russian": null,
+          "translation_russian": "Приглашаю всех: берите и угощайтесь на здоровье.",
           "translation_thai": null
         }
       ]
