@@ -19,7 +19,7 @@ function check(name, ok, info) {
 let def = null;
 vm.runInNewContext(fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), {
   window: { PubApps: { register: (n, d) => { if (n === 'player') def = d; } } },
-  document: {}, Date, Math, JSON, Object, Array, String, Number, isFinite, setTimeout, clearTimeout, setInterval, clearInterval
+  document: {}, Date, Math, JSON, Object, Array, String, Number, isFinite, setTimeout, clearTimeout, setInterval, clearInterval, Float32Array, ArrayBuffer, DataView
 });
 check('app.js регистрирует player с mount', def && typeof def.mount === 'function');
 const E = def && def.engine;
@@ -65,6 +65,64 @@ check('подпись предложения', E.unitLabel(ui, u7[0], 'cap') ===
 check('подпись связки в винительном', E.unitLabel(ui, u7[2], 'acc') === 'связку 1–2');
 check('подпись всей молитвы', E.unitLabel(ui, u7[13], 'cap') === 'Вся молитва');
 check('формы числительных', E.plural(1, ui.time.min) === 'минута' && E.plural(3, ui.time.min) === 'минуты' && E.plural(15, ui.time.min) === 'минут' && E.plural(21, ui.time.min) === 'минута');
+
+
+// --- Прогресс: свободный темп, проверка после цикла ---
+{
+  const list = E.units(7);
+  let prog = E.cleanProgress(null, list);
+  let pl = E.plan(list, prog, 100);
+  check('новая молитва: следующий шаг — предложение 1, проверок нет', pl.next && pl.next.id === 'p1' && !pl.checks.length && pl.learned === 0 && pl.total === 14);
+  prog = E.startCycle(prog, 'p1');
+  check('цикл начат: шаг в состоянии cycle', E.stateOf(prog, 'p1') === 'cycle' && E.plan(list, prog, 100).cycle.id === 'p1');
+  prog = E.finishCycle(prog, 'p1', 100);
+  pl = E.plan(list, prog, 100);
+  check('цикл пройден: шаг ждёт проверки, следующий доступен сразу (без замка)', pl.checks.length === 1 && pl.checks[0].unit.id === 'p1' && pl.next.id === 'p2');
+  check('проверка в тот же день — «без сна», на следующий — «после сна»', pl.checks[0].slept === false && E.plan(list, prog, 101).checks[0].slept === true);
+  prog = E.answerCheck(prog, 'p1', false, 101);
+  check('не вспомнил — шаг снова ждёт цикла', E.stateOf(prog, 'p1') === 'cycle' && prog.u.p1.h.length === 1);
+  prog = E.finishCycle(prog, 'p1', 101);
+  prog = E.answerCheck(prog, 'p1', true, 102);
+  check('вспомнил — шаг выучен, история хранится', E.stateOf(prog, 'p1') === 'learned' && prog.u.p1.c === 2 && prog.u.p1.h.length === 2);
+  check('выучено 1 из 14', E.plan(list, prog, 102).learned === 1);
+  const dirty = E.cleanProgress({ u: { p1: { s: 'learned', c: 2, d: 3, h: [[1, 1], ['x', 1], [2, 5]] }, zz: { s: 'cycle' }, p2: { s: 'bad' } } }, list);
+  check('прогресс переживает мусор: чужие шаги и плохие записи отброшены', Object.keys(dirty.u).join() === 'p1' && dirty.u.p1.h.length === 1);
+}
+
+// --- Цикл: 4 части, длина 1–15 мин, смена длины внутри цикла ---
+{
+  const cy = E.newCycle('yakkhe-bhante', 'p3', 15);
+  check('новый цикл: 4 части по 15 мин', cy.lens.join() === '15,15,15,15' && cy.part === 0 && E.cycleLeft(cy) === 60 * 60000);
+  check('длина ограничена 1–15', E.newCycle('a', 'p1', 0).lens[0] === 1 && E.newCycle('a', 'p1', 99).lens[0] === 15);
+  check('часть идёт', E.advance(cy, 5 * 60000) === false && E.partLeft(cy) === 10 * 60000);
+  check('часть кончилась', E.advance(cy, 11 * 60000) === true && E.partLeft(cy) === 0);
+  check('следующая часть', E.nextPart(cy) && cy.part === 1 && cy.el === 0);
+  E.setLen(cy, 5);
+  check('длина внутри цикла — текущая и следующие части', cy.lens.join() === '15,5,5,5');
+  cy.part = 3;
+  check('после части 4 частей нет', E.nextPart(cy) === false);
+  check('режимы частей: голос, голос+пауза с текстом, без текста, тишина',
+    E.PARTS.map(p => p.sound + (p.text ? '+' : '-')).join() === 'voice+,pause+,pause-,silence-');
+  const back = E.cleanCycle(JSON.parse(JSON.stringify({ pid: 'a', uid: 'p1', lens: [3, 3, 3, 3], part: 2, el: 999999999 })));
+  check('сохранённый цикл: время части не больше её длины', back && back.el === 3 * 60000);
+  check('испорченный цикл отбрасывается', E.cleanCycle({ pid: 'a', uid: 'p1', lens: [1], part: 0 }) === null && E.cleanCycle({ pid: 'a', uid: 'p1', lens: [1, 1, 1, 1], part: 7 }) === null);
+}
+
+// --- Звук: склейка, пауза той же длины, колокольчик, WAV ---
+{
+  const r = 1000;
+  const a = new Float32Array(500).fill(0.5), b = new Float32Array(300).fill(-0.5);
+  const v = E.voicePcm([a, b], r);
+  check('связка: два предложения и тишина между ними', v.length === 500 + 350 + 300);
+  const wp = E.withPause(v, r);
+  check('пауза той же длины, что голос', wp.length === v.length * 2 && wp[v.length + 10] === 0);
+  check('колокольчик: 3 удара длиннее одного', E.bellPcm(3, 8000).length > E.bellPcm(1, 8000).length);
+  const wav = new DataView(E.wavBytes(new Float32Array([0, 1, -1]), 8000));
+  check('WAV: заголовок RIFF/WAVE, 16 бит, моно', wav.getUint32(0) === 0x52494646 && wav.getUint32(8) === 0x57415645 && wav.getUint16(22, true) === 1 && wav.getUint16(34, true) === 16 && wav.byteLength === 50);
+  const env = E.envelope(v, r);
+  check('волна: громкость нормирована 0–1', env.length > 0 && Math.max.apply(null, env) === 1);
+  check('день по местному времени', E.dayOf(Date.now()) === E.dayOf(Date.now() + 1));
+}
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

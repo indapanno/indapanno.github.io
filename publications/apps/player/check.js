@@ -14,7 +14,7 @@ const UI = {
   'aria.prev_part': [], 'aria.next_part': [], 'aria.hold_peek': [], 'aria.hold_listen': [], 'aria.less': [], 'aria.more': [],
   'unit.phrase': ['{n}'], 'unit.phrase_cap': ['{n}'], 'unit.pair': ['{a}', '{b}'], 'unit.pair_cap': ['{a}', '{b}'], 'unit.pair_acc': ['{a}', '{b}'],
   'unit.whole': [], 'unit.whole_cap': [], 'unit.whole_acc': [],
-  'today.title': [], 'today.check_label': [], 'today.check_text': ['{unit}'], 'today.check_btn': [], 'today.next': ['{unit}'], 'today.next_sub': ['{t}'],
+  'today.title': [], 'today.check_label': [], 'today.check_text': ['{unit}'], 'today.check_label_soon': [], 'today.check_text_soon': ['{unit}'], 'today.check_btn': [], 'today.next': ['{unit}'], 'today.next_sub': ['{t}'],
   'today.continue': ['{unit}'], 'today.continue_sub': ['{n}'], 'today.note': [], 'today.done': [], 'today.all': [],
   'prayer.source': ['{name}'], 'prayer.learned': ['{n}', '{m}'], 'prayer.check_due': ['{unit}'], 'prayer.start': [], 'prayer.listen': [], 'prayer.hard': [],
   'prayer.edit': [], 'prayer.in_cycle': [], 'prayer.learned_mark': [],
@@ -25,7 +25,8 @@ const UI = {
   'check.again': ['{unit}'], 'check.compare': [], 'check.next': ['{unit}'], 'check.now': [], 'check.later': [],
   'hard.title': [], 'hard.hint': [], 'hard.loop': [], 'hard.no_pause': [], 'hard.with_pause': [], 'hard.saved': [], 'hard.save': [], 'hard.sec': ['{n}'],
   'edit.thai': [], 'edit.translit': [], 'edit.done': [], 'edit.listen': [], 'edit.note': [], 'edit.restore': [],
-  'time.hour_approx': [], 'time.approx_min': ['{n}']
+  'time.hour_approx': [], 'time.approx_min': ['{n}'],
+  'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}']
 };
 
 function get(obj, p) {

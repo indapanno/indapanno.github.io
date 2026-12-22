@@ -1,26 +1,26 @@
 /* Плеер молитв. Каждое правило начинается с .app-player (правило обогатителя «Приложение»);
-   тема сайта приходит атрибутом data-app-theme от запуска. Цвета — по макету v0.2–v0.4 и теме сайта. */
+   тема сайта приходит атрибутом data-app-theme от запуска. Цвета и размеры — по макету (экраны 1–17). */
 
 /* --- Цвета: тёмная тема по умолчанию (как у сайта), светлая — по атрибуту --- */
 .app-player {
   --pl-bg: var(--bg); --pl-el: var(--bg-elevated); --pl-hl: var(--bg-highlight); --pl-tx: var(--text); --pl-tx2: var(--text-secondary);
-  --pl-bd: var(--border); --pl-ac: #D98E3E; --pl-ink: #E3A35C; --pl-pri: #D98E3E; --pl-pritx: #14110F; --pl-ok: #86B892;
-  --pl-faint: #5A4A3C; --pl-dim: rgba(237, 230, 217, 0.4); --pl-scrim: rgba(8, 6, 5, 0.72); --pl-glow: rgba(217, 142, 62, 0.22);
+  --pl-bd: var(--border); --pl-ac: #D98E3E; --pl-ink: #E3A35C; --pl-pri: #D98E3E; --pl-pritx: #14110F; --pl-ok: #86B892; --pl-oktx: #14110F;
+  --pl-faint: #5A4A3C; --pl-dim: rgba(237, 230, 217, 0.4); --pl-scrim: rgba(8, 6, 5, 0.8);
   --pl-thai: 'Sarabun', 'Noto Sans Thai', sans-serif;
   touch-action: pan-x pan-y;
 }
 .app-player[data-app-theme="light"] {
-  --pl-ac: #C77A2E; --pl-ink: #8B3A2E; --pl-pri: #8B3A2E; --pl-pritx: #FFFFFF; --pl-ok: #2F6B3E;
-  --pl-faint: #C9B79C; --pl-dim: rgba(42, 36, 32, 0.38); --pl-scrim: rgba(42, 36, 32, 0.82); --pl-glow: rgba(199, 122, 46, 0.18);
+  --pl-ac: #C77A2E; --pl-ink: #8B3A2E; --pl-pri: #8B3A2E; --pl-pritx: #FFFFFF; --pl-ok: #2F6B3E; --pl-oktx: #FFFFFF;
+  --pl-faint: #C9B79C; --pl-dim: rgba(42, 36, 32, 0.38); --pl-scrim: rgba(42, 36, 32, 0.86);
 }
 
-/* --- Каркас: колонка по центру, отступы под вырез и полосу «домой» --- */
+/* --- Каркас --- */
 .app-player .pl {
   position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -29,40 +29,214 @@
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
 }
 .app-player .pl-top {
   flex: none;
   display: flex;
   align-items: center;
-  padding: max(8px, env(safe-area-inset-top)) 8px 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
 }
+.app-player .pl-sp { width: 44px; height: 44px; }
+.app-player .pl-grow { flex: 1; min-width: 0; }
+.app-player .pl-center { display: flex; align-items: center; justify-content: center; }
 .app-player .pl-ico {
-  width: 44px;
-  height: 44px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--pl-tx2);
-  font: 400 26px/1 var(--font-body);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  width: 44px; height: 44px; padding: 0; border: none; border-radius: 12px;
+  background: transparent; color: var(--pl-tx2);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.app-player .pl-ico:focus-visible, .app-player .pl-btn:focus-visible, .app-player .pl-chip:focus-visible,
+.app-player .pl-next:focus-visible, .app-player .pl-step:focus-visible, .app-player .pl-big-play:focus-visible, .app-player .pl-listen:focus-visible {
+  outline: 2px solid var(--pl-ac); outline-offset: 2px;
 }
 .app-player .pl-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 20px;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px max(22px, env(safe-area-inset-right)) 12px max(22px, env(safe-area-inset-left));
 }
-.app-player .pl-h { margin: 0 0 12px; font-family: var(--font-display); font-size: 30px; font-weight: 500; }
-.app-player .pl-th { margin: 0; font-family: var(--pl-thai); font-size: 26px; line-height: 1.5; }
-.app-player .pl-tr { margin: 0; color: var(--pl-tx2); font-size: 15px; }
+.app-player .pl-body > * { flex-shrink: 0; }
+.app-player .pl-body > .pl-grow { flex: 1 1 auto; min-height: 12px; }
+.app-player .pl-body--center { justify-content: center; text-align: center; align-items: center; }
 .app-player .pl-foot {
   flex: none;
-  padding: 8px 16px max(12px, env(safe-area-inset-bottom));
+  padding: 6px 16px max(12px, env(safe-area-inset-bottom));
   text-align: center;
   font-size: 12px;
   color: var(--pl-tx2);
 }
 .app-player .pl-foot a { color: var(--link-color); }
+
+/* --- Текст --- */
+.app-player .pl-nb { white-space: nowrap; }
+.app-player .pl-h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 500; line-height: 1.25; }
+.app-player .pl-q { font-family: var(--font-display); font-size: 23px; line-height: 1.3; }
+.app-player .pl-lead { margin: 0; font-size: 16px; line-height: 1.5; color: var(--pl-tx2); }
+.app-player .pl-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--pl-tx2); padding: 0 4px; }
+.app-player .pl-kicker { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-kicker2 { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-inline-th { display: inline; font-family: var(--pl-thai); }
+
+.app-player .pl-texts { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.app-player .pl-texts .pl-th { font-family: var(--pl-thai); font-size: 34px; line-height: 1.5; color: var(--pl-tx); }
+.app-player .pl-texts .pl-tr { font-size: 18px; line-height: 1.45; color: var(--pl-tx2); margin-top: 4px; }
+.app-player .pl-texts--two .pl-th { font-size: 28px; }
+.app-player .pl-texts--many { gap: 8px; }
+.app-player .pl-texts--many .pl-th { font-size: 21px; }
+.app-player .pl-texts--many .pl-tr { font-size: 14px; margin-top: 0; }
+.app-player .pl-texts--left { text-align: left; }
+.app-player .pl-texts--left .pl-th { font-size: 28px; }
+.app-player .pl-texts--small .pl-th { font-size: 23px; }
+.app-player .pl-texts--small .pl-tr { font-size: 15px; }
+
+/* --- Кнопки --- */
+.app-player .pl-btn {
+  min-height: 52px; padding: 0 18px; border: 1px solid var(--pl-bd); border-radius: 14px;
+  background: var(--pl-el); color: var(--pl-tx);
+  font: 600 16px var(--font-body);
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.app-player .pl-btn--pri { background: var(--pl-pri); border-color: var(--pl-pri); color: var(--pl-pritx); }
+.app-player .pl-btn--ok { background: var(--pl-ok); border-color: var(--pl-ok); color: var(--pl-oktx); }
+.app-player .pl-btn--big { min-height: 58px; font-size: 18px; }
+.app-player .pl-btn--ghost { background: transparent; border-color: transparent; color: var(--pl-tx2); }
+.app-player .pl-btn--inline { align-self: flex-start; }
+
+/* --- 1. Сегодня --- */
+.app-player .pl-card {
+  background: var(--pl-el); border: 1px solid var(--pl-bd); border-radius: 22px;
+  padding: 20px; display: flex; flex-direction: column; gap: 12px;
+}
+.app-player .pl-card-text { font-size: 20px; line-height: 1.4; }
+.app-player .pl-card-th { font-family: var(--pl-thai); font-size: 18px; color: var(--pl-tx2); }
+.app-player .pl-card--done { font-size: 18px; text-align: center; color: var(--pl-ok); }
+.app-player .pl-next {
+  display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box;
+  padding: 14px 16px; border: 1px solid var(--pl-bd); border-radius: 18px;
+  background: transparent; color: var(--pl-tx); font: inherit; text-align: left; cursor: pointer;
+}
+.app-player .pl-next-num {
+  flex: none; min-width: 40px; height: 40px; padding: 0 6px; box-sizing: border-box; border-radius: 20px;
+  border: 1px solid var(--pl-ac); color: var(--pl-ac);
+  display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px;
+}
+.app-player .pl-next-t { font-size: 16px; }
+.app-player .pl-next-s { font-size: 13px; color: var(--pl-tx2); }
+.app-player .pl-today-prayer { padding: 0 4px; }
+.app-player .pl-meta-th { font-family: var(--pl-thai); font-size: 18px; }
+.app-player .pl-meta-s { font-size: 13px; color: var(--pl-tx2); }
+
+/* --- 4. Старт цикла --- */
+.app-player .pl-chips { display: flex; gap: 8px; }
+.app-player .pl-chip {
+  flex: 1; min-height: 56px; border: 1px solid var(--pl-bd); border-radius: 14px;
+  background: var(--pl-el); color: var(--pl-tx); font: 600 18px var(--font-body); cursor: pointer;
+}
+.app-player .pl-chip[aria-checked="true"] { background: var(--pl-pri); border-color: var(--pl-pri); color: var(--pl-pritx); }
+.app-player .pl-sum { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-stepper { display: flex; align-items: center; gap: 6px; }
+.app-player .pl-step {
+  width: 44px; height: 44px; border: 1px solid var(--pl-bd); border-radius: 12px;
+  background: var(--pl-el); color: var(--pl-tx); font: 500 20px var(--font-body); cursor: pointer;
+}
+.app-player .pl-step-val { min-width: 92px; text-align: center; font-weight: 600; white-space: nowrap; }
+
+/* --- 7–10. Цикл: на экране только предложение --- */
+.app-player .pl-cycle {
+  position: relative; flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.app-player .pl-dots { flex: none; display: flex; gap: 8px; justify-content: center; padding: max(22px, env(safe-area-inset-top)) 0 0; }
+.app-player .pl-dot { width: 7px; height: 7px; border-radius: 4px; background: var(--pl-faint); }
+.app-player .pl-dot--past { background: var(--pl-tx2); }
+.app-player .pl-dot--on { background: var(--pl-ac); }
+.app-player .pl-stage {
+  flex: 1; min-height: 0; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: 12px max(26px, env(safe-area-inset-right)) 12px max(26px, env(safe-area-inset-left));
+}
+.app-player .pl-stage .pl-texts .pl-th, .app-player .pl-stage .pl-texts .pl-tr { transition: color 0.35s ease; }
+.app-player .pl-stage--turn .pl-texts .pl-th, .app-player .pl-stage--turn .pl-texts .pl-tr { color: var(--pl-dim); }
+.app-player .pl-wave { stroke: var(--pl-ac); transition: opacity 0.3s ease; }
+.app-player .pl-stage--turn .pl-wave { opacity: 0; }
+.app-player .pl-breath { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
+.app-player .pl-breath-dot { width: 16px; height: 16px; border-radius: 8px; background: var(--pl-ok); animation: app-player-breathe 1.6s ease-in-out infinite alternate; }
+.app-player .pl-stage .pl-breath { opacity: 0; transition: opacity 0.3s ease; }
+.app-player .pl-stage--turn .pl-breath { opacity: 1; }
+@keyframes app-player-breathe { from { transform: scale(0.7); opacity: 0.5; } to { transform: scale(1.15); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-player .pl-breath-dot { animation: none; }
+}
+/* Часть 3: текст скрыт; держите палец — виден */
+.app-player .pl-ph { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.app-player .pl-ph-bar { width: 280px; max-width: 80%; height: 12px; border-radius: 6px; background: var(--pl-bd); }
+.app-player .pl-ph-bar--s { width: 220px; }
+.app-player .pl-texts--peek { display: none; }
+.app-player .pl-stage--peek .pl-ph, .app-player .pl-stage--peek .pl-eye { display: none; }
+.app-player .pl-stage--peek .pl-texts--peek { display: flex; }
+.app-player .pl-stage--peek.pl-stage--turn .pl-texts .pl-th, .app-player .pl-stage--peek.pl-stage--turn .pl-texts .pl-tr { color: var(--pl-tx); }
+.app-player .pl-eye { color: var(--pl-faint); }
+/* Часть 4: почти пусто; держите кнопку — звучит запись */
+.app-player .pl-stage--p4 { justify-content: flex-end; padding-bottom: 70px; }
+.app-player .pl-listen {
+  width: 84px; height: 84px; border-radius: 42px; border: 1px solid var(--pl-bd);
+  background: transparent; color: var(--pl-tx2);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  -webkit-user-select: none; user-select: none; touch-action: none;
+}
+.app-player .pl-listen:active { background: var(--pl-el); color: var(--pl-tx); }
+.app-player .pl-bar { flex: none; height: 3px; background: var(--pl-bd); margin-bottom: env(safe-area-inset-bottom); }
+.app-player .pl-bar-fill { height: 3px; width: 0; background: var(--pl-ac); }
+.app-player .pl-loading { color: var(--pl-tx2); font-size: 22px; }
+
+/* --- 11. Пауза и меню --- */
+.app-player .pl-cycle--paused .pl-stage { opacity: 0.12; }
+.app-player .pl-over {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column;
+  background: var(--pl-scrim); color: #FFFFFF;
+}
+.app-player .pl-over .pl-ico { color: rgba(255, 255, 255, 0.8); }
+.app-player .pl-over-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.app-player .pl-over-part { font-size: 15px; opacity: 0.85; }
+.app-player .pl-over-left { font-family: var(--font-display); font-size: 34px; }
+.app-player .pl-over-note { font-size: 13px; opacity: 0.75; }
+.app-player .pl-big-play {
+  margin-top: 18px; width: 84px; height: 84px; border-radius: 42px; border: none;
+  background: var(--pl-pri); color: var(--pl-pritx);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.app-player .pl-sheet {
+  flex: none; background: var(--pl-el); color: var(--pl-tx); border-radius: 20px 20px 0 0;
+  padding: 8px 20px max(14px, env(safe-area-inset-bottom));
+}
+.app-player .pl-sheet-row { min-height: 52px; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.app-player .pl-sheet-row--quiet { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-sheet-row--quiet .pl-step { width: 40px; height: 40px; background: transparent; border-color: transparent; color: var(--pl-tx2); }
+.app-player .pl-sheet-row--quiet .pl-step-val { min-width: 72px; color: var(--pl-tx); font-weight: 500; }
+
+/* --- 5–6. Проверка --- */
+.app-player .pl-body--check { gap: 16px; }
+.app-player .pl-body--check .pl-btn--big + .pl-btn--big { margin-top: -4px; }
+.app-player .pl-status { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--pl-ink); }
+.app-player .pl-status--ok { color: var(--pl-ok); }
+.app-player .pl-status-dot { width: 10px; height: 10px; border-radius: 5px; background: currentColor; }
+
+/* --- Горизонтально (13–14): длинное предложение в одну строку --- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl { max-width: none; }
+  .app-player .pl-dots { padding-top: 14px; }
+  .app-player .pl-stage { gap: 12px; padding-top: 4px; padding-bottom: 4px; }
+  .app-player .pl-texts { gap: 6px; }
+  .app-player .pl-stage .pl-texts .pl-th { font-size: 40px; line-height: 1.4; }
+  .app-player .pl-stage .pl-texts--two .pl-th { font-size: 30px; }
+  .app-player .pl-stage .pl-texts--many .pl-th { font-size: 20px; line-height: 1.3; }
+  .app-player .pl-stage .pl-texts--many .pl-tr { display: none; }
+  .app-player .pl-stage .pl-texts .pl-tr { font-size: 19px; margin-top: 0; }
+  .app-player .pl-stage--p4 { padding-bottom: 24px; }
+}
