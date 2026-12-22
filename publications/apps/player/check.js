@@ -27,6 +27,7 @@ const UI = {
   'edit.thai': [], 'edit.translit': [], 'edit.done': [], 'edit.listen': [], 'edit.note': [], 'edit.restore': [],
   'time.hour_approx': [], 'time.approx_min': ['{n}'],
   'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}'],
+  'lib.title': [], 'lib.line': ['{n}', '{l}', '{m}'], 'lib.current': [], 'lib.own': [], 'lib.edit': ['{name}'], 'lib.own_none': [], 'lib.add': [], 'lib.import': [], 'lib.device_note': [], 'own.title_new': [], 'own.title_edit': [], 'own.name_th': [], 'own.name_tr': [], 'own.phrases': [], 'own.add_files': [], 'own.files_note': [], 'own.save': [], 'own.export': [], 'own.exported': [], 'own.delete': [], 'own.delete_sure': [], 'own.up': [], 'own.remove': [], 'own.ph_th': [], 'own.ph_tr': [], 'own.aria_th': ['{n}'], 'own.aria_tr': ['{n}'], 'own.source_me': [], 'own.err_name': [], 'own.err_name_tr': [], 'own.err_none': [], 'own.err_th': ['{n}'], 'own.err_tr': ['{n}'], 'own.err_big': ['{name}'], 'own.err_audio': [], 'own.err_store': [], 'own.err_file': [], 'set.title': [], 'set.len': [], 'set.len_note': [], 'set.data': [], 'set.data_note': [], 'set.export': [], 'set.import': [], 'set.import_sure': [], 'set.import_ok': [], 'set.exported': [], 'set.err_file': [], 'set.home': [], 'set.help': [], 'set.help_text': ['{link}'], 'set.help_link': [], 'set.help_url': [],
   'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': []
 };
 
@@ -78,6 +79,8 @@ function check(data, opts) {
     });
     const mw = get(data.ui, 'cycle.media_what');
     if (!Array.isArray(mw) || mw.length !== 4 || !mw.every(str)) out.push('ui.cycle.media_what: 4 строки — по одной на часть');
+    const hs = get(data.ui, 'set.home_steps');
+    if (!Array.isArray(hs) || !hs.length || !hs.every(str)) out.push('ui.set.home_steps: список строк');
     const tm = get(data.ui, 'time.min');
     if (!Array.isArray(tm) || tm.length !== 3 || !tm.every(str)) out.push('ui.time.min: 3 формы слова «минута»');
   }

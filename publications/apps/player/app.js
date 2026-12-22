@@ -3,6 +3,7 @@
 // Правила приложений сайта: без fetch и прямого хранилища — только ctx.storage, ctx.files и ctx.asset;
 // разметка — через createElement.
 // Версия 0.3: + «Молитва» (сама карта), касание предложения, «Трудное место», «Правка текста», «Вместе с диктором».
+// Версия 0.4: + «Все молитвы», «Своя молитва» (аудио — ctx.files, файл молитвы), «Настройки и данные» (резервная копия).
 (function () {
   'use strict';
 
@@ -291,7 +292,10 @@
 
     status: function (ctx) {
       var ui = ctx.data.ui;
-      var p = ctx.data.prayers[0];
+      var cur = ctx.storage.get('cur:' + ctx.lang);
+      var own = ctx.storage.get('own:' + ctx.lang);
+      var all = ctx.data.prayers.concat(Array.isArray(own) ? own.filter(function (x) { return x && x.id && Array.isArray(x.phrases) && x.phrases.length; }) : []);
+      var p = all.filter(function (x) { return x.id === cur; })[0] || all[0];
       var list = units(p.phrases.length);
       var prog = cleanProgress((ctx.storage.get('prog:' + ctx.lang) || {})[p.id], list);
       var pl = plan(list, prog, dayOf(Date.now()));
@@ -304,14 +308,23 @@
     mount: function (root, ctx) {
       var ui = ctx.data.ui;
       var L = ctx.lang;
-      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L };
+      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L };
+      var OWN_ID_RE = /^own-[a-z0-9]{4,16}$/;
       var SPEED = Number(window.__plSpeed) > 0 ? Number(window.__plSpeed) : 1; // только для проверки у себя (_preview)
       var reduced = !!ctx.reducedMotion;
       var app = h('div', 'pl');
       root.appendChild(app);
 
       // ---------- Хранение ----------
-      function prayers() { return ctx.data.prayers; }
+      // Молитвы: встроенные (данные приложения) и свои (описание — ctx.storage, аудио — ctx.files)
+      function ownList() {
+        var o = ctx.storage.get(K.own);
+        return Array.isArray(o) ? o.filter(function (x) { return x && typeof x.id === 'string' && OWN_ID_RE.test(x.id) && Array.isArray(x.phrases) && x.phrases.length; }) : [];
+      }
+      function saveOwnList(list) { return ctx.storage.set(K.own, list); }
+      function prayers() { return ctx.data.prayers.concat(ownList()); }
+      function isOwn(p) { return OWN_ID_RE.test(p.id); }
+      function current() { var id = ctx.storage.get(K.cur); return prayerById(id) || prayers()[0]; }
       function prayerById(id) { for (var i = 0; i < prayers().length; i++) if (prayers()[i].id === id) return prayers()[i]; return null; }
       function allProg() { var r = ctx.storage.get(K.prog); return r && typeof r === 'object' ? r : {}; }
       function progOf(p) { return cleanProgress(allProg()[p.id], units(p.phrases.length)); }
@@ -348,7 +361,13 @@
       }
       function loadPcm(path) {
         if (pcmCache[path]) return pcmCache[path];
-        pcmCache[path] = ctx.asset(path).then(decode).then(function (b) {
+        var src = path.indexOf('file:') === 0
+          ? ctx.files.get(path.slice(5)).then(function (blob) {
+            if (!blob) throw new Error('аудиофайл своей молитвы не найден на этом устройстве');
+            return blob.arrayBuffer ? blob.arrayBuffer() : new Response(blob).arrayBuffer();
+          })
+          : ctx.asset(path);
+        pcmCache[path] = src.then(decode).then(function (b) {
           rate = b.sampleRate;
           var ch = b.getChannelData(0);
           if (b.numberOfChannels > 1) {
@@ -474,11 +493,11 @@
       // --- 1. Сегодня ---
       function screenToday() {
         show(function () {
-          var p = prayers()[0];
+          var p = current();
           var prog = progOf(p);
           var pl = plan(units(p.phrases.length), prog, today());
           var cy = cleanCycle(ctx.storage.get(K.cyc));
-          app.appendChild(topBar(icoButton('close', ui.aria.close, function () { ctx.close(); })));
+          app.appendChild(topBar(icoButton('close', ui.aria.close, function () { ctx.close(); }), icoButton('sliders', ui.aria.settings, screenSettings)));
           var body = h('div', 'pl-body pl-body--today');
           body.appendChild(h('h2', 'pl-h1', ui.today.title));
           if (pl.checks.length) {
@@ -509,6 +528,8 @@
           meta.appendChild(thaiNode(p.prayer.name_pali_phonetic_thai, 'pl-meta-th'));
           meta.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned, { n: ctx.num(pl.learned), m: ctx.num(pl.total) }) + ' · ' + ui.today.map));
           body.appendChild(meta);
+          var allB = button('pl-link pl-link--left', ui.today.all + ' →', screenLibrary);
+          body.appendChild(allB);
           app.appendChild(body);
           app.appendChild(foot());
         });
@@ -1200,6 +1221,349 @@
           }).catch(function (err) { ctx.reportError(err); });
           return { cleanup: stop };
         });
+      }
+
+
+      // =====================================================================
+      // Часть 5: все молитвы, своя молитва, настройки и данные
+      // =====================================================================
+
+      function download(name, text) {
+        var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        var a = h('a'); a.href = url; a.download = name; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      }
+      function pickFile(accept, multiple, onFiles) {
+        var inp = h('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = !!multiple; inp.style.display = 'none';
+        inp.addEventListener('change', function () { var f = Array.prototype.slice.call(inp.files || []); if (inp.parentNode) inp.parentNode.removeChild(inp); if (f.length) onFiles(f); });
+        app.appendChild(inp); inp.click();
+      }
+      function blobToB64(blob) {
+        return new Promise(function (res, rej) {
+          var r = new FileReader();
+          r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+          r.onerror = function () { rej(r.error); };
+          r.readAsDataURL(blob);
+        });
+      }
+      function b64ToBlob(b64, type) {
+        var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+        for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+        return new Blob([u], { type: type || 'audio/mpeg' });
+      }
+      function newOwnId() { return 'own-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+      // Проверка своей молитвы (та же схема, что у встроенной; ru — нужна транскрипция)
+      function ownProblems(p) {
+        var out = [];
+        if (!p.prayer || !String(p.prayer.name_pali_phonetic_thai || '').trim()) out.push(ui.own.err_name);
+        if (L === 'ru' && (!p.prayer || !String(p.prayer.name_pali_phonetic_cyrillic || '').trim())) out.push(ui.own.err_name_tr);
+        if (!p.phrases.length) out.push(ui.own.err_none);
+        p.phrases.forEach(function (f, i) {
+          if (!String(f.pali_phonetic_thai || '').trim()) out.push(fmt(ui.own.err_th, { n: i + 1 }));
+          if (L === 'ru' && !String(f.pali_phonetic_cyrillic || '').trim()) out.push(fmt(ui.own.err_tr, { n: i + 1 }));
+        });
+        return out;
+      }
+      function msgBox() { var m = h('div', 'pl-msg'); m.setAttribute('role', 'status'); return m; }
+      function say(m, text, bad) { m.textContent = text; m.classList.toggle('pl-msg--bad', !!bad); }
+
+      // --- Все молитвы ---
+      function screenLibrary() {
+        show(function () {
+          var cur = current();
+          app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
+          var body = h('div', 'pl-body');
+          body.appendChild(h('h2', 'pl-h1', ui.lib.title));
+          function item(p) {
+            var list = units(p.phrases.length);
+            var pl = plan(list, progOf(p), today());
+            var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { ctx.storage.set(K.cur, p.id); screenToday(); });
+            var t = h('div', 'pl-grow');
+            t.appendChild(thaiNode(p.prayer.name_pali_phonetic_thai, 'pl-lib-th'));
+            t.appendChild(h('div', 'pl-lib-s', (L === 'ru' && p.prayer.name_pali_phonetic_cyrillic ? p.prayer.name_pali_phonetic_cyrillic + ' · ' : '') +
+              fmt(ui.lib.line, { n: ctx.num(p.phrases.length), l: ctx.num(pl.learned), m: ctx.num(pl.total) })));
+            var bar = h('div', 'pl-lib-bar'); var f = h('div', 'pl-lib-fill'); f.style.width = (100 * pl.learned / pl.total).toFixed(1) + '%'; bar.appendChild(f); t.appendChild(bar);
+            b.appendChild(t);
+            if (p.id === cur.id) b.appendChild(h('span', 'pl-lib-cur', ui.lib.current));
+            return b;
+          }
+          ctx.data.prayers.forEach(function (p) { body.appendChild(item(p)); });
+          body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.lib.own));
+          var own = ownList();
+          own.forEach(function (p) {
+            var row = h('div', 'pl-lib-row');
+            row.appendChild(item(p));
+            var ed = button('pl-ico', null, function () { screenOwn(p); });
+            ed.setAttribute('aria-label', fmt(ui.lib.edit, { name: p.prayer.name_pali_phonetic_thai }));
+            ed.appendChild(penIcon());
+            row.appendChild(ed);
+            body.appendChild(row);
+          });
+          if (!own.length) body.appendChild(h('p', 'pl-note', ui.lib.own_none));
+          body.appendChild(button('pl-btn pl-btn--dashed', ui.lib.add, function () { screenOwn(null); }));
+          var imp = button('pl-link pl-link--left', ui.lib.import, function () {
+            pickFile('application/json,.json', false, function (files) { importOwn(files[0], m); });
+          });
+          body.appendChild(imp);
+          var m = msgBox();
+          body.appendChild(m);
+          body.appendChild(h('p', 'pl-note', ui.lib.device_note));
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
+      }
+
+      // --- Своя молитва: аудиофайлы предложений и тексты ---
+      function screenOwn(orig) {
+        show(function () {
+          var p = orig ? JSON.parse(JSON.stringify(orig)) : { id: newOwnId(), prayer: { name_pali_phonetic_thai: '', name_pali_phonetic_cyrillic: '' }, author: { source_audio: ui.own.source_me }, phrases: [] };
+          var pending = {}; // новые файлы: номер записи → Blob (сохраняются в ctx.files при «Сохранить»)
+          var seq = 0;
+          p.phrases.forEach(function (f) { f._k = 'k' + (seq++); f._src = f.audio; });
+          app.appendChild(topBar(icoButton('back', ui.aria.back, screenLibrary)));
+          app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', orig ? ui.own.title_edit : ui.own.title_new));
+          var body = h('div', 'pl-body pl-body--edit');
+          function field(label, val, th, onIn) {
+            var id = 'pl-own-' + Math.random().toString(36).slice(2, 8);
+            var l = h('label', 'pl-label', label); l.htmlFor = id;
+            var i = h('input', 'pl-inp' + (th ? ' pl-inp--th' : '')); i.id = id; i.value = val || ''; if (th) i.lang = 'th';
+            i.addEventListener('input', function () { onIn(i.value); });
+            body.appendChild(l); body.appendChild(i);
+          }
+          field(ui.own.name_th, p.prayer.name_pali_phonetic_thai, true, function (v) { p.prayer.name_pali_phonetic_thai = v; });
+          if (L === 'ru') field(ui.own.name_tr, p.prayer.name_pali_phonetic_cyrillic, false, function (v) { p.prayer.name_pali_phonetic_cyrillic = v; });
+          body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.own.phrases));
+          var listBox = h('div', 'pl-own-list');
+          body.appendChild(listBox);
+          var add = button('pl-btn pl-btn--dashed', ui.own.add_files, function () {
+            pickFile('audio/*', true, function (files) {
+              files.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+              files.forEach(function (file) {
+                if (p.phrases.length >= 40) return;
+                if (file.size > 5 * 1024 * 1024) { say(m, fmt(ui.own.err_big, { name: file.name }), true); return; }
+                var k = 'k' + (seq++);
+                pending[k] = file;
+                p.phrases.push({ _k: k, _name: file.name, pali_phonetic_thai: '', pali_phonetic_cyrillic: '' });
+              });
+              paintList();
+            });
+          });
+          body.appendChild(add);
+          body.appendChild(h('p', 'pl-note', ui.own.files_note));
+          var m = msgBox();
+          body.appendChild(m);
+          var save = button('pl-btn pl-btn--pri pl-btn--big', ui.own.save, doSave);
+          body.appendChild(save);
+          if (orig) {
+            var row = h('div', 'pl-own-actions');
+            row.appendChild(button('pl-link', ui.own.export, function () { exportOwn(orig, m); }));
+            var del = button('pl-link pl-link--danger', ui.own.delete, function () {
+              if (!del.getAttribute('data-sure')) { del.setAttribute('data-sure', '1'); del.textContent = ui.own.delete_sure; return; }
+              removeOwn(orig).then(screenLibrary);
+            });
+            row.appendChild(del);
+            body.appendChild(row);
+          }
+          app.appendChild(body);
+          app.appendChild(foot());
+
+          function paintList() {
+            while (listBox.firstChild) listBox.removeChild(listBox.firstChild);
+            p.phrases.forEach(function (f, i) {
+              var card = h('div', 'pl-own-card');
+              var top = h('div', 'pl-own-top');
+              top.appendChild(h('span', 'pl-own-n', ctx.num(i + 1)));
+              top.appendChild(h('span', 'pl-grow pl-own-file', f._name || ''));
+              var lis = button('pl-ico', null, function () {
+                var pr = pending[f._k] ? (pending[f._k].arrayBuffer ? pending[f._k].arrayBuffer() : new Response(pending[f._k]).arrayBuffer()).then(decode).then(function (b) { return new Float32Array(b.getChannelData(0)); }) : loadPcm(f._src);
+                pr.then(function (v) { freeUrls(); play(blobUrl(v), false, null); }).catch(function () { say(m, ui.own.err_audio, true); });
+              });
+              lis.setAttribute('aria-label', ui.prayer.listen); lis.appendChild(icon('ear', 20));
+              var up = button('pl-ico', '↑', function () { if (i > 0) { var t = p.phrases[i - 1]; p.phrases[i - 1] = f; p.phrases[i] = t; paintList(); } });
+              up.setAttribute('aria-label', ui.own.up); up.disabled = i === 0;
+              var rm = button('pl-ico', '×', function () { p.phrases.splice(i, 1); delete pending[f._k]; paintList(); });
+              rm.setAttribute('aria-label', ui.own.remove);
+              top.appendChild(lis); top.appendChild(up); top.appendChild(rm);
+              card.appendChild(top);
+              var th = h('input', 'pl-inp pl-inp--th'); th.lang = 'th'; th.value = f.pali_phonetic_thai || ''; th.placeholder = ui.own.ph_th;
+              th.setAttribute('aria-label', fmt(ui.own.aria_th, { n: i + 1 }));
+              th.addEventListener('input', function () { f.pali_phonetic_thai = th.value; });
+              card.appendChild(th);
+              if (L === 'ru') {
+                var tr = h('input', 'pl-inp'); tr.value = f.pali_phonetic_cyrillic || ''; tr.placeholder = ui.own.ph_tr;
+                tr.setAttribute('aria-label', fmt(ui.own.aria_tr, { n: i + 1 }));
+                tr.addEventListener('input', function () { f.pali_phonetic_cyrillic = tr.value; });
+                card.appendChild(tr);
+              }
+              listBox.appendChild(card);
+            });
+          }
+          paintList();
+
+          function doSave() {
+            say(m, '');
+            var probs = ownProblems(p);
+            if (probs.length) { say(m, probs.slice(0, 3).join(' '), true); return; }
+            save.disabled = true;
+            if (!ctx.files.available) { say(m, ui.own.err_store, true); save.disabled = false; return; }
+            // Аудио: каждый файл под ключом <молитва>/<запись>; старые записи, которых больше нет, удаляются
+            var keep = {}, jobs = [];
+            p.phrases.forEach(function (f, i) {
+              var key = p.id + '/' + f._k + '-' + Date.now().toString(36);
+              if (pending[f._k]) { jobs.push(ctx.files.set(key, pending[f._k])); f.audio = 'file:' + key; }
+              else f.audio = f._src;
+              keep[f.audio] = 1;
+              f.id = i + 1;
+            });
+            Promise.all(jobs).then(function () {
+              (orig ? orig.phrases : []).forEach(function (f) { if (!keep[f.audio] && f.audio.indexOf('file:') === 0) ctx.files.remove(f.audio.slice(5)).catch(function () {}); });
+              var clean = { id: p.id, prayer: { name_pali_phonetic_thai: p.prayer.name_pali_phonetic_thai.trim(), name_pali_phonetic_cyrillic: (p.prayer.name_pali_phonetic_cyrillic || '').trim() },
+                author: { source_audio: p.author && p.author.source_audio ? p.author.source_audio : ui.own.source_me },
+                phrases: p.phrases.map(function (f) { return { id: f.id, audio: f.audio, _name: f._name || '', pali_phonetic_thai: f.pali_phonetic_thai.trim(), pali_phonetic_cyrillic: (f.pali_phonetic_cyrillic || '').trim() }; }) };
+              var list = ownList().filter(function (x) { return x.id !== clean.id; }).concat([clean]);
+              if (!saveOwnList(list)) throw new Error('storage');
+              // Число предложений поменялось — прогресс шагов этой молитвы начинается заново
+              if (orig && orig.phrases.length !== clean.phrases.length) { var all = allProg(); delete all[clean.id]; ctx.storage.set(K.prog, all); }
+              pcmCache = {};
+              ctx.files.persist();
+              ctx.storage.set(K.cur, clean.id);
+              ctx.track('own-saved');
+              screenToday();
+            }).catch(function () { save.disabled = false; say(m, ui.own.err_store, true); });
+          }
+          return { cleanup: function () { stopAudio(); } };
+        });
+      }
+      function removeOwn(p) {
+        var jobs = p.phrases.map(function (f) { return f.audio.indexOf('file:') === 0 ? ctx.files.remove(f.audio.slice(5)).catch(function () {}) : Promise.resolve(); });
+        return Promise.all(jobs).then(function () {
+          saveOwnList(ownList().filter(function (x) { return x.id !== p.id; }));
+          var all = allProg(); delete all[p.id]; ctx.storage.set(K.prog, all);
+          if (ctx.storage.get(K.cur) === p.id) ctx.storage.remove(K.cur);
+          var cy = cleanCycle(ctx.storage.get(K.cyc)); if (cy && cy.pid === p.id) ctx.storage.remove(K.cyc);
+        });
+      }
+      // Файл своей молитвы: JSON с аудио в base64 — им можно поделиться и загрузить на другом устройстве
+      function ownToJson(p) {
+        return Promise.all(p.phrases.map(function (f) {
+          var g = f.audio.indexOf('file:') === 0 ? ctx.files.get(f.audio.slice(5)) : Promise.resolve(null);
+          return g.then(function (blob) { return blob ? blobToB64(blob).then(function (b) { return { b: b, t: blob.type || 'audio/mpeg' }; }) : null; });
+        })).then(function (aud) {
+          return { app: 'player', kind: 'prayer', version: 1, prayer: p.prayer, author: p.author,
+            phrases: p.phrases.map(function (f, i) { return { pali_phonetic_thai: f.pali_phonetic_thai, pali_phonetic_cyrillic: f.pali_phonetic_cyrillic || '', name: f._name || '', audio_type: aud[i] ? aud[i].t : '', audio_base64: aud[i] ? aud[i].b : '' }; }) };
+        });
+      }
+      function exportOwn(p, m) {
+        ownToJson(p).then(function (o) { download('player-' + p.id + '.json', JSON.stringify(o)); say(m, ui.own.exported); })
+          .catch(function () { say(m, ui.own.err_store, true); });
+      }
+      function ownFromJson(o) {
+        if (!o || o.app !== 'player' || o.kind !== 'prayer' || !Array.isArray(o.phrases) || !o.phrases.length || o.phrases.length > 40) return null;
+        var p = { id: newOwnId(), prayer: { name_pali_phonetic_thai: String((o.prayer || {}).name_pali_phonetic_thai || '').slice(0, 200), name_pali_phonetic_cyrillic: String((o.prayer || {}).name_pali_phonetic_cyrillic || '').slice(0, 200) },
+          author: { source_audio: String((o.author || {}).source_audio || ui.own.source_me).slice(0, 200) }, phrases: [] };
+        var blobs = [];
+        for (var i = 0; i < o.phrases.length; i++) {
+          var f = o.phrases[i] || {};
+          if (typeof f.audio_base64 !== 'string' || !f.audio_base64) return null;
+          try { blobs.push(b64ToBlob(f.audio_base64, /^audio\/[a-z0-9.+-]+$/.test(f.audio_type || '') ? f.audio_type : 'audio/mpeg')); } catch (e) { return null; }
+          p.phrases.push({ id: i + 1, _name: String(f.name || '').slice(0, 120), pali_phonetic_thai: String(f.pali_phonetic_thai || '').slice(0, 400), pali_phonetic_cyrillic: String(f.pali_phonetic_cyrillic || '').slice(0, 400) });
+        }
+        return ownProblems(p).length ? null : { p: p, blobs: blobs };
+      }
+      function storeOwn(r) {
+        return Promise.all(r.blobs.map(function (b, i) { var key = r.p.id + '/k' + i; r.p.phrases[i].audio = 'file:' + key; return ctx.files.set(key, b); }))
+          .then(function () { saveOwnList(ownList().concat([r.p])); ctx.files.persist(); return r.p; });
+      }
+      function importOwn(file, m) {
+        if (file.size > 60 * 1024 * 1024) { say(m, ui.own.err_file, true); return; }
+        file.text().then(function (t) {
+          var r = ownFromJson(JSON.parse(t));
+          if (!r) { say(m, ui.own.err_file, true); return; }
+          return storeOwn(r).then(function (p) { ctx.storage.set(K.cur, p.id); ctx.track('own-import'); screenToday(); });
+        }).catch(function () { say(m, ui.own.err_file, true); });
+      }
+
+      // --- Настройки и данные ---
+      function screenSettings() {
+        show(function () {
+          app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
+          var body = h('div', 'pl-body');
+          body.appendChild(h('h2', 'pl-h1', ui.set.title));
+          var c1 = h('div', 'pl-card pl-card--set');
+          var r1 = h('div', 'pl-set-row');
+          var t1 = h('div', 'pl-grow'); t1.appendChild(h('div', '', ui.set.len)); t1.appendChild(h('div', 'pl-note0', ui.set.len_note));
+          r1.appendChild(t1);
+          r1.appendChild(stepper(function () { return settings().len; }, function (v) { saveSettings({ len: v }); }));
+          c1.appendChild(r1);
+          body.appendChild(c1);
+
+          var c2 = h('div', 'pl-card pl-card--set');
+          c2.appendChild(h('div', 'pl-set-h', ui.set.data));
+          c2.appendChild(h('p', 'pl-note0', ui.set.data_note));
+          var row = h('div', 'pl-set-btns');
+          var m = msgBox();
+          row.appendChild(button('pl-btn', ui.set.export, function () { exportAll(m); }));
+          var imp = button('pl-btn', ui.set.import, function () {
+            pickFile('application/json,.json', false, function (files) {
+              files[0].text().then(function (t) {
+                var o = JSON.parse(t);
+                if (!o || o.app !== 'player' || o.kind !== 'backup') throw new Error('bad');
+                if (!imp.getAttribute('data-sure')) { pendingBackup = o; imp.setAttribute('data-sure', '1'); say(m, ui.set.import_sure); imp.textContent = ui.set.import_ok; return; }
+              }).catch(function () { say(m, ui.set.err_file, true); });
+            });
+          });
+          var pendingBackup = null;
+          imp.addEventListener('click', function (e) {
+            if (imp.getAttribute('data-sure') && pendingBackup) { e.stopImmediatePropagation(); importAll(pendingBackup, m); }
+          }, true);
+          row.appendChild(imp);
+          c2.appendChild(row);
+          c2.appendChild(m);
+          var home = h('details', 'pl-details');
+          home.appendChild(h('summary', '', ui.set.home));
+          ui.set.home_steps.forEach(function (s) { home.appendChild(h('p', 'pl-note0', s)); });
+          c2.appendChild(home);
+          body.appendChild(c2);
+
+          var c3 = h('div', 'pl-card pl-card--set');
+          c3.appendChild(h('div', 'pl-set-h', ui.set.help));
+          var hp = h('p', 'pl-note0');
+          var parts = String(ui.set.help_text).split('{link}');
+          hp.appendChild(document.createTextNode(parts[0] || ''));
+          var a = h('a', '', ui.set.help_link); a.href = ui.set.help_url; a.target = '_blank'; a.rel = 'noopener';
+          hp.appendChild(a);
+          hp.appendChild(document.createTextNode(parts[1] || ''));
+          c3.appendChild(hp);
+          body.appendChild(c3);
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
+      }
+      var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur'];
+      function exportAll(m) {
+        var o = { app: 'player', kind: 'backup', version: 1, lang: L, date: new Date().toISOString().slice(0, 10), data: {}, own: [] };
+        BACKUP_KEYS.forEach(function (k) { var v = ctx.storage.get(K[k]); if (v !== null && v !== undefined) o.data[k] = v; });
+        Promise.all(ownList().map(ownToJson)).then(function (list) {
+          o.own = list.map(function (x, i) { x.id = ownList()[i].id; return x; });
+          download('player-backup-' + o.date + '.json', JSON.stringify(o));
+          say(m, ui.set.exported);
+        }).catch(function () { say(m, ui.set.err_file, true); });
+      }
+      function importAll(o, m) {
+        var parsed = (Array.isArray(o.own) ? o.own : []).map(function (x) { var r = ownFromJson(x); if (r && typeof x.id === 'string' && OWN_ID_RE.test(x.id)) r.p.id = x.id; return r; });
+        if (parsed.some(function (r) { return !r; })) { say(m, ui.set.err_file, true); return; }
+        // Заменить всё: сначала убрать свои молитвы (и их аудио), потом записать копию
+        Promise.all(ownList().map(removeOwn)).then(function () {
+          saveOwnList([]);
+          return parsed.reduce(function (pr, r) { return pr.then(function () { return storeOwn(r); }); }, Promise.resolve());
+        }).then(function () {
+          BACKUP_KEYS.forEach(function (k) { if (o.data && o.data[k] !== undefined) ctx.storage.set(K[k], o.data[k]); else ctx.storage.remove(K[k]); });
+          ctx.storage.remove(K.cyc);
+          pcmCache = {};
+          ctx.track('backup-import');
+          screenToday();
+        }).catch(function () { say(m, ui.set.err_file, true); });
       }
 
       // Старт: незаконченный цикл — сразу к нему (на паузе), иначе «Сегодня»

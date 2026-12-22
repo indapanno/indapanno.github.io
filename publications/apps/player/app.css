@@ -321,6 +321,48 @@
 .app-player .pl-leg-v { width: 14px; height: 2px; background: var(--pl-ac); }
 .app-player .pl-leg-y { width: 14px; height: 0; border-top: 2px dotted var(--pl-ok); }
 
+/* --- Все молитвы, своя молитва, настройки --- */
+.app-player .pl-link--left { align-self: flex-start; padding-left: 4px; }
+.app-player .pl-link--danger { color: #D9826F; }
+.app-player[data-app-theme="light"] .pl-link--danger { color: #A63D2F; }
+.app-player .pl-btn--dashed { border-style: dashed; background: transparent; color: var(--pl-ink); }
+.app-player .pl-sec { margin-top: 8px; }
+.app-player .pl-lib {
+  width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--pl-bd); border-radius: 18px; background: var(--pl-el); color: var(--pl-tx);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.app-player .pl-lib--cur { border-color: var(--pl-ac); }
+.app-player .pl-lib-th { font-family: var(--pl-thai); font-size: 20px; line-height: 1.35; }
+.app-player .pl-lib-s { font-size: 13px; color: var(--pl-tx2); }
+.app-player .pl-lib-bar { margin-top: 8px; height: 4px; border-radius: 2px; background: var(--pl-bd); }
+.app-player .pl-lib-fill { height: 4px; border-radius: 2px; background: var(--pl-ok); }
+.app-player .pl-lib-cur { flex: none; font-size: 12px; color: var(--pl-ac); }
+.app-player .pl-lib-row { display: flex; align-items: center; gap: 4px; }
+.app-player .pl-lib-row .pl-lib { flex: 1; min-width: 0; }
+.app-player .pl-own-list { display: flex; flex-direction: column; gap: 10px; }
+.app-player .pl-own-card { border: 1px solid var(--pl-bd); border-radius: 16px; background: var(--pl-el); padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.app-player .pl-own-top { display: flex; align-items: center; gap: 4px; }
+.app-player .pl-own-top .pl-ico:disabled { opacity: 0.35; cursor: default; }
+.app-player .pl-own-n { width: 28px; height: 28px; border-radius: 8px; background: var(--pl-hl); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.app-player .pl-own-file { font-size: 13px; color: var(--pl-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-player .pl-inp { width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 12px; border: 1px solid var(--pl-bd); border-radius: 12px; background: var(--pl-bg); color: var(--pl-tx); font: 16px var(--font-body); }
+.app-player .pl-inp--th { font-family: var(--pl-thai); font-size: 19px; }
+.app-player .pl-inp:focus { outline: 2px solid var(--pl-ac); outline-offset: 1px; }
+.app-player .pl-own-actions { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.app-player .pl-msg--bad { color: #D9826F; }
+.app-player[data-app-theme="light"] .pl-msg--bad { color: #A63D2F; }
+.app-player .pl-card--set { gap: 10px; padding: 16px; }
+.app-player .pl-set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.app-player .pl-set-h { font-size: 16px; font-weight: 600; }
+.app-player .pl-note0 { margin: 0; font-size: 13px; line-height: 1.5; color: var(--pl-tx2); }
+.app-player .pl-note0 a { color: var(--link-color); }
+.app-player .pl-set-btns { display: flex; gap: 8px; }
+.app-player .pl-set-btns .pl-btn { flex: 1; font-size: 15px; padding: 0 10px; }
+.app-player .pl-set-row .pl-grow { min-width: 150px; }
+.app-player .pl-details summary { min-height: 44px; display: flex; align-items: center; color: var(--pl-ink); font-size: 15px; cursor: pointer; }
+.app-player .pl-details p { margin-bottom: 6px; }
+
 /* --- Горизонтально (13–14): длинное предложение в одну строку --- */
 @media (orientation: landscape) and (max-height: 520px) {
   .app-player .pl { max-width: none; }
