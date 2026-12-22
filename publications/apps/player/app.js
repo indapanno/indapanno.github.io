@@ -2,8 +2,7 @@
 // проверка после сна). ТЗ: claude/TZ_player.md, макет: «Плеер — макет» (экраны 1–17).
 // Правила приложений сайта: без fetch и прямого хранилища — только ctx.storage, ctx.files и ctx.asset;
 // разметка — через createElement.
-// Версия 0.2: мотор (шаги, прогресс, цикл), звук (склейка в WAV, звук по кругу, колокольчик, экран блокировки),
-// экраны «Сегодня», «Старт цикла», 4 части цикла, пауза, «Проверка» и её итог.
+// Версия 0.3: + «Молитва» (сама карта), касание предложения, «Трудное место», «Правка текста», «Вместе с диктором».
 (function () {
   'use strict';
 
@@ -305,7 +304,7 @@
     mount: function (root, ctx) {
       var ui = ctx.data.ui;
       var L = ctx.lang;
-      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L };
+      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L };
       var SPEED = Number(window.__plSpeed) > 0 ? Number(window.__plSpeed) : 1; // только для проверки у себя (_preview)
       var reduced = !!ctx.reducedMotion;
       var app = h('div', 'pl');
@@ -369,13 +368,20 @@
         return u;
       }
       function freeUrls() { urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* ничего */ } }); urls = []; }
-      // Звук шага: голос, голос с паузой, тишина, колокольчики 1–4 и конец
-      function buildSound(p, u) {
+      // Голос шага (Float32): предложения подряд
+      function voiceOf(p, u) {
         var paths = [];
         for (var i = u.from; i <= u.to; i++) paths.push(p.phrases[i - 1].audio);
-        return Promise.all(paths.map(loadPcm)).then(function (list) {
+        return Promise.all(paths.map(loadPcm)).then(function (list) { return voicePcm(list, rate); });
+      }
+      // Один раз прослушать шаг
+      function listenOnce(p, u) {
+        return voiceOf(p, u).then(function (v) { freeUrls(); play(blobUrl(v), false, null); });
+      }
+      // Звук шага: голос, голос с паузой, тишина, колокольчики 1–4 и конец
+      function buildSound(p, u) {
+        return voiceOf(p, u).then(function (voice) {
           freeUrls();
-          var voice = voicePcm(list, rate);
           var wp = withPause(voice, rate);
           return {
             voiceSec: voice.length / rate,
@@ -499,9 +505,9 @@
             body.appendChild(h('div', 'pl-card pl-card--done', ui.today.done));
           }
           body.appendChild(h('div', 'pl-grow'));
-          var meta = h('div', 'pl-today-prayer');
+          var meta = button('pl-today-prayer', null, function () { screenPrayer(p); });
           meta.appendChild(thaiNode(p.prayer.name_pali_phonetic_thai, 'pl-meta-th'));
-          meta.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned, { n: ctx.num(pl.learned), m: ctx.num(pl.total) })));
+          meta.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned, { n: ctx.num(pl.learned), m: ctx.num(pl.total) }) + ' · ' + ui.today.map));
           body.appendChild(meta);
           app.appendChild(body);
           app.appendChild(foot());
@@ -741,6 +747,13 @@
           mid.appendChild(h('div', 'pl-over-note', ui.cycle.paused));
           overlay.appendChild(mid);
           var sheet = h('div', 'pl-sheet');
+          sheet.appendChild(button('pl-sheet-row', ui.cycle.hard, function () {
+            stopTimers(); save(); var back = function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); };
+            screenHard(p, u, back);
+          }));
+          sheet.appendChild(button('pl-sheet-row', ui.cycle.together, function () {
+            stopTimers(); save(); screenTogether(p, u, function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
+          }));
           var lenRow = h('div', 'pl-sheet-row pl-sheet-row--quiet');
           lenRow.appendChild(h('span', 'pl-grow', ui.cycle.length));
           lenRow.appendChild(stepper(function () { return cy.lens[cy.part]; }, function (v) { setLen(cy, v); save(); paintBar(); overlay.querySelector('.pl-over-left').textContent = fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil(partLeft(cy) / 60000))) }); }));
@@ -874,6 +887,318 @@
           app.appendChild(body);
           app.appendChild(foot());
           return { cleanup: function () { stopAudio(); } };
+        });
+      }
+
+
+      // --- 2. Молитва: сама карта ---
+      function screenPrayer(p, sheetFor) {
+        show(function () {
+          var list = units(p.phrases.length);
+          var prog = progOf(p);
+          var pl = plan(list, prog, today());
+          var target = pl.cycle || pl.next;
+          app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
+          var body = h('div', 'pl-body pl-body--map');
+          var head = h('div', 'pl-map-head');
+          head.appendChild(thaiNode(p.prayer.name_pali_phonetic_thai, 'pl-map-title'));
+          if (L === 'ru') head.appendChild(h('div', 'pl-map-sub', (p.prayer.name_pali_phonetic_cyrillic || '') + ' · ' + fmt(ui.prayer.source, { name: p.author.source_audio })));
+          body.appendChild(head);
+          var map = h('div', 'pl-map');
+          var n = p.phrases.length;
+          for (var i = 1; i <= n; i++) {
+            (function (i) {
+              var st = stateOf(prog, 'p' + i);
+              var isNext = target && target.from <= i && i <= target.to;
+              var cls = 'pl-row' + (st === 'learned' ? ' pl-row--ok' : st === 'check' ? ' pl-row--check' : '') + (isNext ? ' pl-row--next' : '') + (st === 'new' && !isNext ? ' pl-row--future' : '');
+              var row = button(cls, null, function () { screenPrayer(p, i); });
+              row.appendChild(h('span', 'pl-row-dot'));
+              var tx = h('div', 'pl-grow');
+              tx.appendChild(h('div', 'pl-row-th', phrase(p, i).th));
+              if (L === 'ru') tx.appendChild(h('div', 'pl-row-tr', phrase(p, i).tr));
+              row.appendChild(tx);
+              map.appendChild(row);
+              // Скобка связки (i−1)–i: между соседними строками
+              if (i < n) {
+                var j = stateOf(prog, 'j' + i + '-' + (i + 1));
+                var br = h('span', 'pl-brace pl-brace--' + j + (i % 2 ? '' : ' pl-brace--alt'));
+                br.style.top = 'calc(' + (i - 1) + ' * var(--pl-rowh) + var(--pl-rowh) / 2)';
+                map.appendChild(br);
+              }
+            })(i);
+          }
+          map.style.setProperty('--pl-rows', String(n));
+          body.appendChild(map);
+          var footRow = h('div', 'pl-map-foot');
+          footRow.appendChild(h('span', '', fmt(ui.prayer.learned, { n: ctx.num(pl.learned), m: ctx.num(pl.total) })));
+          if (pl.checks.length) footRow.appendChild(h('span', 'pl-map-due', fmt(ui.prayer.check_due, { unit: unitLabel(ui, pl.checks[0].unit, 'cap') })));
+          body.appendChild(footRow);
+          app.appendChild(body);
+          app.appendChild(foot());
+          if (sheetFor) lineSheet(p, sheetFor);
+        });
+      }
+      // --- 3. Касание предложения ---
+      function lineSheet(p, i) {
+        var u = { id: 'p' + i, kind: 'phrase', from: i, to: i };
+        var wrap = h('div', 'pl-modal');
+        var scrim = button('pl-scrim', null, function () { close(); });
+        scrim.setAttribute('aria-label', ui.aria.close);
+        wrap.appendChild(scrim);
+        var sh = h('div', 'pl-sheet pl-sheet--line');
+        sh.setAttribute('role', 'dialog');
+        sh.appendChild(h('span', 'pl-grab'));
+        sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap')));
+        sh.appendChild(thaiNode(phrase(p, i).th, 'pl-sheet-th'));
+        if (L === 'ru') sh.appendChild(h('div', 'pl-sheet-tr', phrase(p, i).tr));
+        sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start, function () { stopAudio(); screenStart(p, u); }));
+        var tiles = h('div', 'pl-tiles');
+        function tile(ic, label, fn) { var b = button('pl-tile', null, fn); b.appendChild(ic); b.appendChild(h('span', '', label)); tiles.appendChild(b); }
+        tile(icon('ear', 22), ui.prayer.listen, function () { listenOnce(p, u).catch(function (err) { ctx.reportError(err); }); });
+        tile(waveIcon(), ui.prayer.hard, function () { stopAudio(); screenHard(p, u, function () { screenPrayer(p, i); }); });
+        tile(penIcon(), ui.prayer.edit, function () { stopAudio(); screenEdit(p, i, function () { screenPrayer(p, i); }); });
+        sh.appendChild(tiles);
+        wrap.appendChild(sh);
+        app.appendChild(wrap);
+        function close() { stopAudio(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        setTimeout(function () { try { sh.querySelector('.pl-btn').focus({ preventScroll: true }); } catch (e) { /* ничего */ } }, 30);
+      }
+      function waveIcon() { var s = svg('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'aria-hidden': 'true' }); s.appendChild(svg('path', { d: 'M3 12h2l2-5 3 10 3-12 3 9 2-2h3' })); return s; }
+      function penIcon() { var s = svg('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); s.appendChild(svg('path', { d: 'M4 20h4L19 9l-4-4L4 16z' })); return s; }
+
+      // --- 15. Трудное место ---
+      function frags() { var f = ctx.storage.get(K.frag); return f && typeof f === 'object' ? f : {}; }
+      function screenHard(p, u, back) {
+        show(function () {
+          var voice = null, dur = 1, a = 0.3, b = 0.6, withP = false, looping = false;
+          app.appendChild(topBar(icoButton('back', ui.aria.back, function () { stopAudio(); back(); })));
+          var title = h('div', 'pl-hard-title');
+          title.appendChild(h('div', 'pl-hard-h', ui.hard.title));
+          title.appendChild(h('div', 'pl-hard-sub', unitLabel(ui, u, '')));
+          app.querySelector('.pl-top .pl-grow').appendChild(title);
+          var body = h('div', 'pl-body pl-body--hard');
+          body.appendChild(unitTexts(p, u, 'pl-texts--small'));
+          var wf = h('div', 'pl-wf');
+          var bars = h('div', 'pl-wf-bars');
+          wf.appendChild(bars);
+          var sel = h('div', 'pl-wf-sel');
+          var ha = h('div', 'pl-wf-handle'), hb = h('div', 'pl-wf-handle');
+          [ha, hb].forEach(function (x) { x.setAttribute('role', 'slider'); x.tabIndex = 0; x.appendChild(h('span', 'pl-wf-knob')); x.appendChild(h('span', 'pl-wf-knob pl-wf-knob--b')); });
+          wf.appendChild(sel); wf.appendChild(ha); wf.appendChild(hb);
+          body.appendChild(wf);
+          var times = h('div', 'pl-wf-time');
+          body.appendChild(times);
+          body.appendChild(h('div', 'pl-hint', ui.hard.hint));
+          var ctrl = h('div', 'pl-hard-ctrl');
+          var loopB = button('pl-big-play pl-big-play--loop', null, function () { toggleLoop(); });
+          loopB.setAttribute('aria-label', ui.hard.loop);
+          loopB.appendChild(loopIcon());
+          ctrl.appendChild(loopB);
+          var seg = h('div', 'pl-seg');
+          seg.setAttribute('role', 'radiogroup');
+          var s1 = button('pl-seg-b', ui.hard.no_pause, function () { withP = false; paintSeg(); if (looping) startLoop(); });
+          var s2 = button('pl-seg-b', ui.hard.with_pause, function () { withP = true; paintSeg(); if (looping) startLoop(); });
+          [s1, s2].forEach(function (x) { x.setAttribute('role', 'radio'); seg.appendChild(x); });
+          ctrl.appendChild(seg);
+          body.appendChild(ctrl);
+          body.appendChild(h('div', 'pl-grow'));
+          var savedHead = h('div', 'pl-saved-head');
+          savedHead.appendChild(h('span', 'pl-grow', ui.hard.saved));
+          savedHead.appendChild(button('pl-link', ui.hard.save, function () {
+            var all = frags(); var k = p.id + ':' + u.id;
+            all[k] = (all[k] || []).concat([[Math.round(a * 100) / 100, Math.round(b * 100) / 100]]).slice(-12);
+            ctx.storage.set(K.frag, all); paintSaved();
+          }));
+          body.appendChild(savedHead);
+          var chips = h('div', 'pl-frag-chips');
+          body.appendChild(chips);
+          app.appendChild(body);
+          app.appendChild(foot());
+
+          function paintSeg() { s1.setAttribute('aria-checked', String(!withP)); s2.setAttribute('aria-checked', String(withP)); }
+          function sec(x) { return fmt(ui.hard.sec, { n: x.toFixed(1).replace('.', ',') }); }
+          function paintSel() {
+            var l = a / dur * 100, r = b / dur * 100;
+            sel.style.left = l + '%'; sel.style.width = (r - l) + '%';
+            ha.style.left = l + '%'; hb.style.left = r + '%';
+            ha.setAttribute('aria-valuenow', a.toFixed(2)); hb.setAttribute('aria-valuenow', b.toFixed(2));
+            ha.setAttribute('aria-valuetext', sec(a)); hb.setAttribute('aria-valuetext', sec(b));
+            times.textContent = sec(a) + ' – ' + sec(b);
+            Array.prototype.forEach.call(bars.children, function (bar, i) { var t = (i + 0.5) / bars.children.length * dur; bar.classList.toggle('pl-wf-bar--on', t >= a && t <= b); });
+          }
+          function paintSaved() {
+            while (chips.firstChild) chips.removeChild(chips.firstChild);
+            (frags()[p.id + ':' + u.id] || []).forEach(function (f, idx) {
+              var c = h('div', 'pl-frag');
+              var pb = button('pl-frag-play', sec(f[0]) + ' – ' + sec(f[1]), function () { a = f[0]; b = f[1]; paintSel(); startLoop(); });
+              var del = button('pl-frag-del', '×', function () { var all = frags(); var k = p.id + ':' + u.id; (all[k] || []).splice(idx, 1); ctx.storage.set(K.frag, all); paintSaved(); });
+              del.setAttribute('aria-label', ui.hard.remove);
+              c.appendChild(pb); c.appendChild(del);
+              chips.appendChild(c);
+            });
+          }
+          function startLoop() {
+            if (!voice) return;
+            var s = Math.floor(a * rate), e = Math.max(s + 1, Math.floor(b * rate));
+            var part = voice.slice(s, e);
+            freeUrls();
+            play(blobUrl(withP ? withPause(part, rate) : part), true, null);
+            looping = true; loopB.classList.add('pl-big-play--on');
+          }
+          function toggleLoop() { if (looping) { stopAudio(); looping = false; loopB.classList.remove('pl-big-play--on'); } else startLoop(); }
+          function drag(handle, which) {
+            handle.addEventListener('pointerdown', function (e) {
+              e.preventDefault(); handle.setPointerCapture && handle.setPointerCapture(e.pointerId);
+              var rect = wf.getBoundingClientRect();
+              function mv(ev) {
+                var t = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) * dur;
+                if (which === 'a') a = Math.min(t, b - 0.15); else b = Math.max(t, a + 0.15);
+                a = Math.max(0, a); b = Math.min(dur, b); paintSel();
+              }
+              function up() { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); if (looping) startLoop(); }
+              handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+            });
+            handle.addEventListener('keydown', function (e) {
+              var d = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.1 : 0;
+              if (!d) return;
+              e.preventDefault();
+              if (which === 'a') a = Math.max(0, Math.min(b - 0.15, a + d)); else b = Math.min(dur, Math.max(a + 0.15, b + d));
+              paintSel();
+            });
+          }
+          drag(ha, 'a'); drag(hb, 'b');
+          ha.setAttribute('aria-label', ui.hard.start_edge); hb.setAttribute('aria-label', ui.hard.end_edge);
+          paintSeg(); paintSaved();
+          voiceOf(p, u).then(function (v) {
+            voice = v; dur = v.length / rate;
+            a = dur * 0.35; b = dur * 0.6;
+            ha.setAttribute('aria-valuemin', '0'); ha.setAttribute('aria-valuemax', dur.toFixed(2));
+            hb.setAttribute('aria-valuemin', '0'); hb.setAttribute('aria-valuemax', dur.toFixed(2));
+            var N = 56, step = Math.floor(v.length / N), peaks = [], mx = 0.0001;
+            for (var i = 0; i < N; i++) { var m = 0; for (var j = i * step; j < (i + 1) * step; j += 8) { var q = Math.abs(v[j] || 0); if (q > m) m = q; } peaks.push(m); if (m > mx) mx = m; }
+            peaks.forEach(function (pk) { var bar = h('span', 'pl-wf-bar'); bar.style.height = Math.max(6, Math.round(pk / mx * 100)) + '%'; bars.appendChild(bar); });
+            paintSel();
+          }).catch(function (err) { ctx.reportError(err); });
+          return { cleanup: function () { stopAudio(); } };
+        });
+      }
+      function loopIcon() {
+        var s = svg('svg', { width: 34, height: 34, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+        ['M17 2l3 3-3 3', 'M4 11V9a4 4 0 0 1 4-4h12', 'M7 22l-3-3 3-3', 'M20 13v2a4 4 0 0 1-4 4H4'].forEach(function (d) { s.appendChild(svg('path', { d: d })); });
+        return s;
+      }
+
+      // --- 16. Правка текста ---
+      function screenEdit(p, i, back) {
+        show(function () {
+          var orig = p.phrases[i - 1];
+          var cur = phrase(p, i);
+          var done = button('pl-link pl-link--strong', ui.edit.done, function () { saveEdit(); back(); });
+          app.appendChild(topBar(icoButton('close', ui.aria.close, back), done));
+          app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
+          var body = h('div', 'pl-body pl-body--edit');
+          var l1 = h('label', 'pl-label', ui.edit.thai); l1.htmlFor = 'pl-ed-th';
+          var t1 = h('textarea', 'pl-ta pl-ta--th'); t1.id = 'pl-ed-th'; t1.rows = 3; t1.value = cur.th; t1.lang = 'th';
+          body.appendChild(l1); body.appendChild(t1);
+          var t2 = null;
+          if (L === 'ru') {
+            var l2 = h('label', 'pl-label', ui.edit.translit); l2.htmlFor = 'pl-ed-tr';
+            t2 = h('textarea', 'pl-ta'); t2.id = 'pl-ed-tr'; t2.rows = 2; t2.value = cur.tr;
+            body.appendChild(l2); body.appendChild(t2);
+          }
+          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+          lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(ui.edit.listen));
+          body.appendChild(lis);
+          body.appendChild(h('div', 'pl-grow'));
+          var note = h('div', 'pl-edit-note');
+          note.appendChild(h('div', 'pl-note', ui.edit.note));
+          note.appendChild(button('pl-link', ui.edit.restore, function () {
+            t1.value = orig.pali_phonetic_thai; if (t2) t2.value = orig.pali_phonetic_cyrillic || '';
+            var all = edits(); if (all[p.id]) { delete all[p.id][i]; ctx.storage.set(K.edit, all); }
+            msg.textContent = ui.edit.restored;
+          }));
+          var msg = h('div', 'pl-msg'); msg.setAttribute('role', 'status');
+          note.appendChild(msg);
+          body.appendChild(note);
+          app.appendChild(body);
+          app.appendChild(foot());
+          function saveEdit() {
+            var all = edits();
+            var th = t1.value.replace(/\s+/g, ' ').trim(), tr = t2 ? t2.value.replace(/\s+/g, ' ').trim() : '';
+            var e = {};
+            if (th && th !== orig.pali_phonetic_thai) e.th = th.slice(0, 400);
+            if (t2 && tr && tr !== (orig.pali_phonetic_cyrillic || '')) e.tr = tr.slice(0, 400);
+            all[p.id] = all[p.id] || {};
+            if (e.th || e.tr) all[p.id][i] = e; else delete all[p.id][i];
+            ctx.storage.set(K.edit, all);
+          }
+          return { cleanup: function () { stopAudio(); } };
+        });
+      }
+
+      // --- 17. Вместе с диктором: 5 минут, текста нет, голос с паузой; время цикла не идёт ---
+      function screenTogether(p, u, back) {
+        show(function () {
+          var LEN = 5 * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null;
+          var wrap = h('div', 'pl-cycle pl-together');
+          var lab = h('div', 'pl-tog-label', ui.cycle.together_label);
+          wrap.appendChild(lab);
+          var stage = h('div', 'pl-stage');
+          var ws = svg('svg', { width: 300, height: 48, viewBox: '0 0 300 48', class: 'pl-wave', 'aria-hidden': 'true' });
+          var pv = svg('polyline', { points: '0,24 300,24', fill: 'none', 'stroke-width': '2.4', 'stroke-linecap': 'round' });
+          var py = svg('polyline', { points: '0,24 300,24', fill: 'none', 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-dasharray': '2 5', class: 'pl-wave-you' });
+          ws.appendChild(pv); ws.appendChild(py);
+          stage.appendChild(ws);
+          var leg = h('div', 'pl-legend');
+          var a1 = h('span', 'pl-leg'); a1.appendChild(h('i', 'pl-leg-v')); a1.appendChild(document.createTextNode(ui.cycle.voice));
+          var a2 = h('span', 'pl-leg'); a2.appendChild(h('i', 'pl-leg-y')); a2.appendChild(document.createTextNode(ui.cycle.you));
+          leg.appendChild(a1); leg.appendChild(a2);
+          stage.appendChild(leg);
+          wrap.appendChild(stage);
+          var bar = h('div', 'pl-bar'); var fill = h('div', 'pl-bar-fill'); bar.appendChild(fill); wrap.appendChild(bar);
+          app.appendChild(wrap);
+          function end() { stop(); back(); }
+          function stop() { if (timer) clearInterval(timer); timer = null; if (raf) cancelAnimationFrame(raf); raf = 0; stopAudio(); }
+          function tick() {
+            var now = Date.now(); var dt = (now - last) * SPEED; last = now;
+            if (paused || !snd) return;
+            el += dt; fill.style.width = Math.min(100, el / LEN * 100).toFixed(2) + '%';
+            if (el >= LEN) { stop(); play(snd.end, false, null); back(); }
+          }
+          function frame() {
+            raf = requestAnimationFrame(frame);
+            if (!snd) return;
+            var t = audio.currentTime || 0, v = t < snd.voiceSec && !paused;
+            var amp = v ? (snd.env[Math.min(snd.env.length - 1, Math.floor(t * 50))] || 0) : 0, ph = performance.now() / 180;
+            [pv, py].forEach(function (pl, k) {
+              var pts = [];
+              for (var x = 0; x <= 300; x += 6) pts.push(x + ',' + (24 + (reduced ? 0 : 1) * amp * 14 * Math.sin(x / 300 * Math.PI) * Math.sin(x / 9 + ph - k * 0.5)).toFixed(1));
+              pl.setAttribute('points', pts.join(' '));
+            });
+          }
+          wrap.addEventListener('click', function () {
+            if (over) return;
+            paused = true; stopAudio();
+            over = h('div', 'pl-over');
+            over.appendChild(topBar(icoButton('close', ui.aria.exit_cycle, end)));
+            var mid = h('div', 'pl-over-mid');
+            mid.appendChild(h('div', 'pl-over-part', ui.cycle.together_label));
+            mid.appendChild(h('div', 'pl-over-left', fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil((LEN - el) / 60000))) })));
+            var pb = button('pl-big-play', null, function (e) { e.stopPropagation(); paused = false; last = Date.now(); over.parentNode.removeChild(over); over = null; wrap.classList.remove('pl-cycle--paused'); play(snd.pause, true); });
+            pb.setAttribute('aria-label', ui.aria.play); pb.appendChild(icon('play', 34));
+            mid.appendChild(pb);
+            over.appendChild(mid);
+            wrap.classList.add('pl-cycle--paused');
+            wrap.appendChild(over);
+          });
+          buildSound(p, u).then(function (s) {
+            snd = s; last = Date.now();
+            timer = setInterval(tick, 1000);
+            raf = requestAnimationFrame(frame);
+            mediaSession(ui.cycle.together, p.prayer.name_pali_phonetic_thai + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { paused = false; last = Date.now(); play(snd.pause, true); } });
+            play(snd.pause, true);
+          }).catch(function (err) { ctx.reportError(err); });
+          return { cleanup: stop };
         });
       }
 

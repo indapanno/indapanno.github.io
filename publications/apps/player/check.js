@@ -26,7 +26,8 @@ const UI = {
   'hard.title': [], 'hard.hint': [], 'hard.loop': [], 'hard.no_pause': [], 'hard.with_pause': [], 'hard.saved': [], 'hard.save': [], 'hard.sec': ['{n}'],
   'edit.thai': [], 'edit.translit': [], 'edit.done': [], 'edit.listen': [], 'edit.note': [], 'edit.restore': [],
   'time.hour_approx': [], 'time.approx_min': ['{n}'],
-  'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}']
+  'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}'],
+  'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': []
 };
 
 function get(obj, p) {
