@@ -1,9 +1,11 @@
-// Плеер молитв: заучивание молитв на пали по методу Индапаньо (часовой цикл из 4 частей, попарная связка,
-// проверка после сна). ТЗ: claude/TZ_player.md, макет: «Плеер — макет» (экраны 1–17).
+// Плеер для заучивания: выучить наизусть на слух и отточить произношение по методу Индапаньо (часовой цикл из 4 частей,
+// попарная связка, проверка после сна). ТЗ: claude/TZ_player.md, макет: «Плеер — макет» (экраны 1–26).
+// Ключи данных (prayers, prayer.name_pali_*) остались от первой версии; в интерфейсе это «записи».
 // Правила приложений сайта: без fetch и прямого хранилища — только ctx.storage, ctx.files и ctx.asset;
 // разметка — через createElement.
 // Версия 0.3: + «Молитва» (сама карта), касание предложения, «Трудное место», «Правка текста», «Вместе с диктором».
 // Версия 0.4: + «Все молитвы», «Своя молитва» (аудио — ctx.files, файл молитвы), «Настройки и данные» (резервная копия).
+// Версия 0.5: «молитва» → «запись»; обязателен только звук (текст, транскрипция, перевод — по желанию); перевод — третья строка.
 (function () {
   'use strict';
 
@@ -329,15 +331,20 @@
       function allProg() { var r = ctx.storage.get(K.prog); return r && typeof r === 'object' ? r : {}; }
       function progOf(p) { return cleanProgress(allProg()[p.id], units(p.phrases.length)); }
       function saveProg(p, prog) { var all = allProg(); all[p.id] = prog; ctx.storage.set(K.prog, all); }
-      function settings() { var s = ctx.storage.get(K.set) || {}; return { len: clampLen(s.len || 15) }; }
-      function saveSettings(s) { ctx.storage.set(K.set, s); }
+      function settings() { var s = ctx.storage.get(K.set) || {}; return { len: clampLen(s.len || 15), tl: s.tl === true }; }
+      function saveSettings(s) { var o = ctx.storage.get(K.set); o = o && typeof o === 'object' ? o : {}; Object.keys(s).forEach(function (k) { o[k] = s[k]; }); ctx.storage.set(K.set, o); }
       function edits() { var e = ctx.storage.get(K.edit); return e && typeof e === 'object' ? e : {}; }
-      // Предложение с правками читателя поверх текста Индапаньо
+      // Перевод предложения: поле данных по языку интерфейса
+      var TLK = L === 'ru' ? 'translation_russian' : 'translation_thai';
+      // Предложение с правками читателя поверх исходного текста. Обязателен только звук: текст, транскрипция и перевод могут быть пустыми
       function phrase(p, i) {
         var f = p.phrases[i - 1];
         var e = (edits()[p.id] || {})[i] || {};
-        return { th: typeof e.th === 'string' && e.th ? e.th : f.pali_phonetic_thai, tr: typeof e.tr === 'string' && e.tr ? e.tr : (f.pali_phonetic_cyrillic || ''), audio: f.audio };
+        function pick(k, orig) { return typeof e[k] === 'string' && e[k] ? e[k] : (typeof orig === 'string' ? orig : ''); }
+        return { th: pick('th', f.pali_phonetic_thai), tr: L === 'ru' ? pick('tr', f.pali_phonetic_cyrillic) : '', tl: pick('tl', f[TLK]), audio: f.audio };
       }
+      function unitHasText(p, u) { for (var i = u.from; i <= u.to; i++) { var f = phrase(p, i); if (f.th || f.tr) return true; } return false; }
+      function hasTl(p) { for (var i = 1; i <= p.phrases.length; i++) if (phrase(p, i).tl) return true; return false; }
       function unitById(p, id) { var l = units(p.phrases.length); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
       function today() { return dayOf(Date.now()); }
       function minutesText(n) { return ctx.num(n) + ' ' + plural(n, ui.time.min); }
@@ -478,13 +485,21 @@
         t.appendChild(right || h('div', 'pl-sp'));
         return t;
       }
-      function unitTexts(p, u, cls) {
+      // Тексты шага: тайский, транскрипция и (если tl) перевод; без текста — крупный номер предложения
+      function unitTexts(p, u, cls, tl) {
         var box = h('div', 'pl-texts ' + (cls || '') + (u.to - u.from >= 2 ? ' pl-texts--many' : u.to > u.from ? ' pl-texts--two' : ''));
+        if (!unitHasText(p, u)) {
+          box.classList.add('pl-texts--num');
+          box.appendChild(h('div', 'pl-num', u.from === u.to ? ctx.num(u.from) : ctx.num(u.from) + '–' + ctx.num(u.to)));
+          box.appendChild(h('div', 'pl-num-s', u.from === u.to ? ui.unit.num_one : ui.unit.num_many));
+          return box;
+        }
         for (var i = u.from; i <= u.to; i++) {
           var f = phrase(p, i);
           var one = h('div', 'pl-pair');
-          one.appendChild(thaiNode(f.th, 'pl-th'));
-          if (L === 'ru' && f.tr) one.appendChild(thaiNode(f.tr, 'pl-tr'));
+          if (f.th) one.appendChild(thaiNode(f.th, 'pl-th'));
+          if (f.tr) one.appendChild(thaiNode(f.tr, 'pl-tr'));
+          if (tl && f.tl) one.appendChild(h('div', 'pl-tl', f.tl));
           box.appendChild(one);
         }
         return box;
@@ -716,7 +731,7 @@
           wavePath = null; dot = null; textBox = null; phaseVoice = true;
           var m = mode();
           if (m.text) {
-            textBox = unitTexts(p, u, '');
+            textBox = unitTexts(p, u, '', settings().tl);
             stage.appendChild(textBox);
           } else if (cy.part === 2) {
             var ph = h('div', 'pl-ph');
@@ -772,9 +787,18 @@
             stopTimers(); save(); var back = function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); };
             screenHard(p, u, back);
           }));
+          if (hasTl(p)) {
+            var tlRow = h('div', 'pl-sheet-row pl-sheet-row--sw');
+            var tlLab = h('span', 'pl-grow', ui.cycle.translation); tlLab.id = 'pl-tl-lab';
+            var tlSw = button('pl-switch', null, function () { saveSettings({ tl: !settings().tl }); tlSw.setAttribute('aria-checked', String(settings().tl)); paint(); });
+            tlSw.setAttribute('role', 'switch'); tlSw.setAttribute('aria-labelledby', 'pl-tl-lab'); tlSw.setAttribute('aria-checked', String(settings().tl));
+            tlSw.appendChild(h('span', 'pl-switch-knob'));
+            tlRow.appendChild(tlLab); tlRow.appendChild(tlSw);
+          }
           sheet.appendChild(button('pl-sheet-row', ui.cycle.together, function () {
             stopTimers(); save(); screenTogether(p, u, function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
           }));
+          if (tlRow) sheet.appendChild(tlRow);
           var lenRow = h('div', 'pl-sheet-row pl-sheet-row--quiet');
           lenRow.appendChild(h('span', 'pl-grow', ui.cycle.length));
           lenRow.appendChild(stepper(function () { return cy.lens[cy.part]; }, function (v) { setLen(cy, v); save(); paintBar(); overlay.querySelector('.pl-over-left').textContent = fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil(partLeft(cy) / 60000))) }); }));
@@ -887,8 +911,10 @@
           st.appendChild(h('span', 'pl-status-dot'));
           st.appendChild(document.createTextNode(ok ? fmt(u.kind === 'pair' ? ui.check.learned : ui.check.learned_m, { unit: unitLabel(ui, u, 'cap') }) : fmt(ui.check.again, { unit: unitLabel(ui, u, 'cap') })));
           body.appendChild(st);
-          body.appendChild(h('div', 'pl-kicker2', ui.check.compare));
-          body.appendChild(unitTexts(p, u, 'pl-texts--left pl-texts--small'));
+          if (unitHasText(p, u)) {
+            body.appendChild(h('div', 'pl-kicker2', ui.check.compare));
+            body.appendChild(unitTexts(p, u, 'pl-texts--left pl-texts--small', true));
+          }
           var lis = button('pl-btn pl-btn--inline', null, function () {
             var go = function () { play(snd, false, null); };
             if (snd) go();
@@ -925,7 +951,7 @@
           head.appendChild(thaiNode(p.prayer.name_pali_phonetic_thai, 'pl-map-title'));
           if (L === 'ru') head.appendChild(h('div', 'pl-map-sub', (p.prayer.name_pali_phonetic_cyrillic || '') + ' · ' + fmt(ui.prayer.source, { name: p.author.source_audio })));
           body.appendChild(head);
-          var map = h('div', 'pl-map');
+          var map = h('div', 'pl-map' + (hasTl(p) ? ' pl-map--tl' : ''));
           var n = p.phrases.length;
           for (var i = 1; i <= n; i++) {
             (function (i) {
@@ -935,8 +961,12 @@
               var row = button(cls, null, function () { screenPrayer(p, i); });
               row.appendChild(h('span', 'pl-row-dot'));
               var tx = h('div', 'pl-grow');
-              tx.appendChild(h('div', 'pl-row-th', phrase(p, i).th));
-              if (L === 'ru') tx.appendChild(h('div', 'pl-row-tr', phrase(p, i).tr));
+              var f = phrase(p, i);
+              if (f.th || f.tr) {
+                if (f.th) tx.appendChild(h('div', 'pl-row-th', f.th));
+                if (f.tr) tx.appendChild(h('div', f.th ? 'pl-row-tr' : 'pl-row-th pl-row-th--plain', f.tr));
+              } else tx.appendChild(h('div', 'pl-row-th pl-row-th--plain', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
+              if (f.tl) tx.appendChild(h('div', 'pl-row-tl', f.tl));
               row.appendChild(tx);
               map.appendChild(row);
               // Скобка связки (i−1)–i: между соседними строками
@@ -970,8 +1000,10 @@
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
         sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap')));
-        sh.appendChild(thaiNode(phrase(p, i).th, 'pl-sheet-th'));
-        if (L === 'ru') sh.appendChild(h('div', 'pl-sheet-tr', phrase(p, i).tr));
+        var ff = phrase(p, i);
+        if (ff.th) sh.appendChild(thaiNode(ff.th, 'pl-sheet-th'));
+        if (ff.tr) sh.appendChild(h('div', 'pl-sheet-tr', ff.tr));
+        if (ff.tl) sh.appendChild(h('div', 'pl-sheet-tl', ff.tl));
         sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start, function () { stopAudio(); screenStart(p, u); }));
         var tiles = h('div', 'pl-tiles');
         function tile(ic, label, fn) { var b = button('pl-tile', null, fn); b.appendChild(ic); b.appendChild(h('span', '', label)); tiles.appendChild(b); }
@@ -1118,23 +1150,24 @@
           app.appendChild(topBar(icoButton('close', ui.aria.close, back), done));
           app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
           var body = h('div', 'pl-body pl-body--edit');
-          var l1 = h('label', 'pl-label', ui.edit.thai); l1.htmlFor = 'pl-ed-th';
-          var t1 = h('textarea', 'pl-ta pl-ta--th'); t1.id = 'pl-ed-th'; t1.rows = 3; t1.value = cur.th; t1.lang = 'th';
-          body.appendChild(l1); body.appendChild(t1);
+          function lab(text, id) { var l = h('label', 'pl-label', text); l.htmlFor = id; l.appendChild(h('span', 'pl-opt', ' · ' + ui.edit.optional)); return l; }
+          var t1 = h('textarea', 'pl-ta pl-ta--th'); t1.id = 'pl-ed-th'; t1.rows = 2; t1.value = cur.th; t1.lang = 'th';
+          body.appendChild(lab(ui.edit.thai, 'pl-ed-th')); body.appendChild(t1);
           var t2 = null;
           if (L === 'ru') {
-            var l2 = h('label', 'pl-label', ui.edit.translit); l2.htmlFor = 'pl-ed-tr';
             t2 = h('textarea', 'pl-ta'); t2.id = 'pl-ed-tr'; t2.rows = 2; t2.value = cur.tr;
-            body.appendChild(l2); body.appendChild(t2);
+            body.appendChild(lab(ui.edit.translit, 'pl-ed-tr')); body.appendChild(t2);
           }
+          var t3 = h('textarea', 'pl-ta pl-ta--tl'); t3.id = 'pl-ed-tl'; t3.rows = 2; t3.value = cur.tl;
+          body.appendChild(lab(ui.edit.translation, 'pl-ed-tl')); body.appendChild(t3);
           var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(ui.edit.listen));
           body.appendChild(lis);
           body.appendChild(h('div', 'pl-grow'));
           var note = h('div', 'pl-edit-note');
-          note.appendChild(h('div', 'pl-note', ui.edit.note));
-          note.appendChild(button('pl-link', ui.edit.restore, function () {
-            t1.value = orig.pali_phonetic_thai; if (t2) t2.value = orig.pali_phonetic_cyrillic || '';
+          note.appendChild(h('div', 'pl-note', isOwn(p) ? ui.own.texts_note : ui.edit.note));
+          if (!isOwn(p)) note.appendChild(button('pl-link', ui.edit.restore, function () {
+            t1.value = orig.pali_phonetic_thai || ''; if (t2) t2.value = orig.pali_phonetic_cyrillic || ''; t3.value = orig[TLK] || '';
             var all = edits(); if (all[p.id]) { delete all[p.id][i]; ctx.storage.set(K.edit, all); }
             msg.textContent = ui.edit.restored;
           }));
@@ -1145,12 +1178,13 @@
           app.appendChild(foot());
           function saveEdit() {
             var all = edits();
-            var th = t1.value.replace(/\s+/g, ' ').trim(), tr = t2 ? t2.value.replace(/\s+/g, ' ').trim() : '';
+            var th = t1.value.replace(/\s+/g, ' ').trim(), tr = t2 ? t2.value.replace(/\s+/g, ' ').trim() : '', tl = t3.value.replace(/\s+/g, ' ').trim();
             var e = {};
-            if (th && th !== orig.pali_phonetic_thai) e.th = th.slice(0, 400);
+            if (th && th !== (orig.pali_phonetic_thai || '')) e.th = th.slice(0, 400);
             if (t2 && tr && tr !== (orig.pali_phonetic_cyrillic || '')) e.tr = tr.slice(0, 400);
+            if (tl && tl !== (orig[TLK] || '')) e.tl = tl.slice(0, 400);
             all[p.id] = all[p.id] || {};
-            if (e.th || e.tr) all[p.id][i] = e; else delete all[p.id][i];
+            if (e.th || e.tr || e.tl) all[p.id][i] = e; else delete all[p.id][i];
             ctx.storage.set(K.edit, all);
           }
           return { cleanup: function () { stopAudio(); } };
@@ -1225,7 +1259,7 @@
 
 
       // =====================================================================
-      // Часть 5: все молитвы, своя молитва, настройки и данные
+      // Часть 5: все записи, своя запись, настройки и данные
       // =====================================================================
 
       function download(name, text) {
@@ -1253,16 +1287,11 @@
         return new Blob([u], { type: type || 'audio/mpeg' });
       }
       function newOwnId() { return 'own-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
-      // Проверка своей молитвы (та же схема, что у встроенной; ru — нужна транскрипция)
+      // Проверка своей записи: нужны название и хотя бы одно предложение-аудиофайл; тексты необязательны
       function ownProblems(p) {
         var out = [];
         if (!p.prayer || !String(p.prayer.name_pali_phonetic_thai || '').trim()) out.push(ui.own.err_name);
-        if (L === 'ru' && (!p.prayer || !String(p.prayer.name_pali_phonetic_cyrillic || '').trim())) out.push(ui.own.err_name_tr);
         if (!p.phrases.length) out.push(ui.own.err_none);
-        p.phrases.forEach(function (f, i) {
-          if (!String(f.pali_phonetic_thai || '').trim()) out.push(fmt(ui.own.err_th, { n: i + 1 }));
-          if (L === 'ru' && !String(f.pali_phonetic_cyrillic || '').trim()) out.push(fmt(ui.own.err_tr, { n: i + 1 }));
-        });
         return out;
       }
       function msgBox() { var m = h('div', 'pl-msg'); m.setAttribute('role', 'status'); return m; }
@@ -1331,9 +1360,10 @@
             i.addEventListener('input', function () { onIn(i.value); });
             body.appendChild(l); body.appendChild(i);
           }
-          field(ui.own.name_th, p.prayer.name_pali_phonetic_thai, true, function (v) { p.prayer.name_pali_phonetic_thai = v; });
+          field(ui.own.name_th, p.prayer.name_pali_phonetic_thai, false, function (v) { p.prayer.name_pali_phonetic_thai = v; });
           if (L === 'ru') field(ui.own.name_tr, p.prayer.name_pali_phonetic_cyrillic, false, function (v) { p.prayer.name_pali_phonetic_cyrillic = v; });
           body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.own.phrases));
+          body.appendChild(h('p', 'pl-note', ui.own.texts_note));
           var listBox = h('div', 'pl-own-list');
           body.appendChild(listBox);
           var add = button('pl-btn pl-btn--dashed', ui.own.add_files, function () {
@@ -1344,7 +1374,8 @@
                 if (file.size > 5 * 1024 * 1024) { say(m, fmt(ui.own.err_big, { name: file.name }), true); return; }
                 var k = 'k' + (seq++);
                 pending[k] = file;
-                p.phrases.push({ _k: k, _name: file.name, pali_phonetic_thai: '', pali_phonetic_cyrillic: '' });
+                var nf = { _k: k, _name: file.name, pali_phonetic_thai: '', pali_phonetic_cyrillic: '' }; nf[TLK] = '';
+                p.phrases.push(nf);
               });
               paintList();
             });
@@ -1396,6 +1427,10 @@
                 tr.addEventListener('input', function () { f.pali_phonetic_cyrillic = tr.value; });
                 card.appendChild(tr);
               }
+              var tl = h('input', 'pl-inp pl-inp--tl'); tl.value = f[TLK] || ''; tl.placeholder = ui.own.ph_tl;
+              tl.setAttribute('aria-label', fmt(ui.own.aria_tl, { n: i + 1 }));
+              tl.addEventListener('input', function () { f[TLK] = tl.value; });
+              card.appendChild(tl);
               listBox.appendChild(card);
             });
           }
@@ -1420,7 +1455,7 @@
               (orig ? orig.phrases : []).forEach(function (f) { if (!keep[f.audio] && f.audio.indexOf('file:') === 0) ctx.files.remove(f.audio.slice(5)).catch(function () {}); });
               var clean = { id: p.id, prayer: { name_pali_phonetic_thai: p.prayer.name_pali_phonetic_thai.trim(), name_pali_phonetic_cyrillic: (p.prayer.name_pali_phonetic_cyrillic || '').trim() },
                 author: { source_audio: p.author && p.author.source_audio ? p.author.source_audio : ui.own.source_me },
-                phrases: p.phrases.map(function (f) { return { id: f.id, audio: f.audio, _name: f._name || '', pali_phonetic_thai: f.pali_phonetic_thai.trim(), pali_phonetic_cyrillic: (f.pali_phonetic_cyrillic || '').trim() }; }) };
+                phrases: p.phrases.map(function (f) { var o = { id: f.id, audio: f.audio, _name: f._name || '', pali_phonetic_thai: String(f.pali_phonetic_thai || '').trim(), pali_phonetic_cyrillic: String(f.pali_phonetic_cyrillic || '').trim() }; o[TLK] = String(f[TLK] || '').trim(); return o; }) };
               var list = ownList().filter(function (x) { return x.id !== clean.id; }).concat([clean]);
               if (!saveOwnList(list)) throw new Error('storage');
               // Число предложений поменялось — прогресс шагов этой молитвы начинается заново
@@ -1451,7 +1486,7 @@
           return g.then(function (blob) { return blob ? blobToB64(blob).then(function (b) { return { b: b, t: blob.type || 'audio/mpeg' }; }) : null; });
         })).then(function (aud) {
           return { app: 'player', kind: 'prayer', version: 1, prayer: p.prayer, author: p.author,
-            phrases: p.phrases.map(function (f, i) { return { pali_phonetic_thai: f.pali_phonetic_thai, pali_phonetic_cyrillic: f.pali_phonetic_cyrillic || '', name: f._name || '', audio_type: aud[i] ? aud[i].t : '', audio_base64: aud[i] ? aud[i].b : '' }; }) };
+            phrases: p.phrases.map(function (f, i) { var o = { pali_phonetic_thai: f.pali_phonetic_thai || '', pali_phonetic_cyrillic: f.pali_phonetic_cyrillic || '', name: f._name || '', audio_type: aud[i] ? aud[i].t : '', audio_base64: aud[i] ? aud[i].b : '' }; o[TLK] = f[TLK] || ''; return o; }) };
         });
       }
       function exportOwn(p, m) {
@@ -1467,7 +1502,9 @@
           var f = o.phrases[i] || {};
           if (typeof f.audio_base64 !== 'string' || !f.audio_base64) return null;
           try { blobs.push(b64ToBlob(f.audio_base64, /^audio\/[a-z0-9.+-]+$/.test(f.audio_type || '') ? f.audio_type : 'audio/mpeg')); } catch (e) { return null; }
-          p.phrases.push({ id: i + 1, _name: String(f.name || '').slice(0, 120), pali_phonetic_thai: String(f.pali_phonetic_thai || '').slice(0, 400), pali_phonetic_cyrillic: String(f.pali_phonetic_cyrillic || '').slice(0, 400) });
+          var nf = { id: i + 1, _name: String(f.name || '').slice(0, 120), pali_phonetic_thai: String(f.pali_phonetic_thai || '').slice(0, 400), pali_phonetic_cyrillic: String(f.pali_phonetic_cyrillic || '').slice(0, 400) };
+          nf[TLK] = String(f[TLK] || '').slice(0, 400);
+          p.phrases.push(nf);
         }
         return ownProblems(p).length ? null : { p: p, blobs: blobs };
       }

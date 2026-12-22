@@ -1,5 +1,5 @@
 'use strict';
-// Проверка данных плеера молитв (вызывают сборка публикаций и .github/scripts/test-player.js; ТЗ: claude/TZ_player.md).
+// Проверка данных плеера для заучивания (вызывают сборка публикаций и .github/scripts/test-player.js; ТЗ: claude/TZ_player.md).
 // Возвращает список проблем; пустой список — данные в порядке.
 
 const str = v => typeof v === 'string' && v.trim() !== '';
@@ -27,23 +27,25 @@ const UI = {
   'edit.thai': [], 'edit.translit': [], 'edit.done': [], 'edit.listen': [], 'edit.note': [], 'edit.restore': [],
   'time.hour_approx': [], 'time.approx_min': ['{n}'],
   'card.line': ['{n}', '{m}'], 'card.short': ['{n}', '{m}'], 'cycle.done_btn': [], 'check.what_range': ['{a}', '{b}'],
-  'lib.title': [], 'lib.line': ['{n}', '{l}', '{m}'], 'lib.current': [], 'lib.own': [], 'lib.edit': ['{name}'], 'lib.own_none': [], 'lib.add': [], 'lib.import': [], 'lib.device_note': [], 'own.title_new': [], 'own.title_edit': [], 'own.name_th': [], 'own.name_tr': [], 'own.phrases': [], 'own.add_files': [], 'own.files_note': [], 'own.save': [], 'own.export': [], 'own.exported': [], 'own.delete': [], 'own.delete_sure': [], 'own.up': [], 'own.remove': [], 'own.ph_th': [], 'own.ph_tr': [], 'own.aria_th': ['{n}'], 'own.aria_tr': ['{n}'], 'own.source_me': [], 'own.err_name': [], 'own.err_name_tr': [], 'own.err_none': [], 'own.err_th': ['{n}'], 'own.err_tr': ['{n}'], 'own.err_big': ['{name}'], 'own.err_audio': [], 'own.err_store': [], 'own.err_file': [], 'set.title': [], 'set.len': [], 'set.len_note': [], 'set.data': [], 'set.data_note': [], 'set.export': [], 'set.import': [], 'set.import_sure': [], 'set.import_ok': [], 'set.exported': [], 'set.err_file': [], 'set.home': [], 'set.help': [], 'set.help_text': ['{link}'], 'set.help_link': [], 'set.help_url': [],
-  'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': []
+  'lib.title': [], 'lib.line': ['{n}', '{l}', '{m}'], 'lib.current': [], 'lib.own': [], 'lib.edit': ['{name}'], 'lib.own_none': [], 'lib.add': [], 'lib.import': [], 'lib.device_note': [], 'own.title_new': [], 'own.title_edit': [], 'own.name_th': [], 'own.name_tr': [], 'own.phrases': [], 'own.add_files': [], 'own.files_note': [], 'own.save': [], 'own.export': [], 'own.exported': [], 'own.delete': [], 'own.delete_sure': [], 'own.up': [], 'own.remove': [], 'own.ph_th': [], 'own.ph_tr': [], 'own.aria_th': ['{n}'], 'own.aria_tr': ['{n}'], 'own.source_me': [], 'own.err_name': [], 'own.err_none': [], 'own.texts_note': [], 'own.ph_tl': [], 'own.aria_tl': ['{n}'], 'own.err_big': ['{name}'], 'own.err_audio': [], 'own.err_store': [], 'own.err_file': [], 'set.title': [], 'set.len': [], 'set.len_note': [], 'set.data': [], 'set.data_note': [], 'set.export': [], 'set.import': [], 'set.import_sure': [], 'set.import_ok': [], 'set.exported': [], 'set.err_file': [], 'set.home': [], 'set.help': [], 'set.help_text': ['{link}'], 'set.help_link': [], 'set.help_url': [],
+  'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': [],
+  'edit.translation': [], 'edit.optional': [], 'cycle.translation': [], 'unit.num_one': [], 'unit.num_many': []
 };
 
 function get(obj, p) {
   return p.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj);
 }
 
-// Молитва: та же схема у встроенной и у своей молитвы читателя (ru — нужна кириллическая транскрипция)
+// Запись (в данных — prayers): та же схема у встроенной и у своей записи читателя.
+// Обязательны название и звук; тексты предложений (тайский, транскрипция, перевод) — строка или null.
 function checkPrayer(p, lang, where) {
   const out = [];
-  const at = where || ('молитва «' + (p && p.id) + '»');
+  const at = where || ('запись «' + (p && p.id) + '»');
   if (!p || typeof p !== 'object') return [at + ': не объект'];
   if (!str(p.id) || !ID_RE.test(p.id)) out.push(at + ': id — строчные латинские буквы, цифры и дефис');
   const pr = p.prayer || {};
   if (!str(pr.name_pali_phonetic_thai)) out.push(at + ': нет prayer.name_pali_phonetic_thai');
-  if (lang === 'ru' && !str(pr.name_pali_phonetic_cyrillic)) out.push(at + ': нет prayer.name_pali_phonetic_cyrillic');
+  if (pr.name_pali_phonetic_cyrillic != null && typeof pr.name_pali_phonetic_cyrillic !== 'string') out.push(at + ': prayer.name_pali_phonetic_cyrillic — строка или null');
   if (!p.author || !str(p.author.source_audio)) out.push(at + ': нет author.source_audio');
   if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 40) {
     out.push(at + ': phrases — от 1 до 40 предложений');
@@ -56,10 +58,8 @@ function checkPrayer(p, lang, where) {
     if (f.id !== i + 1) out.push(w + ': id должен быть ' + (i + 1));
     if (ids.has(f.id)) out.push(w + ': повтор id');
     ids.add(f.id);
-    if (!str(f.audio) || !ASSET_RE.test(f.audio)) out.push(w + ': audio — путь вида audio/<молитва>/1.mp3');
-    if (!str(f.pali_phonetic_thai)) out.push(w + ': нет pali_phonetic_thai');
-    if (lang === 'ru' && !str(f.pali_phonetic_cyrillic)) out.push(w + ': нет pali_phonetic_cyrillic');
-    ['pali_thai', 'translation_russian', 'translation_thai'].forEach(k => {
+    if (!str(f.audio) || !ASSET_RE.test(f.audio)) out.push(w + ': audio — путь вида audio/<запись>/1.mp3');
+    ['pali_thai', 'pali_phonetic_thai', 'pali_phonetic_cyrillic', 'translation_russian', 'translation_thai'].forEach(k => {
       if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
     });
   });
@@ -89,7 +89,7 @@ function check(data, opts) {
     const ids = new Set();
     data.prayers.forEach(p => {
       out.push(...checkPrayer(p, lang));
-      if (p && ids.has(p.id)) out.push('повтор id молитвы «' + p.id + '»');
+      if (p && ids.has(p.id)) out.push('повтор id записи «' + p.id + '»');
       if (p) ids.add(p.id);
     });
   }

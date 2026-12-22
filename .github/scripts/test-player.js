@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Тесты плеера молитв (ТЗ: claude/TZ_player.md): мотор из app.js (порядок шагов, подписи) и данные (check.js, аудиофайлы).
+// Тесты плеера для заучивания (ТЗ: claude/TZ_player.md): мотор из app.js (порядок шагов, подписи) и данные (check.js, аудиофайлы).
 // Запуск: node .github/scripts/test-player.js
 'use strict';
 const fs = require('fs');
@@ -51,11 +51,22 @@ data.prayers.forEach(p => p.phrases.forEach(f => {
 // --- check.js ловит ошибки ---
 const bad = JSON.parse(JSON.stringify(data));
 bad.prayers[0].phrases[0].audio = '../x.mp3';
-delete bad.prayers[0].phrases[1].pali_phonetic_cyrillic;
+bad.prayers[0].phrases[1].pali_phonetic_cyrillic = 5;
 delete bad.ui.today.title;
 const bp = checkData(bad, { lang: 'ru' });
 check('check.js: плохой путь аудио', bp.some(x => x.includes('audio')));
-check('check.js: нет транскрипции', bp.some(x => x.includes('pali_phonetic_cyrillic')));
+check('check.js: транскрипция не строка', bp.some(x => x.includes('pali_phonetic_cyrillic')));
+// Обязателен только звук: запись без текстов и перевода проходит проверку
+const audioOnly = JSON.parse(JSON.stringify(data.prayers[0]));
+audioOnly.prayer.name_pali_phonetic_cyrillic = null;
+audioOnly.phrases.forEach(f => { f.pali_phonetic_thai = null; f.pali_phonetic_cyrillic = null; f.translation_russian = null; });
+const ao = checkData.checkPrayer(audioOnly, 'ru');
+check('check.js: запись только со звуком — без ошибок', ao.length === 0, ao.join('; '));
+const noName = JSON.parse(JSON.stringify(data.prayers[0])); noName.prayer.name_pali_phonetic_thai = '';
+check('check.js: без названия — ошибка', checkData.checkPrayer(noName, 'ru').some(x => x.includes('name_pali_phonetic_thai')));
+const noAudio = JSON.parse(JSON.stringify(data.prayers[0])); delete noAudio.phrases[0].audio;
+check('check.js: без звука — ошибка', checkData.checkPrayer(noAudio, 'ru').some(x => x.includes('audio')));
+check('в интерфейсе нет слова «молитва»', !/[Мм]олитв/.test(JSON.stringify(data.ui)));
 check('check.js: нет строки интерфейса', bp.some(x => x.includes('ui.today.title')));
 
 // --- Подписи ---
@@ -63,7 +74,7 @@ const ui = data.ui;
 const u7 = E.units(7);
 check('подпись предложения', E.unitLabel(ui, u7[0], 'cap') === 'Предложение 1');
 check('подпись связки в винительном', E.unitLabel(ui, u7[2], 'acc') === 'связку 1–2');
-check('подпись всей молитвы', E.unitLabel(ui, u7[13], 'cap') === 'Вся молитва');
+check('подпись всей записи', E.unitLabel(ui, u7[13], 'cap') === 'Вся запись');
 check('формы числительных', E.plural(1, ui.time.min) === 'минута' && E.plural(3, ui.time.min) === 'минуты' && E.plural(15, ui.time.min) === 'минут' && E.plural(21, ui.time.min) === 'минута');
 
 
