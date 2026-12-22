@@ -162,7 +162,7 @@ samples.forEach((smp, i) => {
   const a = E.validateSet(smp).length === 0, b = checkData.checkSet(smp, 'x').length === 0;
   check('свой набор ' + (i + 1) + ': app.js и check.js согласны (' + (a ? 'годен' : 'с ошибками') + ')', a === b, 'app.js: ' + a + ', check.js: ' + b);
 });
-check('образец своего набора проходит проверку app.js', E.validateSet(JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8')).sample_set).length === 0);
+app.langs.forEach(l => check('образец своего набора (' + l + ') проходит проверку app.js', E.validateSet(JSON.parse(fs.readFileSync(path.join(DIR, 'data_' + l + '.json'), 'utf8')).sample_set).length === 0));
 function okSetSample() {
   return { id: 'my-set', title: 'Мой', level: 1, order: 2, intro: 'a', groups: [{ id: 'g', title: 'G' }],
     cards: [{ id: 'one', name: 'один', meaning: 'смысл', cloud: ['слово'], group: 'g', fields: [{ label: 'L', text: 'T' }], count: 2 }] };
@@ -210,11 +210,11 @@ const setsUsed = new Set();
 (col0.scenarios || []).forEach(x => x.ask.forEach(a => setsUsed.add(a.set)));
 check('сценарии используют не меньше 8 наборов', setsUsed.size >= 8, [...setsUsed].join(', '));
 
-// --- Наборы Индапаньо: отпечатки и файлы для скачивания ---
-{
-  const data = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+// --- Наборы Индапаньо: отпечатки и файлы для скачивания (русские — trainer-sets/, тайские — trainer-sets/th/) ---
+[['ru', ''], ['thai', 'th']].forEach(([LANG, SUB]) => {
+  const data = JSON.parse(fs.readFileSync(path.join(DIR, 'data_' + LANG + '.json'), 'utf8'));
   const extra = data.extra_sets || [];
-  check('есть углублённые наборы Индапаньо', extra.length >= 5);
+  check(LANG + ': есть углублённые наборы Индапаньо', extra.length >= 5);
   extra.forEach(st => {
     check('набор «' + st.id + '» проходит проверку app.js', E.validateSet(st).length === 0, JSON.stringify(E.validateSet(st)));
     check('отпечаток «' + st.id + '» одинаков в app.js и check.js', E.setHash(st) === checkData.setHash(st));
@@ -228,7 +228,7 @@ check('сценарии используют не меньше 8 наборов'
     const changed = JSON.parse(JSON.stringify(one)); changed.cards[0].meaning += '!';
     check('изменённый набор даёт другой отпечаток', E.setHash(changed) !== E.setHash(one));
   }
-  const SETS_DIR = path.join(ROOT, 'publications', 'trainer-sets');
+  const SETS_DIR = path.join(ROOT, 'publications', 'trainer-sets', SUB);
   if (fs.existsSync(SETS_DIR)) {
     const files = fs.readdirSync(SETS_DIR).filter(f => f.endsWith('.json'));
     check('файлов наборов столько же, сколько наборов Индапаньо', files.length === extra.length, files.length + ' / ' + extra.length);
@@ -236,10 +236,10 @@ check('сценарии используют не меньше 8 наборов'
       const fn = path.join(SETS_DIR, st.id + '.json');
       let obj = null;
       try { obj = JSON.parse(fs.readFileSync(fn, 'utf8')); } catch (e) { /* нет файла */ }
-      check('файл ' + st.id + '.json совпадает с набором в данных', obj && E.setHash(obj) === E.setHash(st));
+      check('файл ' + SUB + '/' + st.id + '.json совпадает с набором в данных', obj && E.setHash(obj) === E.setHash(st));
     });
   }
-}
+});
 
 // --- Таймер: только экраны занятия ---
 check('время идёт на карточке и сценарии', ['front', 'answer', 'scn', 'scnres'].every(E.countsTime));
@@ -518,6 +518,14 @@ check('сводка колокольчика: считает за период, 
 
 // Тайская версия (22.12.2026): кавычки из данных, правила проверки для тайского
 {
+  const thd = JSON.parse(fs.readFileSync(path.join(DIR, 'data_thai.json'), 'utf8')), rud = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+  const ids = d => d.collections[0].sets.map(s => s.id + ':' + s.cards.map(c => c.id + '/' + (c.group || '')).join(',')).join(';');
+  check('тайские данные: те же наборы, карточки и группы, что в русских', ids(thd) === ids(rud));
+  const sk = d => d.collections[0].scenarios.map(x => x.id + ':' + x.ask.map(a => a.set + '=' + a.answer.join('+') + '|' + (a.ok || []).join('+')).join(',')).join(';');
+  check('тайские данные: те же сценарии, вопросы и ответы', sk(thd) === sk(rud));
+  check('тайские данные: те же углублённые наборы', thd.extra_sets.map(s => s.id + ':' + s.cards.length).join() === rud.extra_sets.map(s => s.id + ':' + s.cards.length).join());
+  check('тайские данные: без кириллицы и без « »', !/[\u0400-\u04ff«»]/.test(JSON.stringify(thd)));
+  check('тайские данные: кавычки “ ”, помощь — OpenChat в LINE', thd.ui.quote === '“”' && /^https:\/\/line\.me\//.test(thd.ui.help.url));
   const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   const ru = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
   check('кавычки вокруг названий наборов — из ui.quote (по умолчанию « »)', /\(U\.quote \|\| '«»'\)\.charAt\(0\)/.test(src));

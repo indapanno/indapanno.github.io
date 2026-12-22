@@ -97,7 +97,7 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── gallery/                # фото галерей статей (jpg, jpeg, png, до 1 МБ), вручную; тёмные версии «имя-dark.*»
 │   │   └── thumbs/             # ГЕНЕРИРУЕТСЯ: превью 600 px и учёт .sources.json (бот коммитит)
 │   ├── apps/<имя>/             # приложения для обогатителя «Приложение»: app.json, app.js, app.css, data_<язык>.json, check.js; вручную, без .md
-│   ├── trainer-sets/<id>.json  # углублённые наборы Индапаньо для «Тренажёра различения» (файлы для скачивания; те же наборы — в data_ru.json, см. docs/apps/trainer.md)
+│   ├── trainer-sets/<id>.json  # углублённые наборы Индапаньо для «Тренажёра различения» (файлы для скачивания; те же наборы — в data_ru.json; тайские — trainer-sets/th/ и data_thai.json, см. docs/apps/trainer.md)
 │   ├── pdf/<имя>.pdf           # PDF-версии статей для печати, вручную (ссылки — из статей)
 │   ├── index.html              # ГЕНЕРИРУЕТСЯ: первая страница русского списка, адрес «/publications/»
 │   ├── publications_ru.html    # ГЕНЕРИРУЕТСЯ: заглушка → «/publications/»

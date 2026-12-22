@@ -90,7 +90,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── gallery/                # ภาพของแกลเลอรีในบทความ (jpg, jpeg, png ไม่เกิน 1 MB) ใส่ด้วยมือ
 │   │   └── thumbs/             # สร้างอัตโนมัติ: ภาพย่อกว้าง 600 px และบันทึก .sources.json (บอท commit)
 │   ├── apps/<ชื่อ>/            # แอปของตัวเสริม «แอป»: app.json, app.js, app.css, data_<ภาษา>.json, check.js ใส่ด้วยมือ ห้ามมีไฟล์ .md
-│   ├── trainer-sets/<id>.json  # ชุดข้อมูลเชิงลึกของพระอินทปัญโญสำหรับ «เครื่องฝึกการแยกแยะ» (ไฟล์ให้ดาวน์โหลด ชุดเดียวกันอยู่ใน data_ru.json ดู docs/apps/trainer.md)
+│   ├── trainer-sets/<id>.json  # ชุดข้อมูลเชิงลึกของพระอินทปัญโญสำหรับ «แบบฝึกแยกแยะสภาวธรรม» (ไฟล์ให้ดาวน์โหลด ชุดเดียวกันอยู่ใน data_ru.json; ฉบับภาษาไทย — trainer-sets/th/ และ data_thai.json ดู docs/apps/trainer.md)
 │   ├── pdf/<ชื่อ>.pdf           # PDF ของบทความสำหรับพิมพ์ ใส่ด้วยมือ
 │   ├── index.html              # สร้างอัตโนมัติ: หน้าแรกของรายการภาษารัสเซีย ที่อยู่ «/publications/»
 │   ├── publications_ru.html    # สร้างอัตโนมัติ: หน้าแจ้งย้าย → «/publications/»
@@ -137,7 +137,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/build-publications.js  # สคริปต์ Node สำหรับ build บทความ
 ├── scripts/test-publications.js   # ชุดทดสอบของ build-publications.js รวมถึง markup Article และวันที่จากประวัติ git (รันใน workflow ก่อน build)
 ├── scripts/test-widgets.js    # ตรวจ js/publication-widgets.js และ js/app-launcher.js การเชื่อมเข้าโครงหน้า สไตล์ และกฎของแอปใน publications/apps/ แบบเบา (รันใน workflow ก่อน build)
-├── scripts/test-trainer.js    # เทสต์ «เครื่องฝึกการแยกแยะ»: กลไก ข้อมูล ชุดของพระอินทปัญโญและลายนิ้วมือ ไฟล์ใน trainer-sets/ (ในบิลด์บทความ)
+├── scripts/test-trainer.js    # เทสต์ «แบบฝึกแยกแยะสภาวธรรม»: กลไก ข้อมูล ชุดของพระอินทปัญโญและลายนิ้วมือ ไฟล์ใน trainer-sets/ (ในบิลด์บทความ)
 ├── scripts/test-links.js      # ตรวจลิงก์ของเว็บไซต์ที่ build แล้ว (รันด้วยมือ)
 ├── scripts/test-seo.js        # ตรวจ canonical, hreflang, sitemap, robots.txt (รันด้วยมือ)
 ├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources, git-dates.js และ lastmod ใน git repo ชั่วคราว (รันใน workflow ก่อน build)
