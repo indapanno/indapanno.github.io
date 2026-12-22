@@ -2130,7 +2130,7 @@
       return out;
     }
     function bellLockedText(qs) {
-      var names = qs.filter(function (x) { return !x.open; }).map(function (x) { return '«' + x.entry.set.title + '»'; });
+      var names = qs.filter(function (x) { return !x.open; }).map(function (x) { return (U.quote || '«»').charAt(0) + x.entry.set.title + (U.quote || '«»').charAt(1); });
       return fill(U.bell.locked, { list: names.join(', ') });
     }
     function bellTile() {

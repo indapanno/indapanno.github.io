@@ -516,5 +516,18 @@ check('сводка колокольчика: считает за период, 
   check('сценарий: кнопки из askPool, отметка по pool', /var pool = askPool\(entry, a\);\s*pool\.forEach/.test(src) && /pool\[j\]\.card\.id/.test(src));
 }
 
+// Тайская версия (22.12.2026): кавычки из данных, правила проверки для тайского
+{
+  const src = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  const ru = JSON.parse(fs.readFileSync(path.join(DIR, 'data_ru.json'), 'utf8'));
+  check('кавычки вокруг названий наборов — из ui.quote (по умолчанию « »)', /\(U\.quote \|\| '«»'\)\.charAt\(0\)/.test(src));
+  const th = JSON.parse(JSON.stringify(ru));
+  th.lang = 'thai'; th.ui.session.queue_rep = 'เหลืออีก {n} · และทวนซ้ำ {k}'; th.ui.session.queue_rep_only = 'เหลือทวนซ้ำ {k}'; th.ui.quote = '“”';
+  check('тайские данные: {r} не нужен, кавычки “ ” приняты', checkData(th).length === 0, JSON.stringify(checkData(th)));
+  const ru2 = JSON.parse(JSON.stringify(ru)); ru2.ui.session.queue_rep = 'в очереди ещё {n} · и {k}';
+  check('русские данные: без {r} — ошибка', checkData(ru2).some(x => /queue_rep: нет \{r\}/.test(x)));
+  th.ui.quote = '“'; check('ui.quote — ровно два знака', checkData(th).some(x => /^ui\.quote/.test(x)));
+}
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exitCode = failed ? 1 : 0;
