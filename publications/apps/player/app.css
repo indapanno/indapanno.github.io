@@ -571,3 +571,44 @@
 .app-player .pl-about-v { flex: 1; min-width: 0; }
 /* Своя запись: поле «О записи» */
 .app-player .pl-inp--area { min-height: 84px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
+
+/* --- 0.9.1 --- */
+/* Нижний лист: затемнение на весь экран под листом; пока тянем — без задержки (иначе мерцает) и без выделения текста */
+.app-player .pl-modal .pl-scrim { position: absolute; inset: 0; }
+.app-player .pl-modal .pl-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; }
+.app-player .pl-modal--drag .pl-scrim { transition: none; }
+.app-player .pl-sheet--drag { -webkit-user-select: none; user-select: none; }
+/* О записи: разделители только между строками */
+.app-player .pl-about-fact:last-child { border-bottom: none; }
+/* Экран цикла (макет 62f): одна ось по левому краю. Тайский — крупно, транскрипция — цветом; перевод (если включён) — над тайским */
+.app-player .pl-stage { align-items: flex-start; padding: 12px max(32px, env(safe-area-inset-right)) 90px max(32px, env(safe-area-inset-left)); }
+.app-player .pl-stage .pl-texts { text-align: left; gap: 18px; align-self: stretch; }
+.app-player .pl-stage .pl-texts .pl-th { font-size: 38px; line-height: 1.4; font-weight: 500; }
+.app-player .pl-stage .pl-texts .pl-tr { font-size: 19px; line-height: 1.4; font-weight: 500; color: var(--pl-ink); margin-top: 8px; }
+.app-player .pl-stage .pl-texts .pl-tl { font-size: 17px; line-height: 1.45; color: var(--pl-tx2); margin: 0 0 16px; }
+.app-player .pl-stage .pl-texts--two .pl-th { font-size: 30px; }
+.app-player .pl-stage .pl-texts--two .pl-tl { font-size: 16px; margin-bottom: 10px; }
+.app-player .pl-stage .pl-texts--many .pl-th { font-size: 21px; }
+.app-player .pl-stage .pl-texts--many .pl-tr { font-size: 15px; margin-top: 2px; }
+.app-player .pl-stage .pl-texts--many .pl-tl { font-size: 14px; margin-bottom: 4px; }
+.app-player .pl-stage.pl-stage--turn .pl-texts .pl-tr, .app-player .pl-stage.pl-stage--turn .pl-texts .pl-tl { color: var(--pl-dim); }
+.app-player .pl-stage--peek.pl-stage--turn .pl-texts .pl-tr { color: var(--pl-ink); }
+.app-player .pl-stage .pl-wave { width: 220px; height: auto; margin-top: 6px; }
+.app-player .pl-stage .pl-ph { align-items: flex-start; align-self: stretch; }
+.app-player .pl-stage .pl-ph-bar { width: 86%; }
+.app-player .pl-stage .pl-ph-bar--s { width: 64%; }
+.app-player .pl-stage--p4 { padding-bottom: 70px; }
+.app-player .pl-stage .pl-listen-row { align-self: stretch; }
+.app-player .pl-stage .pl-texts--num { align-items: flex-start; }
+.app-player .pl-together .pl-stage { align-items: center; padding-bottom: 12px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-stage { padding: 4px max(40px, calc(env(safe-area-inset-right) + 24px)) 4px max(80px, calc(env(safe-area-inset-left) + 32px)); }
+  .app-player .pl-stage .pl-texts { gap: 8px; }
+  .app-player .pl-stage .pl-texts .pl-th { font-size: 42px; }
+  .app-player .pl-stage .pl-texts .pl-tr { margin-top: 4px; }
+  .app-player .pl-stage .pl-texts .pl-tl { font-size: 16px; margin-bottom: 8px; }
+  .app-player .pl-stage .pl-texts--two .pl-th { font-size: 30px; }
+  .app-player .pl-stage .pl-texts--many .pl-th { font-size: 20px; }
+  .app-player .pl-stage .pl-wave { width: 260px; }
+  .app-player .pl-stage--p4 { padding-bottom: 24px; }
+}

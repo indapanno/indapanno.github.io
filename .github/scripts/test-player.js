@@ -179,6 +179,11 @@ const prF = JSON.parse(JSON.stringify(data.prayers[0])); prF.prayer.facts_russia
 check('check.js: пустое значение в сведениях — ошибка', checkData.checkPrayer(prF, 'ru').some(x => x.includes('facts_russian')));
 const prA = JSON.parse(JSON.stringify(data.prayers[0])); prA.prayer.about = 5;
 check('check.js: описание не строка — ошибка', checkData.checkPrayer(prA, 'ru').some(x => x.includes('prayer.about')));
+// 0.9.1: сигнал конца цикла не глушится уходом с экрана цикла
+const SRC = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+const fin = SRC.slice(SRC.indexOf('function finish()'), SRC.indexOf('function tick()'));
+check('конец цикла: сначала экран «Цикл пройден», потом звук', fin.indexOf('screenDone(') > 0 && fin.indexOf('play(snd.end') > fin.indexOf('screenDone('));
+check('О записи: перевод встроенной записи — Индапаньо, голос/текст/перевод одной строкой', data.prayers[0].author.source_translation_russian === 'Индапаньо' && data.ui.about.voice_tl);
 check('проверка: выделение в тексте карточки', /\*\*[^*]+\*\*/.test(data.ui.today.check_text_soon));
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

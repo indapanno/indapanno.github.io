@@ -39,7 +39,7 @@ const UI = {
   'prayer.know_aria': ['{u}'], 'prayer.known_t': ['{u}'], 'prayer.unknown_t': ['{u}'], 'prayer.now_t': ['{u}'], 'prayer.start_pair': [], 'prayer.start_note': [],
   'set.reset': [], 'set.reset_note': [], 'set.reset_btn': [], 'set.reset_q': [], 'set.reset_prog': [], 'set.reset_prog_note': [], 'set.reset_all': [], 'set.reset_all_note': [],
   'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': [],
-  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': []
+  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': []
 };
 
 function get(obj, p) {

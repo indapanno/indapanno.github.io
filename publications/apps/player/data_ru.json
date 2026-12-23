@@ -1,7 +1,7 @@
 {
   "app": "player",
   "lang": "ru",
-  "version": "0.9",
+  "version": "0.9.1",
   "ui": {
     "title": "Плеер для заучивания",
     "credit": "Создано монахом {link}",
@@ -266,7 +266,8 @@
       "more": "ещё",
       "len": "Длина",
       "voice": "Голос и текст",
-      "tl": "Перевод"
+      "tl": "Перевод",
+      "voice_tl": "Голос, текст и перевод"
     }
   },
   "prayers": [
@@ -298,7 +299,7 @@
         "source_pali_thai": null,
         "source_pali_phonetic_thai": "Индапаньо",
         "source_pali_phonetic_cyrillic": "Индапаньо",
-        "source_translation_russian": "ИИ (Claude), черновой перевод",
+        "source_translation_russian": "Индапаньо",
         "source_translation_thai": null
       },
       "phrases": [

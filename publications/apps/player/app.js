@@ -515,7 +515,8 @@
           var c = document.createElement('canvas');
           c.width = c.height = 256;
           var g = c.getContext('2d');
-          g.fillStyle = '#D98E3E'; g.fillRect(0, 0, 256, 256);
+          // Круг на прозрачном фоне: квадрат iOS скругляет сама, круг — нет
+          g.fillStyle = '#D98E3E'; g.beginPath(); g.arc(128, 128, 126, 0, 2 * Math.PI); g.fill();
           g.fillStyle = '#14110F'; g.font = '600 150px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           // Центр по самой цифре (её контуру), а не по строке шрифта — иначе «1» садится ниже и правее
           var mt = g.measureText(String(n));
@@ -733,9 +734,10 @@
           saveProg(p, prog);
           ctx.storage.remove(K.cyc);
           ctx.track('cycle-done');
+          // Сначала экран «Цикл пройден»: уходя с экрана цикла, плеер глушит звук — иначе он оборвал бы и сигнал конца
+          screenDone(p, u);
           play(snd.end, false, null);
           mediaSession(ui.cycle.done_title, artist, 0, null);
-          screenDone(p, u);
         }
         function tick() {
           var now = Date.now(), dt = (now - last) * SPEED;
@@ -1211,7 +1213,7 @@
           if (!live) {
             if (Math.abs(x - x0) > 10 && Math.abs(x - x0) > Math.abs(d)) { on = false; return; }
             if (d < 8) { if (d < -4) on = false; return; }
-            live = true; sh.classList.add('pl-sheet--drag');
+            live = true; sh.classList.add('pl-sheet--drag'); if (sh.parentNode) sh.parentNode.classList.add('pl-modal--drag');
           }
           if (ev && ev.cancelable) ev.preventDefault();
           dy = Math.max(0, d - 8);
@@ -1222,7 +1224,7 @@
           if (!on) return;
           on = false;
           if (!live) return;
-          sh.classList.remove('pl-sheet--drag');
+          sh.classList.remove('pl-sheet--drag'); if (sh.parentNode) sh.parentNode.classList.remove('pl-modal--drag');
           var fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
           if (dy > Math.min(140, (sh.offsetHeight || 400) * 0.3) || fast) {
             sh.style.transform = 'translateY(100%)';
@@ -1274,8 +1276,10 @@
         own.forEach(function (f) { fact(f.k, f.v); });
         var secs = sectionsOf(p, L);
         fact(ui.about.len, phrCount(p.phrases.length) + (secs ? ' · ' + ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) : ''));
-        fact(ui.about.voice, p.author && p.author.source_audio);
-        if (hasTl(p)) fact(ui.about.tl, p.author && p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai']);
+        // Голос и перевод одного человека — одной строкой, чтобы имя не повторялось
+        var voiceBy = p.author && p.author.source_audio, tlBy = hasTl(p) && p.author ? p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai'] : '';
+        if (voiceBy && tlBy && voiceBy === tlBy) fact(ui.about.voice_tl, voiceBy);
+        else { fact(ui.about.voice, voiceBy); fact(ui.about.tl, tlBy); }
         sh.appendChild(facts);
         wrap.appendChild(sh);
         app.appendChild(wrap);
