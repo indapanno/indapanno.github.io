@@ -17,23 +17,23 @@
   // 1, 2, 1–2, 3, 2–3, …, n, (n−1)–n, 1–n. Для одного предложения — только оно.
   // С разделами (длинные записи, 0.7): связки — только внутри раздела, в конце раздела — «раздел целиком»;
   // цикла по всей записи нет (45 минут в одну часть не помещаются).
+  // Шаги записи: предложение, затем связка с предыдущим. Шага «вся запись» и «весь раздел» нет:
+  // связки уже соединяют всю запись, а проверка целиком — это чтение вслух (с напарником или по диктофону).
+  // Связки идут и через границу разделов: связка на стыке (10–11) относится к разделу предыдущего предложения.
   function units(n, sections) {
-    var out = [];
-    if (Array.isArray(sections) && sections.length) {
-      sections.forEach(function (sec, k) {
-        for (var i = sec.from; i <= sec.to; i++) {
-          out.push({ id: 'p' + i, kind: 'phrase', from: i, to: i, sec: k });
-          if (i > sec.from) out.push({ id: 'j' + (i - 1) + '-' + i, kind: 'pair', from: i - 1, to: i, sec: k });
-        }
-        if (sec.to - sec.from >= 2) out.push({ id: 's' + (k + 1), kind: 'section', from: sec.from, to: sec.to, sec: k, title: sec.title || '' });
-      });
-      return out;
-    }
+    var out = [], secOf = [];
+    if (Array.isArray(sections) && sections.length) sections.forEach(function (sec, k) { for (var i = sec.from; i <= sec.to; i++) secOf[i] = k; });
+    var has = secOf.length > 0;
     for (var j = 1; j <= n; j++) {
-      out.push({ id: 'p' + j, kind: 'phrase', from: j, to: j });
-      if (j > 1) out.push({ id: 'j' + (j - 1) + '-' + j, kind: 'pair', from: j - 1, to: j });
+      var u = { id: 'p' + j, kind: 'phrase', from: j, to: j };
+      if (has) u.sec = secOf[j];
+      out.push(u);
+      if (j > 1) {
+        var pr = { id: 'j' + (j - 1) + '-' + j, kind: 'pair', from: j - 1, to: j };
+        if (has) { pr.sec = secOf[j - 1]; if (secOf[j - 1] !== secOf[j]) pr.seam = true; }
+        out.push(pr);
+      }
     }
-    if (n > 2) out.push({ id: 'w1-' + n, kind: 'whole', from: 1, to: n });
     return out;
   }
   // Разделы записи в данных: [{ from, to, title_ru|title_thai }] подряд от 1 до n; иначе — без разделов
@@ -320,7 +320,7 @@
       ear: ['M11 5L6 9H3v6h3l5 4z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M18.5 5.5a9 9 0 0 1 0 13'],
       eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'],
       sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8'],
-      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
+      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], check: ['M5 12.5l4.5 4.5L19 7.5'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
     }[name] || [];
     P.forEach(function (d) { s.appendChild(svg('path', { d: d })); });
     if (name === 'eye') s.appendChild(svg('circle', { cx: 12, cy: 12, r: 3 }));
@@ -627,7 +627,7 @@
             body.appendChild(row);
             if (pl.checks.length) body.appendChild(h('p', 'pl-note', ui.today.note));
           } else if (pl.done) {
-            body.appendChild(h('div', 'pl-card pl-card--done', ui.today.done));
+            body.appendChild(doneBlock(p));
           }
           body.appendChild(h('div', 'pl-grow'));
           body.appendChild(h('div', 'pl-kicker2', ui.today.current));
@@ -846,7 +846,7 @@
             var sum = kids.reduce(function (a, c) { return a + c.getBoundingClientRect().height; }, 0);
             return sum + (parseFloat(cs.rowGap) || 0) * Math.max(0, kids.length - 1) + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
           }
-          function wide() { return Array.prototype.some.call(stage.querySelectorAll('.pl-th'), function (e) { return e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1; }); }
+          function wide() { return Array.prototype.some.call(stage.querySelectorAll('.pl-th, .pl-tr'), function (e) { return e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1; }); }
           if (wide()) stage.classList.add('pl-fit-wrap');
           function over() { return need() > stage.clientHeight + 1 || wide(); }
           for (var k = 0; k < FIT.length && over(); k++) { stage.classList.add(FIT[k]); if (wide()) stage.classList.add('pl-fit-wrap'); }
@@ -888,7 +888,7 @@
             eb.setAttribute('aria-label', ui.aria.hold_peek);
             eb.appendChild(icon('eye', 28));
             holdable(eb, function () { stage.classList.add('pl-stage--peek'); eb.classList.add('pl-listen--on'); fitStage(); },
-              function () { stage.classList.remove('pl-stage--peek'); eb.classList.remove('pl-listen--on'); });
+              function () { stage.classList.remove('pl-stage--peek'); eb.classList.remove('pl-listen--on'); fitStage(); });
             var lb = button('pl-listen', null, null);
             lb.setAttribute('aria-label', ui.aria.hold_listen);
             lb.appendChild(icon('ear', 28));
@@ -904,7 +904,7 @@
         // Нажать и держать: start — после 250 мс удержания, end — когда отпустили; короткое касание не считается
         function holdable(node, start, end) {
           var t = 0, held = false;
-          node.addEventListener('pointerdown', function (e) { e.stopPropagation(); held = false; clearTimeout(t); t = setTimeout(function () { held = true; start(); }, 250); });
+          node.addEventListener('pointerdown', function (e) { e.stopPropagation(); try { node.setPointerCapture(e.pointerId); } catch (x) { /* ничего */ } held = false; clearTimeout(t); t = setTimeout(function () { held = true; start(); }, 250); });
           ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
             node.addEventListener(ev, function (e) { e.stopPropagation(); clearTimeout(t); if (held) { held = false; end(); } });
           });
@@ -1035,6 +1035,54 @@
         });
       }
 
+      // --- Весь текст: все предложения подряд, без звука — сверять, пока слушаешь запись себя ---
+      function fullLink(p, back) {
+        var b = button('pl-link pl-link--full', null, function () { screenFull(p, back); });
+        b.appendChild(icon('list', 18));
+        b.appendChild(document.createTextNode(ui.full.open));
+        return b;
+      }
+      function screenFull(p, back) {
+        show(function () {
+          var top = topBar(icoButton('back', ui.aria.back, back));
+          top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.full.title));
+          app.appendChild(top);
+          var body = h('div', 'pl-body pl-body--full');
+          body.appendChild(h('p', 'pl-note', fmt(ui.full.note, { name: titleOf(p), n: phrCount(p.phrases.length) })));
+          var secs = sectionsOf(p, L), list = h('div', 'pl-full');
+          for (var i = 1; i <= p.phrases.length; i++) {
+            if (secs) secs.forEach(function (x, k) { if (x.from === i) list.appendChild(h('div', 'pl-full-sec', ctx.num(k + 1) + ' · ' + (x.title || (x.from + '–' + x.to)))); });
+            var f = phrase(p, i), it = h('div', 'pl-full-it');
+            it.appendChild(h('div', 'pl-full-n', ctx.num(i)));
+            var tx = h('div', 'pl-grow');
+            if (f.tl) tx.appendChild(h('div', 'pl-full-tl', f.tl));
+            if (f.th) tx.appendChild(thaiNode(f.th, 'pl-full-th'));
+            if (f.tr) tx.appendChild(thaiNode(f.tr, 'pl-full-tr'));
+            if (!f.th && !f.tr) tx.appendChild(h('div', 'pl-full-tl', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
+            it.appendChild(tx);
+            list.appendChild(it);
+          }
+          body.appendChild(list);
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
+      }
+      // Запись выучена: вместо шага «вся запись» — как проверить себя целиком
+      function doneBlock(p) {
+        var box = h('div', 'pl-card pl-card--done2');
+        var ok = h('div', 'pl-done-ic'); ok.appendChild(icon('check', 26)); box.appendChild(ok);
+        box.appendChild(h('div', 'pl-done-h', ui.today.done));
+        box.appendChild(h('p', 'pl-done-lead', ui.done.lead));
+        var tips = h('div', 'pl-done-tips');
+        [ui.done.partner, ui.done.alone].forEach(function (t) { tips.appendChild(richText('div', 'pl-done-tip', t)); });
+        tips.appendChild(h('div', 'pl-done-fix', ui.done.fix));
+        box.appendChild(tips);
+        var fb = button('pl-btn pl-btn--pri', null, function () { screenFull(p, screenToday); });
+        fb.appendChild(icon('list', 20)); fb.appendChild(document.createTextNode(ui.done.full_btn));
+        box.appendChild(fb);
+        return box;
+      }
+
       // --- 5–6. Проверка и её итог ---
       function screenCheck(p, u) {
         show(function () {
@@ -1139,6 +1187,24 @@
           body.appendChild(mapLegend());
           var map = h('div', 'pl-map' + (hasTl(p) ? ' pl-map--tl' : ''));
           var back = { sec: secIdx === null ? undefined : secIdx, all: extra.all };
+          // Связка i–(i+1): отдельная строка между предложениями; на стыке разделов — с меткой, в обоих разделах
+          function pairRow(i, seam) {
+            var jid = 'j' + i + '-' + (i + 1);
+            var js = stateOf(prog, jid);
+            var jnow = target && target.id === jid;
+            var pr = h('div', 'pl-prow pl-prow--' + stepClass(js, jnow));
+            pr.setAttribute('data-j', String(i));
+            pr.appendChild(knowToggle(p, list, jid, i, i + 1, js, jnow, back));
+            var pm = button('pl-prow-main', null, function () { pairSheet(p, i, back); });
+            // Связка впереди — звенья разомкнуты; пройдена или учим сейчас — сомкнуты
+            pm.appendChild(icon(js === 'new' && !jnow ? 'link_open' : 'link', 16));
+            pm.appendChild(h('span', 'pl-prow-t', fmt(ui.unit.pair, { a: ctx.num(i), b: ctx.num(i + 1) })));
+            if (seam) pm.appendChild(h('span', 'pl-prow-seam', ui.prayer.seam));
+            pm.appendChild(h('span', 'pl-prow-line'));
+            pr.appendChild(pm);
+            return pr;
+          }
+          if (secs && from > 1 && hideTo < from) map.appendChild(pairRow(from - 1, true));
           for (var i = hideTo + 1; i <= to; i++) {
             (function (i) {
               var st = stateOf(prog, 'p' + i);
@@ -1160,29 +1226,19 @@
               row.appendChild(main);
               map.appendChild(row);
               // Связка i–(i+1): отдельная строка между предложениями
-              if (i < to) {
-                var jid = 'j' + i + '-' + (i + 1);
-                var js = stateOf(prog, jid);
-                var jnow = target && target.id === jid;
-                var pr = h('div', 'pl-prow pl-prow--' + stepClass(js, jnow));
-                pr.setAttribute('data-j', String(i));
-                pr.appendChild(knowToggle(p, list, jid, i, i + 1, js, jnow, back));
-                var pm = button('pl-prow-main', null, function () { pairSheet(p, i, back); });
-                // Связка впереди — звенья разомкнуты; пройдена или учим сейчас — сомкнуты
-                pm.appendChild(icon(js === 'new' && !jnow ? 'link_open' : 'link', 16));
-                pm.appendChild(h('span', 'pl-prow-t', fmt(ui.unit.pair, { a: ctx.num(i), b: ctx.num(i + 1) })));
-                pm.appendChild(h('span', 'pl-prow-line'));
-                pr.appendChild(pm);
-                map.appendChild(pr);
-              }
+              if (i < to) map.appendChild(pairRow(i, false));
+              else if (secs && i < p.phrases.length) map.appendChild(pairRow(i, true));
             })(i);
           }
+          // Весь раздел свёрнут — связка на стыке со следующим всё равно видна
+          if (secs && hideTo >= to && to < p.phrases.length) map.appendChild(pairRow(to, true));
           body.appendChild(map);
           var footRow = h('div', 'pl-map-foot');
           var nl = 0; for (var q = 1; q <= p.phrases.length; q++) if (stateOf(prog, 'p' + q) === 'learned') nl++;
           footRow.appendChild(h('span', '', fmt(ui.prayer.learned_ph, { n: ctx.num(nl), m: ctx.num(p.phrases.length) })));
           if (pl.checks.length) footRow.appendChild(h('span', 'pl-map-due', fmt(ui.prayer.check_due, { unit: unitLabel(ui, pl.checks[0].unit, 'cap') })));
           body.appendChild(footRow);
+          body.appendChild(fullLink(p, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx, all: extra.all }); }));
           app.appendChild(body);
           app.appendChild(foot());
           var focusN = sheetFor || (extra.jump && target ? target.from : null);
@@ -1228,6 +1284,7 @@
           var footRow = h('div', 'pl-map-foot');
           footRow.appendChild(h('span', '', fmt(ui.prayer.learned_ph, { n: ctx.num(nl), m: ctx.num(p.phrases.length) })));
           body.appendChild(footRow);
+          body.appendChild(fullLink(p, function () { screenSections(p); }));
           app.appendChild(body);
           app.appendChild(foot());
           if (extra && extra.toast) toast(extra.toast, extra.undo);

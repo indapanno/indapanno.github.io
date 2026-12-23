@@ -28,8 +28,8 @@ if (!E) { console.log('ПРОВАЛЕНО: ' + failed); process.exit(1); }
 
 // --- Порядок шагов: попарная связка, вся молитва в конце ---
 const ids = n => E.units(n).map(u => u.id).join(' ');
-check('порядок шагов для 7 предложений', ids(7) === 'p1 p2 j1-2 p3 j2-3 p4 j3-4 p5 j4-5 p6 j5-6 p7 j6-7 w1-7', ids(7));
-check('шагов для 7 предложений — 14', E.units(7).length === 14);
+check('порядок шагов для 7 предложений (без шага «вся запись»)', ids(7) === 'p1 p2 j1-2 p3 j2-3 p4 j3-4 p5 j4-5 p6 j5-6 p7 j6-7', ids(7));
+check('шагов для 7 предложений — 13', E.units(7).length === 13);
 check('одно предложение — один шаг', ids(1) === 'p1', ids(1));
 check('два предложения — без «всей молитвы» (она совпала бы со связкой 1–2)', ids(2) === 'p1 p2 j1-2', ids(2));
 check('id шагов уникальны', new Set(E.units(20).map(u => u.id)).size === E.units(20).length);
@@ -74,7 +74,7 @@ const ui = data.ui;
 const u7 = E.units(7);
 check('подпись предложения', E.unitLabel(ui, u7[0], 'cap') === 'Предложение 1');
 check('подпись связки в винительном', E.unitLabel(ui, u7[2], 'acc') === 'связку 1–2');
-check('подпись всей записи', E.unitLabel(ui, u7[13], 'cap') === 'Вся запись');
+check('нет шага «вся запись»', !u7.some(u => u.kind === 'whole'));
 check('формы числительных', E.plural(1, ui.time.min) === 'минута' && E.plural(3, ui.time.min) === 'минуты' && E.plural(15, ui.time.min) === 'минут' && E.plural(21, ui.time.min) === 'минута');
 
 
@@ -83,7 +83,7 @@ check('формы числительных', E.plural(1, ui.time.min) === 'ми�
   const list = E.units(7);
   let prog = E.cleanProgress(null, list);
   let pl = E.plan(list, prog, 100);
-  check('новая молитва: следующий шаг — предложение 1, проверок нет', pl.next && pl.next.id === 'p1' && !pl.checks.length && pl.learned === 0 && pl.total === 14);
+  check('новая молитва: следующий шаг — предложение 1, проверок нет', pl.next && pl.next.id === 'p1' && !pl.checks.length && pl.learned === 0 && pl.total === 13);
   prog = E.startCycle(prog, 'p1');
   check('цикл начат: шаг в состоянии cycle', E.stateOf(prog, 'p1') === 'cycle' && E.plan(list, prog, 100).cycle.id === 'p1');
   prog = E.finishCycle(prog, 'p1', 100);
@@ -95,7 +95,7 @@ check('формы числительных', E.plural(1, ui.time.min) === 'ми�
   prog = E.finishCycle(prog, 'p1', 101);
   prog = E.answerCheck(prog, 'p1', true, 102);
   check('вспомнил — шаг выучен, история хранится', E.stateOf(prog, 'p1') === 'learned' && prog.u.p1.c === 2 && prog.u.p1.h.length === 2);
-  check('выучено 1 из 14', E.plan(list, prog, 102).learned === 1);
+  check('выучено 1 из 13', E.plan(list, prog, 102).learned === 1 && E.plan(list, prog, 102).total === 13);
   const dirty = E.cleanProgress({ u: { p1: { s: 'learned', c: 2, d: 3, h: [[1, 1], ['x', 1], [2, 5]] }, zz: { s: 'cycle' }, p2: { s: 'bad' } } }, list);
   check('прогресс переживает мусор: чужие шаги и плохие записи отброшены', Object.keys(dirty.u).join() === 'p1' && dirty.u.p1.h.length === 1);
 }
@@ -138,10 +138,10 @@ check('формы числительных', E.plural(1, ui.time.min) === 'ми�
 // ---- 0.7: разделы, «уже знаю», русское название ----
 const secs = [{ from: 1, to: 3, title: 'А' }, { from: 4, to: 7, title: 'Б' }];
 const us = E.units(7, secs);
-check('разделы: связки только внутри раздела', !us.some(u => u.id === 'j3-4') && us.some(u => u.id === 'j4-5'));
-check('разделы: «раздел целиком» в конце каждого', us.filter(u => u.kind === 'section').map(u => u.id).join() === 's1,s2' && us[us.length - 1].id === 's2');
-check('разделы: нет цикла по всей записи', !us.some(u => u.kind === 'whole'));
-check('подпись раздела', E.unitLabel(ui, us.find(u => u.id === 's2'), 'cap') === 'Раздел «Б»');
+check('разделы: связка на стыке разделов 3–4 есть, относится к разделу 1', us.some(u => u.id === 'j3-4' && u.sec === 0 && u.seam) && us.some(u => u.id === 'j4-5' && u.sec === 1 && !u.seam));
+check('разделы: нет шага «раздел целиком» и «вся запись»', !us.some(u => u.kind === 'section' || u.kind === 'whole'));
+check('разделы: порядок — предложение, затем связка с предыдущим', us.map(u => u.id).join(' ') === 'p1 p2 j1-2 p3 j2-3 p4 j3-4 p5 j4-5 p6 j5-6 p7 j6-7');
+check('UI 0.9.3: стык, весь текст, совет', data.ui.prayer.seam && data.ui.full.open && data.ui.done.partner.indexOf('**') === 0 && data.ui.done.full_btn);
 const pr = JSON.parse(JSON.stringify(data.prayers[0]));
 pr.sections = [{ from: 1, to: 3, title_ru: 'А' }, { from: 4, to: 7, title_ru: 'Б' }];
 check('sectionsOf: верные разделы', E.sectionsOf(pr, 'ru').length === 2);
@@ -157,13 +157,13 @@ check('«уже знаю»: следующий шаг — предложение
 E.unmarkKnown(pk, l7, 2);
 check('«вернуть в учёбу» 2: снимаются p2, j1-2, j2-3', ['p2', 'j1-2', 'j2-3'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p1') === 'learned');
 pk = { u: {} };
-E.markKnown(pk, l7, 1, 7, 100); pk.u['w1-7'] = { s: 'learned', c: 1, d: 100, h: [] };
+E.markKnown(pk, l7, 1, 7, 100);
 E.unmarkUnit(pk, l7, 'p4', 4);
-check('карта: «не знаю» 4 снимает p4, j3-4, j4-5 и всю запись', ['p4', 'j3-4', 'j4-5', 'w1-7'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p3') === 'learned');
+check('карта: «не знаю» 4 снимает p4, j3-4, j4-5', ['p4', 'j3-4', 'j4-5'].every(id => E.stateOf(pk, id) === 'new') && E.stateOf(pk, 'p3') === 'learned');
 check('после «не знаю» 4 следующий шаг — предложение 4', E.plan(l7, pk, 100).next.id === 'p4');
-pk = { u: {} }; E.markKnown(pk, l7, 1, 7, 100); pk.u['w1-7'] = { s: 'learned', c: 1, d: 100, h: [] };
+pk = { u: {} }; E.markKnown(pk, l7, 1, 7, 100);
 E.unmarkUnit(pk, l7, 'j3-4', 3);
-check('карта: «не знаю» связке 3–4 — предложения остаются', E.stateOf(pk, 'j3-4') === 'new' && E.stateOf(pk, 'p3') === 'learned' && E.stateOf(pk, 'p4') === 'learned' && E.stateOf(pk, 'w1-7') === 'new');
+check('карта: «не знаю» связке 3–4 — предложения остаются', E.stateOf(pk, 'j3-4') === 'new' && E.stateOf(pk, 'p3') === 'learned' && E.stateOf(pk, 'p4') === 'learned');
 check('после «не знаю» связке — следующий шаг она', E.plan(l7, pk, 100).next.id === 'j3-4');
 E.markKnown(pk, l7, 3, 4, 100);
 check('карта: «знаю» связке 3–4', E.stateOf(pk, 'j3-4') === 'learned');
@@ -179,6 +179,11 @@ const prF = JSON.parse(JSON.stringify(data.prayers[0])); prF.prayer.facts_russia
 check('check.js: пустое значение в сведениях — ошибка', checkData.checkPrayer(prF, 'ru').some(x => x.includes('facts_russian')));
 const prA = JSON.parse(JSON.stringify(data.prayers[0])); prA.prayer.about = 5;
 check('check.js: описание не строка — ошибка', checkData.checkPrayer(prA, 'ru').some(x => x.includes('prayer.about')));
+// 0.9.3: всё выучено — запись выучена (без шага «вся запись»)
+{ const l = E.units(7); const pg = { u: {} }; E.markKnown(pg, l, 1, 7, 100); const pl2 = E.plan(l, pg, 100);
+  check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
+  const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
+  check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
 // 0.9.2
 const hz = E.hush(1, 8000);
 check('неслышный шум вместо тишины: не ноль и тише −60 дБ', hz.some(x => x !== 0) && Math.max.apply(null, Array.from(hz).map(Math.abs)) < 0.001);

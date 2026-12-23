@@ -652,3 +652,30 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .app-player .pl-stage .pl-texts--many .pl-pair-sep { margin: 4px 0; }
 }
+
+/* --- 0.9.3 --- */
+/* Слово без пробелов: переносится и транскрипция */
+.app-player .pl-stage.pl-fit-wrap .pl-tr .pl-nb { white-space: normal; overflow-wrap: anywhere; }
+/* Связка на стыке разделов */
+.app-player .pl-prow-seam { flex: none; font-size: 12px; line-height: 1.5; padding: 0 8px; border: 1px solid var(--pl-bd); border-radius: 10px; color: var(--pl-tx2); }
+/* Ссылка «Весь текст» внизу карты */
+.app-player .pl-link--full { display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; color: var(--pl-ink); }
+/* Весь текст */
+.app-player .pl-body--full { gap: 8px; }
+.app-player .pl-full { display: flex; flex-direction: column; }
+.app-player .pl-full-sec { margin: 18px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--pl-tx2); }
+.app-player .pl-full-it { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--pl-bd); }
+.app-player .pl-full-it:last-child { border-bottom: none; }
+.app-player .pl-full-n { flex: none; width: 24px; padding-top: 4px; font-size: 13px; color: var(--pl-faint); }
+.app-player .pl-full-tl { font-size: 14px; line-height: 1.45; color: var(--pl-tx2); }
+.app-player .pl-full-th { font-family: var(--pl-thai); font-size: 24px; line-height: 1.45; font-weight: 500; }
+.app-player .pl-full-tr { font-size: 16px; line-height: 1.45; font-weight: 500; color: var(--pl-ink); }
+.app-player .pl-full .pl-nb { overflow-wrap: anywhere; }
+/* Запись выучена: как проверить себя */
+.app-player .pl-card--done2 { gap: 12px; }
+.app-player .pl-done-ic { width: 52px; height: 52px; border-radius: 26px; background: var(--pl-ok); color: var(--pl-oktx); display: flex; align-items: center; justify-content: center; }
+.app-player .pl-done-h { font-family: var(--font-display); font-size: 26px; line-height: 1.2; }
+.app-player .pl-done-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pl-tx2); }
+.app-player .pl-done-tips { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; background: var(--pl-bg); }
+.app-player .pl-done-tip .pl-em { color: var(--pl-tx); }
+.app-player .pl-done-fix { color: var(--pl-tx2); }
