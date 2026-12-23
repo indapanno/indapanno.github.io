@@ -184,11 +184,14 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// 0.9.6
+{ const C6 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('меню паузы: у всех строк одинаковый отступ слева', C6.indexOf('.app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }') > 0); }
 // 0.9.5
 { const S5 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-  check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', ui.cycle.edit") && /function screenInfo\(p, u, partLine, back\)/.test(S5));
-  check('«О записи»: прогресс полосой, без кружка на каждый шаг', S5.indexOf('pl-info-bar') > 0 && S5.indexOf('pl-info-chip') < 0);
-  check('UI 0.9.5: строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.section_sub.indexOf('{m}') >= 0 && data.ui.info.back); }
+  check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', ui.cycle.edit") && /function screenInfo\(p, u, back\)/.test(S5));
+  check('«О записи» по доскам 73d/73e: полоса без процентов и отметки, значок шага, «Читает»/«Перевод» раздельно', S5.indexOf('pl-info-bar') > 0 && S5.indexOf('pl-info-mark') < 0 && S5.indexOf("u.kind === 'pair' ? 'link2' : 'lines'") > 0 && S5.indexOf('ui.info.reads') > 0 && S5.indexOf('ui.info.translation') > 0);
+  check('UI 0.9.5: строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.sec_learned.indexOf('{m}') >= 0 && data.ui.info.step_forms.length === 3 && data.ui.info.back); }
 // 0.9.4
 { const S4 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   check('часть 4: «голос» слева, «текст» справа', S4.indexOf('[[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]]') > 0);

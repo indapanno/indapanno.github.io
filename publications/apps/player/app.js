@@ -935,9 +935,7 @@
           var where = stepWhere(p, u);
           var infoRow = button('pl-sheet-row pl-sheet-row--info', null, function () {
             stopTimers(); save();
-            var cur = cleanCycle(ctx.storage.get(K.cyc)) || cy;
-            screenInfo(p, u, fmt(ui.cycle.part, { n: ctx.num(cur.part + 1) }).toLowerCase() + ' · ' + fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil(partLeft(cur) / 60000))) }),
-              function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
+            screenInfo(p, u, function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
           });
           infoRow.appendChild(icon('info', 20));
           var infoT = h('span', 'pl-grow');
@@ -1073,50 +1071,93 @@
         list.forEach(function (x, i) { if (x.id === u.id) n = i + 1; });
         return { n: n || 1, m: list.length, list: list };
       }
-      function screenInfo(p, u, partLine, back) {
+      // Значки экрана «О записи» — как на согласованных досках 73d/73e
+      var IC = {
+        lines: ['M4 7h16M4 12h16M4 17h10'],
+        steps: ['M4 20h5v-5h5v-5h5V5'],
+        link2: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+        layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
+        done: ['M8 12.5l2.5 2.5L16 9.5'],
+        mic: ['M5 11a7 7 0 0 0 14 0M12 18v3'],
+        tl: ['M3 5h9M7.5 3v2M5 5c.5 3.5 3 6.5 6 8M10 5c-.5 3.5-3 6.5-6 8', 'M13 21l4-9 4 9M14.3 18h5.4'],
+        info: ['M12 11v5M12 8h.01']
+      };
+      function ic(name, size) {
+        var e = svg('svg', { width: size || 18, height: size || 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+        if (name === 'done' || name === 'info') e.appendChild(svg('circle', { cx: 12, cy: 12, r: 9 }));
+        if (name === 'mic') e.appendChild(svg('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }));
+        IC[name].forEach(function (d) { e.appendChild(svg('path', { d: d })); });
+        return e;
+      }
+      function icText(cls, name, text) { var sp = h('span', cls); sp.appendChild(ic(name)); sp.appendChild(document.createTextNode(text)); return sp; }
+      function stepCount(n) { return ctx.num(n) + ' ' + plural(n, ui.info.step_forms); }
+      function screenInfo(p, u, back) {
         show(function () {
           var top = topBar(icoButton('back', ui.aria.back, back));
           top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.info.title));
           app.appendChild(top);
           var body = h('div', 'pl-body pl-body--info');
           var w = stepWhere(p, u), prog = progOf(p), pl = plan(w.list, prog, today());
-          body.appendChild(titleNode(p, 'pl-info-title'));
-          var lead = aboutOf(p).split('\n')[0];
-          body.appendChild(h('div', 'pl-info-lead', (lead ? lead + ' · ' : '') + phrCount(p.phrases.length)));
+          // Название, короткое описание одной строкой, сколько предложений и шагов
+          var head = h('div', 'pl-info-head');
+          head.appendChild(titleNode(p, 'pl-info-title'));
+          var lead = aboutOf(p).split('\n')[0].split(/[:.!?]/)[0].trim();
+          if (lead) head.appendChild(h('div', 'pl-info-lead', lead));
+          var meta = h('div', 'pl-info-meta');
+          meta.appendChild(icText('pl-info-ic', 'lines', phrCount(p.phrases.length)));
+          meta.appendChild(icText('pl-info-ic', 'steps', stepCount(w.m)));
+          head.appendChild(meta);
+          body.appendChild(head);
+          // Сейчас: значок шага, «Сейчас · шаг N из M», крупно — что учим
           var card = h('div', 'pl-card pl-info-now');
-          card.appendChild(h('div', 'pl-kicker', ui.info.now));
-          var nt = h('div', 'pl-info-step', unitLabel(ui, u, 'cap'));
-          nt.appendChild(h('span', 'pl-info-of', ' · ' + fmt(ui.info.step, { n: ctx.num(w.n), m: ctx.num(w.m) })));
-          card.appendChild(nt);
-          card.appendChild(h('div', 'pl-info-part', partLine));
+          var row = h('div', 'pl-info-now-row');
+          var badge = h('span', 'pl-info-badge'); badge.appendChild(ic(u.kind === 'pair' ? 'link2' : 'lines', 20)); row.appendChild(badge);
+          var tx = h('div', 'pl-grow');
+          tx.appendChild(h('div', 'pl-info-now-s', ui.info.now + ' · ' + fmt(ui.info.step, { n: ctx.num(w.n), m: ctx.num(w.m) })));
+          tx.appendChild(h('div', 'pl-info-step', unitLabel(ui, u, 'cap')));
+          row.appendChild(tx);
+          card.appendChild(row);
           var secs = sectionsOf(p, L);
           if (secs && typeof u.sec === 'number' && secs[u.sec]) {
             var sc = secs[u.sec], sl = w.list.filter(function (x) { return x.sec === u.sec; });
             var sLearned = sl.filter(function (x) { return stateOf(prog, x.id) === 'learned'; }).length;
             var sb = h('div', 'pl-info-sec');
-            sb.appendChild(h('div', 'pl-info-sec-h', fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) }) + (sc.title ? ' · ' + sc.title : '')));
-            sb.appendChild(h('div', 'pl-info-sec-s', fmt(ui.info.section_sub, { a: ctx.num(sc.from), b: ctx.num(sc.to), n: ctx.num(sLearned), m: ctx.num(sl.length) })));
+            var sh = h('div', 'pl-info-sec-h');
+            sh.appendChild(ic('layers'));
+            sh.appendChild(document.createTextNode(sc.title || fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) })));
+            sh.appendChild(h('span', 'pl-info-sec-n', fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) }).toLowerCase()));
+            sb.appendChild(sh);
+            var ss = h('div', 'pl-info-sec-s');
+            ss.appendChild(icText('pl-info-ic', 'lines', fmt(ui.info.sec_phr, { a: ctx.num(sc.from), b: ctx.num(sc.to) })));
+            ss.appendChild(icText('pl-info-ic', 'done', fmt(ui.info.sec_learned, { n: ctx.num(sLearned), m: ctx.num(sl.length) })));
+            sb.appendChild(ss);
             card.appendChild(sb);
           }
           body.appendChild(card);
-          var pct = w.m ? Math.round(pl.learned / w.m * 100) : 0;
+          // Выучено: значок-галочка, полоса без процентов и отметок
           var pr = h('div', 'pl-info-prog');
-          var prl = h('div', 'pl-info-prog-l');
-          prl.appendChild(h('span', '', fmt(ui.prayer.learned_steps, { n: ctx.num(pl.learned), m: ctx.num(w.m) })));
-          prl.appendChild(h('span', '', ctx.num(pct) + '%'));
-          pr.appendChild(prl);
+          pr.appendChild(icText('pl-info-ic pl-info-ic--ok', 'done', fmt(ui.info.learned, { n: ctx.num(pl.learned), m: ctx.num(w.m) })));
           var bar = h('div', 'pl-info-bar');
           var fill = h('div', 'pl-info-fill'); fill.style.width = (pl.learned / Math.max(1, w.m) * 100).toFixed(1) + '%'; bar.appendChild(fill);
-          var mark = h('div', 'pl-info-mark'); mark.style.left = ((w.n - 0.5) / Math.max(1, w.m) * 100).toFixed(1) + '%'; bar.appendChild(mark);
           pr.appendChild(bar);
           body.appendChild(pr);
+          body.appendChild(h('div', 'pl-info-rule'));
+          // Кто читает и кто переводит — отдельными подписями
           var voiceBy = p.author && p.author.source_audio, tlBy = hasTl(p) && p.author ? p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai'] : '';
-          var who = voiceBy && tlBy && voiceBy === tlBy ? ui.about.voice_tl + ': ' + voiceBy : [voiceBy ? ui.about.voice + ': ' + voiceBy : '', tlBy ? ui.about.tl + ': ' + tlBy : ''].filter(Boolean).join(' · ');
-          if (who) body.appendChild(h('div', 'pl-info-who', who));
-          if (aboutOf(p)) body.appendChild(button('pl-link pl-link--left', ui.info.about_all, function () { aboutSheet(p); }));
+          if (voiceBy || tlBy) {
+            var who = h('div', 'pl-info-who');
+            if (voiceBy) who.appendChild(icText('pl-info-ic', 'mic', fmt(ui.info.reads, { name: voiceBy })));
+            if (tlBy) who.appendChild(icText('pl-info-ic', 'tl', fmt(ui.info.translation, { name: tlBy })));
+            body.appendChild(who);
+          }
+          if (aboutOf(p)) {
+            var al = button('pl-info-about', null, function () { aboutSheet(p); });
+            al.appendChild(ic('info')); al.appendChild(document.createTextNode(ui.info.about_all));
+            body.appendChild(al);
+          }
           body.appendChild(h('div', 'pl-grow'));
           var rb = button('pl-btn pl-btn--pri', null, back);
-          rb.appendChild(icon('play', 18)); rb.appendChild(document.createTextNode(ui.info.back));
+          rb.appendChild(icon('play', 20)); rb.appendChild(document.createTextNode(ui.info.back));
           body.appendChild(rb);
           app.appendChild(body);
           app.appendChild(foot());

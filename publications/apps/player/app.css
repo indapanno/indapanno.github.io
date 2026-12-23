@@ -716,20 +716,32 @@
 .app-player .pl-sheet-row--info > svg:last-child { color: var(--pl-tx2); flex: none; }
 .app-player .pl-info-row-h { display: block; font-size: 16px; }
 .app-player .pl-info-row-s { display: block; font-size: 13px; color: var(--pl-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Экран «О записи» из цикла */
+/* Экран «О записи» из цикла — по доскам 73d/73e */
+.app-player .pl-body--info { gap: 16px; }
 .app-player .pl-info-title { font-family: var(--font-display); font-size: 28px; line-height: 1.2; }
-.app-player .pl-info-lead { font-size: 14px; line-height: 1.45; color: var(--pl-tx2); margin-top: -8px; }
-.app-player .pl-info-now { display: flex; flex-direction: column; gap: 4px; }
+.app-player .pl-info-lead { font-size: 15px; line-height: 1.45; color: var(--pl-tx2); margin-top: 4px; }
+.app-player .pl-info-meta { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 6px; font-size: 14px; color: var(--pl-tx2); margin-top: 6px; }
+.app-player .pl-info-ic { display: inline-flex; align-items: center; gap: 6px; }
+.app-player .pl-info-ic > svg { flex: none; }
+.app-player .pl-info-ic--ok > svg { color: var(--pl-ok); }
+.app-player .pl-info-now { padding: 14px 16px; }
+.app-player .pl-info-now-row { display: flex; align-items: center; gap: 12px; }
+.app-player .pl-info-badge { flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--pl-bg); color: var(--pl-ink); display: flex; align-items: center; justify-content: center; }
+.app-player .pl-info-now-s { font-size: 13px; color: var(--pl-tx2); }
 .app-player .pl-info-step { font-size: 20px; line-height: 1.3; }
-.app-player .pl-info-of { font-size: 15px; color: var(--pl-tx2); }
-.app-player .pl-info-part { font-size: 14px; color: var(--pl-tx2); }
-.app-player .pl-info-sec { border-top: 1px solid var(--pl-bd); padding-top: 10px; margin-top: 8px; }
-.app-player .pl-info-sec-h { font-size: 15px; }
-.app-player .pl-info-sec-s { font-size: 13px; color: var(--pl-tx2); margin-top: 2px; }
-.app-player .pl-info-prog-l { display: flex; justify-content: space-between; font-size: 14px; color: var(--pl-tx2); }
-.app-player .pl-info-bar { position: relative; height: 8px; border-radius: 4px; background: var(--pl-bd); margin-top: 8px; }
+.app-player .pl-info-sec { border-top: 1px solid var(--pl-bd); padding-top: 10px; margin-top: 10px; }
+.app-player .pl-info-sec-h { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.app-player .pl-info-sec-h > svg { flex: none; }
+.app-player .pl-info-sec-n { margin-left: auto; font-size: 14px; color: var(--pl-tx2); white-space: nowrap; }
+.app-player .pl-info-sec-s { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 4px; font-size: 13px; color: var(--pl-tx2); margin-top: 8px; }
+.app-player .pl-info-prog > .pl-info-ic { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-info-bar { height: 8px; border-radius: 4px; background: var(--pl-bd); margin-top: 8px; }
 .app-player .pl-info-fill { height: 8px; border-radius: 4px; background: var(--pl-ok); }
-.app-player .pl-info-mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--pl-ac); }
-.app-player .pl-info-who { font-size: 14px; line-height: 1.5; color: var(--pl-tx2); border-top: 1px solid var(--pl-bd); padding-top: 14px; }
-.app-player .pl-link--left { align-self: flex-start; padding: 0; }
+.app-player .pl-info-rule { height: 1px; background: var(--pl-bd); flex: none; }
+.app-player .pl-info-who { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 8px; font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-info-about { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 0; border: none; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--pl-ink); cursor: pointer; }
 .app-player .pl-body--info .pl-btn--pri { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* --- 0.9.6 --- */
+/* Строки меню паузы: одинаковый отступ слева у кнопок и у строки «Минут на часть» */
+.app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }
