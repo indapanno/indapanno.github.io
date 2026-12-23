@@ -222,10 +222,10 @@
   }
   function silence(sec, rate) { return new Float32Array(Math.max(1, Math.round(sec * rate))); }
   // Неслышный шум вместо полной тишины в частях без голоса: с цифровой тишиной iOS на заблокированном экране
-  // может перестать будить страницу — и часть не заканчивается
+  // может перестать будить страницу — и часть не заканчивается. Уровень — ±1 младший бит 16-битного звука (≈ −90 дБ)
   function hush(sec, rate) {
     var f = silence(sec, rate), seed = 12345;
-    for (var i = 0; i < f.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; f[i] = (seed / 0x7fffffff - 0.5) * 0.0006; }
+    for (var i = 0; i < f.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; f[i] = (seed & 0x10000 ? 1.5 : -1.5) / 32768; }
     return f;
   }
   function bellSec(n) { return (n - 1) * 0.75 + 1.6; }
@@ -610,9 +610,13 @@
             var c = pl.checks[0];
             var card = h('div', 'pl-card pl-card--check');
             card.appendChild(h('div', 'pl-kicker', c.slept ? ui.today.check_label : ui.today.check_label_soon));
-            card.appendChild(richText('div', 'pl-card-text', c.slept ? ui.today.check_text : ui.today.check_text_soon, { unit: unitLabel(ui, c.unit, 'acc') }));
-            card.appendChild(titleNode(p, 'pl-card-th pl-card-th--soft'));
-            card.appendChild(button('pl-btn pl-btn--pri', ui.today.check_btn, function () { screenCheck(p, c.unit); }));
+            // Компактно: метка, ниже строка «Предложение 5 · сегодня» и кнопка справа
+            var crow = h('div', 'pl-check-row');
+            var ct = h('div', 'pl-check-t', unitLabel(ui, c.unit, 'cap'));
+            ct.appendChild(h('span', 'pl-check-when', ' · ' + (c.slept ? ui.today.check_when_slept : ui.today.check_when_today)));
+            crow.appendChild(ct);
+            crow.appendChild(button('pl-btn pl-btn--pri pl-btn--sm', ui.today.check_btn, function () { screenCheck(p, c.unit); }));
+            card.appendChild(crow);
             body.appendChild(card);
           }
           var nextU = cy && cy.pid === p.id && unitById(p, cy.uid) ? unitById(p, cy.uid) : (pl.cycle || pl.next);
@@ -894,7 +898,7 @@
             lb.appendChild(icon('ear', 28));
             holdable(lb, function () { transitioning = false; listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, false, function () { listening = false; lb.classList.remove('pl-listen--on'); if (!paused) play(snd.silence, true); }); },
               function () { lb.classList.remove('pl-listen--on'); if (listening) { listening = false; if (!paused) play(snd.silence, true); } });
-            [[eb, ui.cycle.peek_text], [lb, ui.cycle.peek_voice]].forEach(function (x) {
+            [[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]].forEach(function (x) {
               var col = h('div', 'pl-listen-col'); col.appendChild(x[0]); col.appendChild(h('span', 'pl-listen-l', x[1])); pr.appendChild(col);
             });
             stage.appendChild(pr);
@@ -1028,6 +1032,18 @@
           var body = h('div', 'pl-body pl-body--center');
           body.appendChild(h('div', 'pl-h1', ui.cycle.done_title));
           body.appendChild(h('p', 'pl-lead', fmt(ui.cycle.done_text, { unit: unitLabel(ui, u, 'acc') })));
+          // Добор после часа: ещё немного вместе с диктором; прогресс не меняется
+          var ex = h('div', 'pl-card pl-extra');
+          ex.appendChild(h('div', 'pl-extra-h', ui.cycle.extra_title));
+          ex.appendChild(h('div', 'pl-extra-t', ui.cycle.extra_text));
+          var exr = h('div', 'pl-extra-row');
+          [3, 5, 10].forEach(function (m) {
+            exr.appendChild(button('pl-btn pl-btn--sm' + (m === 5 ? ' pl-btn--accent' : ''), fmt(ui.cycle.extra_min, { n: ctx.num(m) }), function () {
+              screenTogether(p, u, function () { screenDone(p, u); }, m);
+            }));
+          });
+          ex.appendChild(exr);
+          body.appendChild(ex);
           body.appendChild(button('pl-btn pl-btn--pri', ui.cycle.done_btn, screenToday));
           body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
           app.appendChild(body);
@@ -1726,9 +1742,9 @@
       }
 
       // --- 17. Вместе с диктором: 5 минут, текста нет, голос с паузой; время цикла не идёт ---
-      function screenTogether(p, u, back) {
+      function screenTogether(p, u, back, mins) {
         show(function () {
-          var LEN = 5 * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null;
+          var LEN = (mins || 5) * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null;
           var wrap = h('div', 'pl-cycle pl-together');
           var lab = h('div', 'pl-tog-label', ui.cycle.together_label);
           wrap.appendChild(lab);

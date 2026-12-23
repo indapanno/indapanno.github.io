@@ -184,9 +184,17 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// 0.9.4
+{ const S4 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  check('часть 4: «голос» слева, «текст» справа', S4.indexOf('[[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]]') > 0);
+  check('добор с диктором: длительность передаётся в screenTogether', /function screenTogether\(p, u, back, mins\)/.test(S4) && S4.indexOf('(mins || 5) * 60000') > 0);
+  check('UI 0.9.4: проверка компактно и добор', data.ui.today.check_when_today && data.ui.today.check_when_slept && data.ui.cycle.extra_title && data.ui.cycle.extra_min.indexOf('{n}') >= 0);
+  const C4 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('шрифт не растёт после поворота (text-size-adjust)', C4.indexOf('-webkit-text-size-adjust: 100%') > 0);
+  check('«Весь текст» без прокрутки вбок', C4.indexOf('.pl-body--full { overflow-x: hidden; }') > 0 && C4.indexOf('.pl-full .pl-nb { white-space: normal') > 0); }
 // 0.9.2
 const hz = E.hush(1, 8000);
-check('неслышный шум вместо тишины: не ноль и тише −60 дБ', hz.some(x => x !== 0) && Math.max.apply(null, Array.from(hz).map(Math.abs)) < 0.001);
+check('неслышный шум вместо тишины: ±1 младший бит 16 бит (не ноль после кодирования, ≈ −90 дБ)', Array.from(hz).every(x => Math.abs(Math.abs(x) * 32768 - 1.5) < 1e-9) && hz.some(x => x > 0) && hz.some(x => x < 0));
 check('длина колокольчика по часам совпадает со звуком', [1, 2, 3, 4].every(n => Math.abs(E.bellSec(n) - E.bellPcm(n, 8000).length / 8000) < 0.01));
 const SRC2 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
 const tk = SRC2.slice(SRC2.indexOf('function tick()'), SRC2.indexOf('function stopTimers()'));

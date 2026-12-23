@@ -8,6 +8,8 @@
   --pl-faint: #5A4A3C; --pl-dim: rgba(237, 230, 217, 0.4); --pl-scrim: rgba(8, 6, 5, 0.8);
   --pl-thai: 'Sarabun', 'Noto Sans Thai', sans-serif; --pl-glow: rgba(217, 142, 62, 0.18);
   touch-action: pan-x pan-y;
+  /* iOS сам увеличивает текст после поворота телефона — запрещаем */
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 .app-player[data-app-theme="light"] {
   --pl-ac: #C77A2E; --pl-ink: #8B3A2E; --pl-pri: #8B3A2E; --pl-pritx: #FFFFFF; --pl-ok: #2F6B3E; --pl-oktx: #FFFFFF;
@@ -679,3 +681,30 @@
 .app-player .pl-done-tips { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; background: var(--pl-bg); }
 .app-player .pl-done-tip .pl-em { color: var(--pl-tx); }
 .app-player .pl-done-fix { color: var(--pl-tx2); }
+
+/* --- 0.9.4 --- */
+/* Проверка на «Сегодня»: компактно — метка, строка «Предложение 5 · сегодня» и кнопка справа */
+.app-player .pl-check-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.app-player .pl-check-t { flex: 1; min-width: 0; font-size: 18px; line-height: 1.35; }
+.app-player .pl-check-when { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-btn--sm { min-height: 40px; padding: 0 16px; font-size: 15px; flex: none; width: auto; }
+.app-player .pl-btn--accent { border-color: var(--pl-ac); color: var(--pl-ink); }
+/* Добор с диктором на экране «Цикл пройден» */
+.app-player .pl-extra { display: flex; flex-direction: column; gap: 8px; text-align: left; align-self: stretch; }
+.app-player .pl-extra-h { font-size: 16px; font-weight: 600; }
+.app-player .pl-extra-t { font-size: 14px; line-height: 1.5; color: var(--pl-tx2); }
+.app-player .pl-extra-row { display: flex; gap: 8px; margin-top: 4px; }
+.app-player .pl-extra-row .pl-btn--sm { flex: 1; }
+/* Весь текст: никакой прокрутки вбок — длинное тайское слово переносится */
+.app-player .pl-body--full { overflow-x: hidden; }
+.app-player .pl-full .pl-nb { white-space: normal; overflow-wrap: anywhere; }
+.app-player .pl-full-it > .pl-grow { min-width: 0; }
+/* Трудное место горизонтально: волна ниже ростом, управление в одну строку, остальное прокручивается */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-body--hard { gap: 6px; }
+  .app-player .pl-body--hard .pl-wf { height: 110px; margin-top: 10px; }
+  .app-player .pl-body--hard .pl-hint { display: none; }
+  .app-player .pl-body--hard > .pl-grow { display: none; }
+  .app-player .pl-body--hard .pl-hard-ctrl { flex-direction: row-reverse; justify-content: center; gap: 20px; margin-top: 4px; }
+  .app-player .pl-body--hard .pl-big-play--loop { width: 64px; height: 64px; border-radius: 32px; }
+}
