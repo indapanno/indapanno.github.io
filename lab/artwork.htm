@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Проба обложки экрана блокировки</title>
+<style>
+body { font: 16px/1.5 -apple-system, system-ui, sans-serif; margin: 0; padding: 20px; background: #F7F3EC; color: #2A2420; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+p { margin: 0 0 14px; color: #6B6255; font-size: 14px; }
+button { display: block; width: 100%; min-height: 52px; margin: 0 0 10px; border: 1px solid #E2D9C8; border-radius: 14px; background: #fff; font: 600 16px -apple-system, system-ui, sans-serif; color: #2A2420; text-align: left; padding: 0 16px; }
+button.on { border-color: #C77A2E; background: #FBF3E5; }
+#go { background: #8B3A2E; color: #fff; border-color: #8B3A2E; text-align: center; }
+img { width: 48px; height: 48px; vertical-align: middle; margin-right: 10px; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 12px 12px; }
+</style>
+</head>
+<body>
+<h1>Проба обложки для экрана блокировки</h1>
+<p>1. Нажмите «Включить звук» — заиграет тихий тон. 2. Нажмите вариант. 3. Заблокируйте телефон и посмотрите на экран блокировки и Dynamic Island. Название трека — номер варианта.</p>
+<button id="go">Включить звук</button>
+<div id="list"></div>
+<script>
+(function () {
+  // Тихий тон по кругу: без звука iOS не показывает плеер на экране блокировки
+  var rate = 22050, n = rate * 2, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  function s(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
+  for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 220 * i / rate) * 900), true);
+  var audio = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+  audio.loop = true;
+
+  function canvas(size, draw) { var c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); return c; }
+  function circle(g, S, bg) {
+    if (bg) { g.fillStyle = bg; g.fillRect(0, 0, S, S); }
+    g.fillStyle = '#D98E3E'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 1, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = '#14110F'; g.font = '600 ' + Math.round(S * 0.58) + 'px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('1', S / 2, S / 2 + S * 0.03);
+  }
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><circle cx="128" cy="128" r="127" fill="#D98E3E"/><text x="128" y="132" font-family="Helvetica, Arial, sans-serif" font-size="150" font-weight="600" fill="#14110F" text-anchor="middle" dominant-baseline="middle">1</text></svg>';
+  var V = [];
+  function add(name, make) { V.push({ name: name, make: make }); }
+  add('PNG 256, прозрачные углы (как сейчас)', function () { return Promise.resolve({ src: canvas(256, function (g, S) { circle(g, S); }).toDataURL('image/png'), type: 'image/png', sizes: '256x256' }); });
+  add('PNG 512, прозрачные углы', function () { return Promise.resolve({ src: canvas(512, function (g, S) { circle(g, S); }).toDataURL('image/png'), type: 'image/png', sizes: '512x512' }); });
+  add('PNG 96, прозрачные углы', function () { return Promise.resolve({ src: canvas(96, function (g, S) { circle(g, S); }).toDataURL('image/png'), type: 'image/png', sizes: '96x96' }); });
+  add('PNG через blob-ссылку', function () { return new Promise(function (ok) { canvas(256, function (g, S) { circle(g, S); }).toBlob(function (b) { ok({ src: URL.createObjectURL(b), type: 'image/png', sizes: '256x256' }); }, 'image/png'); }); });
+  add('SVG (векторная картинка)', function () { return Promise.resolve({ src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), type: 'image/svg+xml', sizes: '256x256' }); });
+  add('Без размера и типа (PNG 256)', function () { return Promise.resolve({ src: canvas(256, function (g, S) { circle(g, S); }).toDataURL('image/png') }); });
+  add('Для сравнения: круг на чёрном квадрате', function () { return Promise.resolve({ src: canvas(256, function (g, S) { circle(g, S, '#000'); }).toDataURL('image/png'), type: 'image/png', sizes: '256x256' }); });
+
+  var list = document.getElementById('list');
+  V.forEach(function (x, i) {
+    var b = document.createElement('button');
+    var img = document.createElement('img');
+    x.make().then(function (a) { img.src = a.src; });
+    b.appendChild(img);
+    b.appendChild(document.createTextNode((i + 1) + '. ' + x.name));
+    b.onclick = function () {
+      Array.prototype.forEach.call(list.children, function (e) { e.classList.remove('on'); });
+      b.classList.add('on');
+      if (audio.paused) audio.play();
+      x.make().then(function (a) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Вариант ' + (i + 1), artist: x.name, artwork: [a] });
+      });
+    };
+    list.appendChild(b);
+  });
+  document.getElementById('go').onclick = function () { audio.play(); };
+})();
+</script>
+</body>
+</html>
