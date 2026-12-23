@@ -320,10 +320,11 @@
       ear: ['M11 5L6 9H3v6h3l5 4z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M18.5 5.5a9 9 0 0 1 0 13'],
       eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'],
       sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8'],
-      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], check: ['M5 12.5l4.5 4.5L19 7.5'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
+      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], check: ['M5 12.5l4.5 4.5L19 7.5'], info: ['M12 11v5', 'M12 7.5v.01'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
     }[name] || [];
     P.forEach(function (d) { s.appendChild(svg('path', { d: d })); });
     if (name === 'eye') s.appendChild(svg('circle', { cx: 12, cy: 12, r: 3 }));
+    if (name === 'info') s.appendChild(svg('circle', { cx: 12, cy: 12, r: 9 }));
     if (name === 'sliders') { s.appendChild(svg('circle', { cx: 16, cy: 7, r: 2 })); s.appendChild(svg('circle', { cx: 10, cy: 17, r: 2 })); }
     if (name === 'play' || name === 'pause') {
       s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none');
@@ -930,6 +931,21 @@
           mid.appendChild(h('div', 'pl-over-note', ui.cycle.paused));
           overlay.appendChild(mid);
           var sheet = h('div', 'pl-sheet');
+          // О записи: где я сейчас — название, номер шага из всех; подробности на отдельном экране
+          var where = stepWhere(p, u);
+          var infoRow = button('pl-sheet-row pl-sheet-row--info', null, function () {
+            stopTimers(); save();
+            var cur = cleanCycle(ctx.storage.get(K.cyc)) || cy;
+            screenInfo(p, u, fmt(ui.cycle.part, { n: ctx.num(cur.part + 1) }).toLowerCase() + ' · ' + fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil(partLeft(cur) / 60000))) }),
+              function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
+          });
+          infoRow.appendChild(icon('info', 20));
+          var infoT = h('span', 'pl-grow');
+          infoT.appendChild(h('span', 'pl-info-row-h', ui.info.title));
+          infoT.appendChild(h('span', 'pl-info-row-s', titleOf(p) + ' · ' + fmt(ui.info.step, { n: ctx.num(where.n), m: ctx.num(where.m) })));
+          infoRow.appendChild(infoT);
+          infoRow.appendChild(icon('chev', 18));
+          sheet.appendChild(infoRow);
           sheet.appendChild(button('pl-sheet-row', ui.cycle.edit, function () {
             stopTimers(); save(); var back = function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); };
             screenEdit(p, u.from, back, u);
@@ -1046,6 +1062,62 @@
           body.appendChild(ex);
           body.appendChild(button('pl-btn pl-btn--pri', ui.cycle.done_btn, screenToday));
           body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
+      }
+
+      // --- О записи из цикла: сейчас (шаг N из M, раздел), прогресс полосой — длина экрана не зависит от длины записи ---
+      function stepWhere(p, u) {
+        var list = unitsOf(p, L), n = 0;
+        list.forEach(function (x, i) { if (x.id === u.id) n = i + 1; });
+        return { n: n || 1, m: list.length, list: list };
+      }
+      function screenInfo(p, u, partLine, back) {
+        show(function () {
+          var top = topBar(icoButton('back', ui.aria.back, back));
+          top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.info.title));
+          app.appendChild(top);
+          var body = h('div', 'pl-body pl-body--info');
+          var w = stepWhere(p, u), prog = progOf(p), pl = plan(w.list, prog, today());
+          body.appendChild(titleNode(p, 'pl-info-title'));
+          var lead = aboutOf(p).split('\n')[0];
+          body.appendChild(h('div', 'pl-info-lead', (lead ? lead + ' · ' : '') + phrCount(p.phrases.length)));
+          var card = h('div', 'pl-card pl-info-now');
+          card.appendChild(h('div', 'pl-kicker', ui.info.now));
+          var nt = h('div', 'pl-info-step', unitLabel(ui, u, 'cap'));
+          nt.appendChild(h('span', 'pl-info-of', ' · ' + fmt(ui.info.step, { n: ctx.num(w.n), m: ctx.num(w.m) })));
+          card.appendChild(nt);
+          card.appendChild(h('div', 'pl-info-part', partLine));
+          var secs = sectionsOf(p, L);
+          if (secs && typeof u.sec === 'number' && secs[u.sec]) {
+            var sc = secs[u.sec], sl = w.list.filter(function (x) { return x.sec === u.sec; });
+            var sLearned = sl.filter(function (x) { return stateOf(prog, x.id) === 'learned'; }).length;
+            var sb = h('div', 'pl-info-sec');
+            sb.appendChild(h('div', 'pl-info-sec-h', fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) }) + (sc.title ? ' · ' + sc.title : '')));
+            sb.appendChild(h('div', 'pl-info-sec-s', fmt(ui.info.section_sub, { a: ctx.num(sc.from), b: ctx.num(sc.to), n: ctx.num(sLearned), m: ctx.num(sl.length) })));
+            card.appendChild(sb);
+          }
+          body.appendChild(card);
+          var pct = w.m ? Math.round(pl.learned / w.m * 100) : 0;
+          var pr = h('div', 'pl-info-prog');
+          var prl = h('div', 'pl-info-prog-l');
+          prl.appendChild(h('span', '', fmt(ui.prayer.learned_steps, { n: ctx.num(pl.learned), m: ctx.num(w.m) })));
+          prl.appendChild(h('span', '', ctx.num(pct) + '%'));
+          pr.appendChild(prl);
+          var bar = h('div', 'pl-info-bar');
+          var fill = h('div', 'pl-info-fill'); fill.style.width = (pl.learned / Math.max(1, w.m) * 100).toFixed(1) + '%'; bar.appendChild(fill);
+          var mark = h('div', 'pl-info-mark'); mark.style.left = ((w.n - 0.5) / Math.max(1, w.m) * 100).toFixed(1) + '%'; bar.appendChild(mark);
+          pr.appendChild(bar);
+          body.appendChild(pr);
+          var voiceBy = p.author && p.author.source_audio, tlBy = hasTl(p) && p.author ? p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai'] : '';
+          var who = voiceBy && tlBy && voiceBy === tlBy ? ui.about.voice_tl + ': ' + voiceBy : [voiceBy ? ui.about.voice + ': ' + voiceBy : '', tlBy ? ui.about.tl + ': ' + tlBy : ''].filter(Boolean).join(' · ');
+          if (who) body.appendChild(h('div', 'pl-info-who', who));
+          if (aboutOf(p)) body.appendChild(button('pl-link pl-link--left', ui.info.about_all, function () { aboutSheet(p); }));
+          body.appendChild(h('div', 'pl-grow'));
+          var rb = button('pl-btn pl-btn--pri', null, back);
+          rb.appendChild(icon('play', 18)); rb.appendChild(document.createTextNode(ui.info.back));
+          body.appendChild(rb);
           app.appendChild(body);
           app.appendChild(foot());
         });

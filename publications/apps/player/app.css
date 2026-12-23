@@ -708,3 +708,28 @@
   .app-player .pl-body--hard .pl-hard-ctrl { flex-direction: row-reverse; justify-content: center; gap: 20px; margin-top: 4px; }
   .app-player .pl-body--hard .pl-big-play--loop { width: 64px; height: 64px; border-radius: 32px; }
 }
+
+/* --- 0.9.5 --- */
+/* Пункт «О записи» в меню паузы */
+.app-player .pl-sheet-row--info { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.app-player .pl-sheet-row--info > svg:first-child { color: var(--pl-ink); flex: none; }
+.app-player .pl-sheet-row--info > svg:last-child { color: var(--pl-tx2); flex: none; }
+.app-player .pl-info-row-h { display: block; font-size: 16px; }
+.app-player .pl-info-row-s { display: block; font-size: 13px; color: var(--pl-tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Экран «О записи» из цикла */
+.app-player .pl-info-title { font-family: var(--font-display); font-size: 28px; line-height: 1.2; }
+.app-player .pl-info-lead { font-size: 14px; line-height: 1.45; color: var(--pl-tx2); margin-top: -8px; }
+.app-player .pl-info-now { display: flex; flex-direction: column; gap: 4px; }
+.app-player .pl-info-step { font-size: 20px; line-height: 1.3; }
+.app-player .pl-info-of { font-size: 15px; color: var(--pl-tx2); }
+.app-player .pl-info-part { font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-info-sec { border-top: 1px solid var(--pl-bd); padding-top: 10px; margin-top: 8px; }
+.app-player .pl-info-sec-h { font-size: 15px; }
+.app-player .pl-info-sec-s { font-size: 13px; color: var(--pl-tx2); margin-top: 2px; }
+.app-player .pl-info-prog-l { display: flex; justify-content: space-between; font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-info-bar { position: relative; height: 8px; border-radius: 4px; background: var(--pl-bd); margin-top: 8px; }
+.app-player .pl-info-fill { height: 8px; border-radius: 4px; background: var(--pl-ok); }
+.app-player .pl-info-mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--pl-ac); }
+.app-player .pl-info-who { font-size: 14px; line-height: 1.5; color: var(--pl-tx2); border-top: 1px solid var(--pl-bd); padding-top: 14px; }
+.app-player .pl-link--left { align-self: flex-start; padding: 0; }
+.app-player .pl-body--info .pl-btn--pri { display: flex; align-items: center; justify-content: center; gap: 8px; }
