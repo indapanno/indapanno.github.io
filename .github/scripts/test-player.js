@@ -179,6 +179,16 @@ const prF = JSON.parse(JSON.stringify(data.prayers[0])); prF.prayer.facts_russia
 check('check.js: пустое значение в сведениях — ошибка', checkData.checkPrayer(prF, 'ru').some(x => x.includes('facts_russian')));
 const prA = JSON.parse(JSON.stringify(data.prayers[0])); prA.prayer.about = 5;
 check('check.js: описание не строка — ошибка', checkData.checkPrayer(prA, 'ru').some(x => x.includes('prayer.about')));
+// 0.9.2
+const hz = E.hush(1, 8000);
+check('неслышный шум вместо тишины: не ноль и тише −60 дБ', hz.some(x => x !== 0) && Math.max.apply(null, Array.from(hz).map(Math.abs)) < 0.001);
+check('длина колокольчика по часам совпадает со звуком', [1, 2, 3, 4].every(n => Math.abs(E.bellSec(n) - E.bellPcm(n, 8000).length / 8000) < 0.01));
+const SRC2 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+const tk = SRC2.slice(SRC2.indexOf('function tick()'), SRC2.indexOf('function stopTimers()'));
+check('часть продолжается, даже если звон оборвали: tick сам заканчивает ожидание колокольчика', tk.indexOf('bellDone()') > 0);
+const pz = SRC2.slice(SRC2.indexOf('function pause(fromMedia)'), SRC2.indexOf('function resume()'));
+check('пауза во время колокольчика не замораживает часть', pz.indexOf('transitioning = false') > 0);
+check('возврат в плеер: досчитать время и показать меню паузы', SRC2.indexOf("addEventListener('visibilitychange', onVisible)") > 0 && /paused && !overlay\) showOverlay/.test(SRC2));
 // 0.9.1: сигнал конца цикла не глушится уходом с экрана цикла
 const SRC = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
 const fin = SRC.slice(SRC.indexOf('function finish()'), SRC.indexOf('function tick()'));

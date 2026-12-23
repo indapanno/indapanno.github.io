@@ -221,6 +221,14 @@
     return out;
   }
   function silence(sec, rate) { return new Float32Array(Math.max(1, Math.round(sec * rate))); }
+  // Неслышный шум вместо полной тишины в частях без голоса: с цифровой тишиной iOS на заблокированном экране
+  // может перестать будить страницу — и часть не заканчивается
+  function hush(sec, rate) {
+    var f = silence(sec, rate), seed = 12345;
+    for (var i = 0; i < f.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; f[i] = (seed / 0x7fffffff - 0.5) * 0.0006; }
+    return f;
+  }
+  function bellSec(n) { return (n - 1) * 0.75 + 1.6; }
   // Голос шага: предложения подряд с короткой тишиной между ними
   function voicePcm(phrasesPcm, rate) {
     var parts = [];
@@ -286,7 +294,7 @@
     units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, unmarkKnown: unmarkKnown, unmarkUnit: unmarkUnit, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
     cleanProgress: cleanProgress, stateOf: stateOf, plan: plan, startCycle: startCycle, finishCycle: finishCycle, answerCheck: answerCheck,
     newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, setLen: setLen, clampLen: clampLen,
-    PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, wavBytes: wavBytes, envelope: envelope, silence: silence
+    PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, hush: hush, bellSec: bellSec, wavBytes: wavBytes, envelope: envelope, silence: silence
   };
 
   // =====================================================================
@@ -312,7 +320,7 @@
       ear: ['M11 5L6 9H3v6h3l5 4z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M18.5 5.5a9 9 0 0 1 0 13'],
       eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'],
       sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8'],
-      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
+      chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
     }[name] || [];
     P.forEach(function (d) { s.appendChild(svg('path', { d: d })); });
     if (name === 'eye') s.appendChild(svg('circle', { cx: 12, cy: 12, r: 3 }));
@@ -485,7 +493,7 @@
           var wp = withPause(voice, rate);
           return {
             voiceSec: voice.length / rate,
-            voice: blobUrl(voice), pause: blobUrl(wp), silence: blobUrl(silence(2, rate)),
+            voice: blobUrl(voice), pause: blobUrl(wp), silence: blobUrl(hush(2, rate)),
             bells: [1, 2, 3, 4].map(function (n) { return blobUrl(bellPcm(n, rate)); }),
             end: blobUrl(endPcm(rate)),
             env: envelope(voice, rate)
@@ -515,8 +523,8 @@
           var c = document.createElement('canvas');
           c.width = c.height = 256;
           var g = c.getContext('2d');
-          // Круг на прозрачном фоне: квадрат iOS скругляет сама, круг — нет
-          g.fillStyle = '#D98E3E'; g.beginPath(); g.arc(128, 128, 126, 0, 2 * Math.PI); g.fill();
+          // Квадрат: прозрачные углы iOS заливает белым, круг не получается
+          g.fillStyle = '#D98E3E'; g.fillRect(0, 0, 256, 256);
           g.fillStyle = '#14110F'; g.font = '600 150px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           // Центр по самой цифре (её контуру), а не по строке шрифта — иначе «1» садится ниже и правее
           var mt = g.measureText(String(n));
@@ -574,6 +582,11 @@
         }
         for (var i = u.from; i <= u.to; i++) {
           var f = phrase(p, i);
+          // В шаге из нескольких предложений — черта между ними и подпись «Предложение N» (видны только на экране цикла)
+          if (u.to > u.from) {
+            if (i > u.from) box.appendChild(h('div', 'pl-pair-sep'));
+            box.appendChild(h('div', 'pl-pair-lab', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
+          }
           var one = h('div', 'pl-pair');
           if (tl && f.tl) one.appendChild(h('div', 'pl-tl', f.tl));
           if (f.th) one.appendChild(thaiNode(f.th, 'pl-th'));
@@ -704,7 +717,7 @@
       // --- 7–11. Цикл ---
       function screenCycle(p, u, cy, fresh) {
         var finished = false;
-        var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, peekTimer = 0, peeking = false, listening = false;
+        var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, bellEnd = 0, peekTimer = 0, peeking = false, listening = false;
         var dots, stage, barFill, overlay = null, wavePath = null, dot = null, textBox = null, phaseVoice = true;
         var artist = titleOf(p) + ' · ' + unitLabel(ui, u, '');
 
@@ -723,9 +736,18 @@
           updateMedia();
           paint();
           if (withBell) {
+            // Пока звенит колокольчик, время части не идёт. Конец звона — по событию звука или по часам,
+            // что раньше: если звон оборвали (пауза, «голос»), часть всё равно продолжится
             transitioning = true;
-            play(snd.bells[cy.part], false, function () { transitioning = false; if (!paused) play(partSound(), true); });
-          } else play(partSound(), true);
+            bellEnd = Date.now() + bellSec(cy.part + 1) * 1000 + 400;
+            play(snd.bells[cy.part], false, bellDone);
+          } else { transitioning = false; play(partSound(), true); }
+        }
+        function bellDone() {
+          if (!transitioning) return;
+          transitioning = false;
+          last = Date.now();
+          if (!paused && !listening) play(partSound(), true);
         }
         function finish() {
           stopTimers();
@@ -742,6 +764,7 @@
         function tick() {
           var now = Date.now(), dt = (now - last) * SPEED;
           last = now;
+          if (transitioning && now >= bellEnd) bellDone();
           if (paused || transitioning || !snd) return;
           var ended = advance(cy, dt);
           paintBar();
@@ -761,6 +784,7 @@
         function pause(fromMedia) {
           if (paused) return;
           paused = true;
+          transitioning = false;
           stopAudio();
           save();
           if (!fromMedia || document.visibilityState === 'visible') showOverlay();
@@ -809,6 +833,25 @@
           }
         }
 
+        // Вписать текст шага в экран: шрифт меньше ступенями, затем без подписей «Предложение N», в крайнем случае — прокрутка
+        var FIT = ['pl-fit-1', 'pl-fit-2', 'pl-fit-3', 'pl-fit-nolab'];
+        function fitStage() {
+          if (!stage) return;
+          FIT.forEach(function (c) { stage.classList.remove(c); });
+          stage.classList.remove('pl-fit-scroll');
+          stage.classList.remove('pl-fit-wrap');
+          // Блок по центру выходит за край сверху и снизу — считаем высоту содержимого сами
+          function need() {
+            var cs = getComputedStyle(stage), kids = Array.prototype.filter.call(stage.children, function (c) { return getComputedStyle(c).display !== 'none'; });
+            var sum = kids.reduce(function (a, c) { return a + c.getBoundingClientRect().height; }, 0);
+            return sum + (parseFloat(cs.rowGap) || 0) * Math.max(0, kids.length - 1) + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+          }
+          function wide() { return Array.prototype.some.call(stage.querySelectorAll('.pl-th'), function (e) { return e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1; }); }
+          if (wide()) stage.classList.add('pl-fit-wrap');
+          function over() { return need() > stage.clientHeight + 1 || wide(); }
+          for (var k = 0; k < FIT.length && over(); k++) { stage.classList.add(FIT[k]); if (wide()) stage.classList.add('pl-fit-wrap'); }
+          if (over()) stage.classList.add('pl-fit-scroll');
+        }
         function paintBar() { if (barFill) barFill.style.width = (100 * cy.el / (cy.lens[cy.part] * 60000)).toFixed(2) + '%'; }
         function paint() {
           if (!stage) return;
@@ -844,18 +887,19 @@
             var eb = button('pl-listen', null, null);
             eb.setAttribute('aria-label', ui.aria.hold_peek);
             eb.appendChild(icon('eye', 28));
-            holdable(eb, function () { stage.classList.add('pl-stage--peek'); eb.classList.add('pl-listen--on'); },
+            holdable(eb, function () { stage.classList.add('pl-stage--peek'); eb.classList.add('pl-listen--on'); fitStage(); },
               function () { stage.classList.remove('pl-stage--peek'); eb.classList.remove('pl-listen--on'); });
             var lb = button('pl-listen', null, null);
             lb.setAttribute('aria-label', ui.aria.hold_listen);
             lb.appendChild(icon('ear', 28));
-            holdable(lb, function () { listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, false, function () { listening = false; lb.classList.remove('pl-listen--on'); if (!paused) play(snd.silence, true); }); },
+            holdable(lb, function () { transitioning = false; listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, false, function () { listening = false; lb.classList.remove('pl-listen--on'); if (!paused) play(snd.silence, true); }); },
               function () { lb.classList.remove('pl-listen--on'); if (listening) { listening = false; if (!paused) play(snd.silence, true); } });
             [[eb, ui.cycle.peek_text], [lb, ui.cycle.peek_voice]].forEach(function (x) {
               var col = h('div', 'pl-listen-col'); col.appendChild(x[0]); col.appendChild(h('span', 'pl-listen-l', x[1])); pr.appendChild(col);
             });
             stage.appendChild(pr);
           }
+          fitStage();
         }
         // Нажать и держать: start — после 250 мс удержания, end — когда отпустили; короткое касание не считается
         function holdable(node, start, end) {
@@ -935,7 +979,7 @@
             downAt = Date.now();
             if (cy.part === 2 && !paused) {
               clearTimeout(peekTimer);
-              peekTimer = setTimeout(function () { peeking = true; stage.classList.add('pl-stage--peek'); }, 250);
+              peekTimer = setTimeout(function () { peeking = true; stage.classList.add('pl-stage--peek'); fitStage(); }, 250);
             }
           });
           ['pointerup', 'pointercancel'].forEach(function (ev) {
@@ -962,7 +1006,18 @@
             if (fresh) { last = Date.now(); paused = false; startPart(true); }
             else { paused = true; updateMedia(); showOverlay(); }
           }).catch(function (err) { ctx.reportError(err); });
-          return { cleanup: function () { stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay(); } };
+          // Вернулись в плеер (с экрана блокировки, из другой вкладки): досчитать время и, если цикл на паузе, показать меню паузы
+          function onVisible() {
+            if (document.visibilityState !== 'visible' || finished || !snd) return;
+            tick();
+            if (!finished && paused && !overlay) showOverlay();
+            fitStage();
+          }
+          document.addEventListener('visibilitychange', onVisible);
+          window.addEventListener('pageshow', onVisible);
+          window.addEventListener('resize', fitStage);
+          return { cleanup: function () { stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay();
+            document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', onVisible); window.removeEventListener('resize', fitStage); } };
         });
       }
 
@@ -1113,7 +1168,8 @@
                 pr.setAttribute('data-j', String(i));
                 pr.appendChild(knowToggle(p, list, jid, i, i + 1, js, jnow, back));
                 var pm = button('pl-prow-main', null, function () { pairSheet(p, i, back); });
-                pm.appendChild(icon('link', 16));
+                // Связка впереди — звенья разомкнуты; пройдена или учим сейчас — сомкнуты
+                pm.appendChild(icon(js === 'new' && !jnow ? 'link_open' : 'link', 16));
                 pm.appendChild(h('span', 'pl-prow-t', fmt(ui.unit.pair, { a: ctx.num(i), b: ctx.num(i + 1) })));
                 pm.appendChild(h('span', 'pl-prow-line'));
                 pr.appendChild(pm);

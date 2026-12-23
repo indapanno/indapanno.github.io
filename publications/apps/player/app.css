@@ -612,3 +612,43 @@
   .app-player .pl-stage .pl-wave { width: 260px; }
   .app-player .pl-stage--p4 { padding-bottom: 24px; }
 }
+
+/* --- 0.9.2 --- */
+/* Шаг из нескольких предложений: короткая черта между ними и подпись «Предложение N» (макет 64d); вне экрана цикла не видны */
+.app-player .pl-pair-sep, .app-player .pl-pair-lab { display: none; }
+.app-player .pl-stage .pl-texts--two, .app-player .pl-stage .pl-texts--many { gap: 0; }
+.app-player .pl-stage .pl-texts--two .pl-pair-lab { display: block; font-size: 12px; line-height: 1.4; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--pl-faint); margin-bottom: 4px; }
+.app-player .pl-stage .pl-texts--two .pl-pair-sep, .app-player .pl-stage .pl-texts--many .pl-pair-sep { display: block; width: 40px; height: 2px; border-radius: 1px; background: var(--pl-bd); margin: 20px 0; }
+.app-player .pl-stage .pl-texts--many .pl-pair-sep { margin: 10px 0; }
+.app-player .pl-stage .pl-texts--two .pl-tl { margin-bottom: 6px; }
+/* Вписать в экран: ступени шрифта, без подписей, прокрутка */
+.app-player .pl-stage.pl-fit-1 .pl-texts .pl-th { font-size: 30px; }
+.app-player .pl-stage.pl-fit-1 .pl-texts--two .pl-th { font-size: 26px; }
+.app-player .pl-stage.pl-fit-1 .pl-texts--many .pl-th { font-size: 19px; }
+.app-player .pl-stage.pl-fit-1 .pl-texts .pl-tr { font-size: 17px; }
+.app-player .pl-stage.pl-fit-1 .pl-texts .pl-tl { font-size: 15px; }
+.app-player .pl-stage.pl-fit-2 .pl-texts .pl-th { font-size: 26px; }
+.app-player .pl-stage.pl-fit-2 .pl-texts--two .pl-th { font-size: 22px; }
+.app-player .pl-stage.pl-fit-2 .pl-texts--many .pl-th { font-size: 17px; }
+.app-player .pl-stage.pl-fit-2 .pl-texts .pl-tr { font-size: 15px; }
+.app-player .pl-stage.pl-fit-2 .pl-texts .pl-tl { font-size: 14px; }
+.app-player .pl-stage.pl-fit-3 .pl-texts .pl-th { font-size: 22px; }
+.app-player .pl-stage.pl-fit-3 .pl-texts--two .pl-th { font-size: 19px; }
+.app-player .pl-stage.pl-fit-3 .pl-texts--many .pl-th { font-size: 15px; }
+.app-player .pl-stage.pl-fit-3 .pl-texts .pl-tr { font-size: 14px; }
+.app-player .pl-stage.pl-fit-3 .pl-texts .pl-tl { font-size: 13px; }
+.app-player .pl-stage.pl-fit-3 .pl-pair-sep { margin: 10px 0; }
+.app-player .pl-stage.pl-fit-nolab .pl-pair-lab { display: none; }
+.app-player .pl-stage.pl-fit-nolab .pl-pair-sep { margin: 8px 0; }
+.app-player .pl-stage.pl-fit-scroll { justify-content: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
+/* Часть 4 горизонтально: кнопки «текст» и «голос» дальше друг от друга (63f) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-stage .pl-listen-row { gap: 240px; }
+  .app-player .pl-stage .pl-texts--two .pl-pair-sep { margin: 12px 0; }
+  .app-player .pl-stage .pl-texts--two .pl-tl { margin-bottom: 2px; }
+}
+/* Очень длинное тайское слово без пробелов не влезает в строку — разрешаем перенос внутри слова */
+.app-player .pl-stage.pl-fit-wrap .pl-th .pl-nb { white-space: normal; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-stage .pl-texts--many .pl-pair-sep { margin: 4px 0; }
+}
