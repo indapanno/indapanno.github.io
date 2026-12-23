@@ -235,8 +235,8 @@ const metaOf = (h, attr, name) => { const m = head(h).match(new RegExp('<meta ' 
 
 // 7. Меню и переключатель языка — готовые ссылки в HTML (без JavaScript)
 const MENU = {
-  ru: ['/', '/bundle/', '/my/progress_ru.html', '/publications/', '/new/', '/how/how-to-add-term_ru.html', '/about/phra_ru.html'],
-  thai: ['/nav/nav_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/how/how-to-add-term_thai.html', '/about/phra_thai.html']
+  ru: ['/', '/publications/', '/new/', '/bundle/', '/my/progress_ru.html', '/about/phra_ru.html', '/how/how-to-add-term_ru.html'],
+  thai: ['/nav/nav_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/about/phra_thai.html', '/how/how-to-add-term_thai.html']
 };
 const menuOf = h => { const m = h.match(/<ul id="nav-menu-list" class="nav-menu-list">([\s\S]*?)<\/ul>/); return m ? [...m[1].matchAll(/<a href="([^"]*)">/g)].map(x => x[1]) : null; };
 const switchOf = h => { const o = {}; [...h.matchAll(/<a data-lang-value="(ru|thai)" lang="(?:ru|th)"(?: href="([^"]*)")?>/g)].forEach(m => { o[m[1]] = m[2] || null; }); return o; };

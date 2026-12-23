@@ -237,8 +237,8 @@ const FULL_RU = {
   check('сводка: обложка с тёмной версией — пара картинок', h.includes('<img class="pub-img-light" src="/publications/covers/c2.png"') && h.includes('<img class="pub-img-dark" src="/publications/covers/c2-dark.png"'));
 }
 
-const MENU_RU = ['/', '/bundle/', '/my/progress_ru.html', '/publications/', '/new/', '/how/how-to-add-term_ru.html', '/about/phra_ru.html'];
-const MENU_TH = ['/nav/nav_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/how/how-to-add-term_thai.html', '/about/phra_thai.html'];
+const MENU_RU = ['/', '/publications/', '/new/', '/bundle/', '/my/progress_ru.html', '/about/phra_ru.html', '/how/how-to-add-term_ru.html'];
+const MENU_TH = ['/nav/nav_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/about/phra_thai.html', '/how/how-to-add-term_thai.html'];
 const menuOf = h => { const m = h.match(/<ul id="nav-menu-list" class="nav-menu-list">([\s\S]*?)<\/ul>/); return m ? [...m[1].matchAll(/<a href="([^"]*)">/g)].map(x => x[1]) : []; };
 const switchOf = h => { const o = {}; [...h.matchAll(/<a data-lang-value="(ru|thai)" lang="(?:ru|th)"(?: href="([^"]*)")?>/g)].forEach(m => { o[m[1]] = m[2] || null; }); return o; };
 {

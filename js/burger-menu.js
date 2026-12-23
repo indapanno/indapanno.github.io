@@ -1,6 +1,6 @@
 // Бургер-меню: кнопка + выезжающая панель с пунктами (пункты — готовые ссылки в HTML)
-// ("Навигатор", "Связанные материалы", "Мой прогресс", "Публикации", "Что нового", "Добавить термин",
-// "О монахе"). Определяет язык
+// ("Навигатор", "Публикации", "Что нового", "Связанные материалы", "Мой прогресс", "О монахе",
+// "Добавить термин"). Определяет язык
 // по имени файла текущей страницы, строит ссылки на соответствующие
 // языковые версии страниц.
 
@@ -44,13 +44,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
   var items = [
     { href: window.TermsLang.url(lang === 'ru' ? '' : 'nav/nav_thai.html'), text: strings.navHome },
-    { href: window.TermsLang.url(lang === 'ru' ? 'bundle/' : 'bundle/bundles_thai.html'), text: strings.bundles },
-    { href: window.TermsLang.url('my/progress_' + lang + '.html'), text: strings.progress },
     { href: window.TermsLang.url(lang === 'ru' ? 'publications/' : 'publications/publications_thai.html'), text: strings.publications },
     { href: window.TermsLang.url(lang === 'ru' ? 'new/' : 'new/news_thai.html'), text: strings.news },
+    { href: window.TermsLang.url(lang === 'ru' ? 'bundle/' : 'bundle/bundles_thai.html'), text: strings.bundles },
+    { href: window.TermsLang.url('my/progress_' + lang + '.html'), text: strings.progress },
+    { href: window.TermsLang.url('about/phra_' + lang + '.html'), text: strings.about },
     { href: window.TermsLang.url('how/how-to-add-term_' + lang + '.html'), text: strings.addTerm }
   ];
-  items.push({ href: window.TermsLang.url('about/phra_' + lang + '.html'), text: strings.about });
 
   // Сборщики вписывают пункты меню прямо в HTML (их видят поисковики без JavaScript).
   // Список строится здесь только на старых страницах, где он пустой.
