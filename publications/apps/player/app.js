@@ -244,6 +244,21 @@
     for (var j = 0; j < out.length; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
     return out;
   }
+  // Конец цикла: три восходящих аккорда — не спутать с колокольчиком части
+  function endPcm(rate) {
+    var chords = [[523.25, 659.25, 783.99], [659.25, 783.99, 1046.5], [783.99, 1046.5, 1318.5]], step = 0.8, len = 2 * step + 3.4;
+    var out = new Float32Array(Math.round(len * rate));
+    chords.forEach(function (ch, k) {
+      var off = Math.round(k * step * rate);
+      for (var i = 0; off + i < out.length; i++) {
+        var t = i / rate, env = Math.exp(-t * 1.8) * Math.min(1, t * 400), v = 0;
+        ch.forEach(function (f) { v += Math.sin(2 * Math.PI * f * t) + 0.45 * Math.sin(2 * Math.PI * f * 1.5 * t) + 0.25 * Math.sin(2 * Math.PI * f * 2.52 * t); });
+        out[off + i] += 0.18 * env * v;
+      }
+    });
+    for (var j = 0; j < out.length; j++) out[j] = Math.max(-1, Math.min(1, out[j]));
+    return out;
+  }
   function wavBytes(f, rate) {
     var n = f.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
     function s(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
@@ -271,7 +286,7 @@
     units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, unmarkKnown: unmarkKnown, unmarkUnit: unmarkUnit, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
     cleanProgress: cleanProgress, stateOf: stateOf, plan: plan, startCycle: startCycle, finishCycle: finishCycle, answerCheck: answerCheck,
     newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, setLen: setLen, clampLen: clampLen,
-    PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, wavBytes: wavBytes, envelope: envelope, silence: silence
+    PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, wavBytes: wavBytes, envelope: envelope, silence: silence
   };
 
   // =====================================================================
@@ -472,7 +487,7 @@
             voiceSec: voice.length / rate,
             voice: blobUrl(voice), pause: blobUrl(wp), silence: blobUrl(silence(2, rate)),
             bells: [1, 2, 3, 4].map(function (n) { return blobUrl(bellPcm(n, rate)); }),
-            end: blobUrl(bellPcm(1, rate)),
+            end: blobUrl(endPcm(rate)),
             env: envelope(voice, rate)
           };
         });
@@ -501,8 +516,11 @@
           c.width = c.height = 256;
           var g = c.getContext('2d');
           g.fillStyle = '#D98E3E'; g.fillRect(0, 0, 256, 256);
-          g.fillStyle = '#14110F'; g.font = '500 150px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(String(n), 128, 140);
+          g.fillStyle = '#14110F'; g.font = '600 150px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+          // Центр по самой цифре (её контуру), а не по строке шрифта — иначе «1» садится ниже и правее
+          var mt = g.measureText(String(n));
+          var l = mt.actualBoundingBoxLeft || 0, r = mt.actualBoundingBoxRight || mt.width, up = mt.actualBoundingBoxAscent || 108, dn = mt.actualBoundingBoxDescent || 0;
+          g.fillText(String(n), 128 - (r - l) / 2, 128 + (up - dn) / 2);
           artCache[n] = c.toDataURL('image/png');
         } catch (e) { artCache[n] = null; }
         return artCache[n];
@@ -578,8 +596,8 @@
             var c = pl.checks[0];
             var card = h('div', 'pl-card pl-card--check');
             card.appendChild(h('div', 'pl-kicker', c.slept ? ui.today.check_label : ui.today.check_label_soon));
-            card.appendChild(h('div', 'pl-card-text', fmt(c.slept ? ui.today.check_text : ui.today.check_text_soon, { unit: unitLabel(ui, c.unit, 'acc') })));
-            card.appendChild(titleNode(p, 'pl-card-th'));
+            card.appendChild(richText('div', 'pl-card-text', c.slept ? ui.today.check_text : ui.today.check_text_soon, { unit: unitLabel(ui, c.unit, 'acc') }));
+            card.appendChild(titleNode(p, 'pl-card-th pl-card-th--soft'));
             card.appendChild(button('pl-btn pl-btn--pri', ui.today.check_btn, function () { screenCheck(p, c.unit); }));
             body.appendChild(card);
           }
@@ -1049,7 +1067,8 @@
             head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1)));
           } else {
             head.appendChild(titleNode(p, 'pl-map-title'));
-            head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1) + ' · ' + fmt(ui.prayer.source, { name: p.author.source_audio })));
+            if (aboutOf(p)) head.appendChild(aboutLink(p));
+            else head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1) + ' · ' + fmt(ui.prayer.source, { name: p.author.source_audio })));
           }
           body.appendChild(head);
           // Длинный выученный участок в начале раздела сворачивается
@@ -1165,6 +1184,103 @@
         if (undo) t.appendChild(button('pl-toast-b', ui.prayer.undo, function () { clearTimeout(timer); if (t.parentNode) t.parentNode.removeChild(t); undo(); }));
         app.appendChild(t);
       }
+      // Строка с выделением: подстановка {unit} и **слово** — жирным, цветом текста
+      function richText(tag, cls, tpl, vars) {
+        var el = h(tag, cls);
+        String(tpl).split(/(\{\w+\}|\*\*[^*]+\*\*)/).forEach(function (part) {
+          if (!part) return;
+          var m = /^\{(\w+)\}$/.exec(part), b = /^\*\*([^*]+)\*\*$/.exec(part);
+          if (m && vars && vars[m[1]] !== undefined) el.appendChild(h('b', 'pl-em', String(vars[m[1]])));
+          else if (b) el.appendChild(h('b', 'pl-em', b[1]));
+          else el.appendChild(document.createTextNode(part));
+        });
+        return el;
+      }
+      // Нижние листы: тянуть вниз за лист — закрыть. Палец ведёт лист; отпустили дальше порога или быстро смахнули — закрыт, иначе вернулся.
+      // Тянется только с верхнего края прокрутки, поэтому прокрутка и кнопки работают как раньше.
+      function dragClose(sh, close) {
+        var y0 = 0, x0 = 0, t0 = 0, dy = 0, on = false, live = false, scrim = null;
+        function start(x, y, target) {
+          if (sh.scrollTop > 0 && !(target && target.classList && target.classList.contains('pl-grab'))) return;
+          on = true; live = false; x0 = x; y0 = y; dy = 0; t0 = Date.now();
+          scrim = sh.parentNode && sh.parentNode.querySelector('.pl-scrim');
+        }
+        function move(x, y, ev) {
+          if (!on) return;
+          var d = y - y0;
+          if (!live) {
+            if (Math.abs(x - x0) > 10 && Math.abs(x - x0) > Math.abs(d)) { on = false; return; }
+            if (d < 8) { if (d < -4) on = false; return; }
+            live = true; sh.classList.add('pl-sheet--drag');
+          }
+          if (ev && ev.cancelable) ev.preventDefault();
+          dy = Math.max(0, d - 8);
+          sh.style.transform = 'translateY(' + dy + 'px)';
+          if (scrim) scrim.style.opacity = String(Math.max(0.2, 1 - dy / (sh.offsetHeight || 400)));
+        }
+        function end() {
+          if (!on) return;
+          on = false;
+          if (!live) return;
+          sh.classList.remove('pl-sheet--drag');
+          var fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+          if (dy > Math.min(140, (sh.offsetHeight || 400) * 0.3) || fast) {
+            sh.style.transform = 'translateY(100%)';
+            setTimeout(close, 180);
+          } else { sh.style.transform = ''; if (scrim) scrim.style.opacity = ''; }
+          // Отпущенный после протяжки палец не должен нажать кнопку под собой
+          var eat = function (e) { e.stopPropagation(); e.preventDefault(); };
+          sh.addEventListener('click', eat, true);
+          setTimeout(function () { sh.removeEventListener('click', eat, true); }, 0);
+        }
+        sh.addEventListener('touchstart', function (e) { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
+        sh.addEventListener('touchmove', function (e) { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+        sh.addEventListener('touchend', end);
+        sh.addEventListener('touchcancel', end);
+        sh.addEventListener('mousedown', function (e) { if (e.button === 0) start(e.clientX, e.clientY, e.target); });
+        window.addEventListener('mousemove', function (e) { if (on) move(e.clientX, e.clientY, e); });
+        window.addEventListener('mouseup', end);
+      }
+      // --- О записи: описание (своё у каждой записи) + общие сведения ---
+      function aboutOf(p) {
+        var v = isOwn(p) ? p.prayer.about : p.prayer[L === 'ru' ? 'about_russian' : 'about_thai'];
+        return typeof v === 'string' && v.trim() ? v.trim() : '';
+      }
+      function aboutLink(p) {
+        var b = button('pl-map-about', null, function () { aboutSheet(p); });
+        b.appendChild(h('span', 'pl-map-about-t', aboutOf(p).split('\n')[0]));
+        b.appendChild(h('span', 'pl-map-about-more', ui.about.more));
+        b.setAttribute('aria-label', ui.about.kicker);
+        return b;
+      }
+      function aboutSheet(p) {
+        var wrap = h('div', 'pl-modal');
+        var scrim = button('pl-scrim', null, function () { close(); });
+        scrim.setAttribute('aria-label', ui.aria.close);
+        wrap.appendChild(scrim);
+        var sh = h('div', 'pl-sheet pl-sheet--about');
+        sh.setAttribute('role', 'dialog');
+        sh.setAttribute('aria-label', ui.about.kicker);
+        sh.appendChild(h('span', 'pl-grab'));
+        dragClose(sh, function () { close(); });
+        sh.appendChild(h('div', 'pl-kicker2', ui.about.kicker));
+        sh.appendChild(titleNode(p, 'pl-about-title'));
+        var orig = p.prayer.name_pali_phonetic_thai;
+        if (orig && orig !== titleOf(p)) sh.appendChild(thaiNode(orig, 'pl-about-orig'));
+        aboutOf(p).split(/\n+/).forEach(function (para) { sh.appendChild(h('p', 'pl-about-p', para)); });
+        var facts = h('div', 'pl-about-facts');
+        function fact(k, v) { if (!v) return; var r = h('div', 'pl-about-fact'); r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(h('div', 'pl-about-v', v)); facts.appendChild(r); }
+        var own = isOwn(p) ? [] : (p.prayer[L === 'ru' ? 'facts_russian' : 'facts_thai'] || []);
+        own.forEach(function (f) { fact(f.k, f.v); });
+        var secs = sectionsOf(p, L);
+        fact(ui.about.len, phrCount(p.phrases.length) + (secs ? ' · ' + ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) : ''));
+        fact(ui.about.voice, p.author && p.author.source_audio);
+        if (hasTl(p)) fact(ui.about.tl, p.author && p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai']);
+        sh.appendChild(facts);
+        wrap.appendChild(sh);
+        app.appendChild(wrap);
+        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+      }
       // Состояние шага для карты: learned | check | now | new
       function stepClass(st, now) { return st === 'learned' ? 'ok' : st === 'check' ? 'check' : now ? 'now' : 'new'; }
       function mapLegend() {
@@ -1219,6 +1335,7 @@
         var sh = h('div', 'pl-sheet pl-sheet--line');
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
+        dragClose(sh, function () { close(); });
         var k = h('div', 'pl-kicker2 pl-kicker2--ic');
         k.appendChild(icon('link', 16));
         k.appendChild(document.createTextNode(unitLabel(ui, u, 'cap') + ' · ' + (st === 'learned' ? ui.prayer.lg_ok : st === 'check' ? ui.prayer.st_check : ui.prayer.lg_new)));
@@ -1248,6 +1365,7 @@
         var sh = h('div', 'pl-sheet pl-sheet--line');
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
+        dragClose(sh, function () { close(); });
         sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap')));
         var ff = phrase(p, i);
         if (ff.tl) sh.appendChild(h('div', 'pl-sheet-tl', ff.tl));
@@ -1667,6 +1785,13 @@
           }
           field(ui.own.name_th, p.prayer.name_pali_phonetic_thai, false, function (v) { p.prayer.name_pali_phonetic_thai = v; });
           if (L === 'ru') field(ui.own.name_tr, p.prayer.name_pali_phonetic_cyrillic, false, function (v) { p.prayer.name_pali_phonetic_cyrillic = v; });
+          (function () {
+            var id = 'pl-own-about';
+            var l = h('label', 'pl-label', ui.own.about); l.htmlFor = id;
+            var ta = h('textarea', 'pl-inp pl-inp--area'); ta.id = id; ta.rows = 3; ta.maxLength = 1500; ta.value = p.prayer.about || ''; ta.placeholder = ui.own.about_ph;
+            ta.addEventListener('input', function () { p.prayer.about = ta.value; });
+            body.appendChild(l); body.appendChild(ta);
+          })();
           body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.own.phrases));
           body.appendChild(h('p', 'pl-note', ui.own.texts_note));
           var listBox = h('div', 'pl-own-list');
@@ -1758,7 +1883,7 @@
             });
             Promise.all(jobs).then(function () {
               (orig ? orig.phrases : []).forEach(function (f) { if (!keep[f.audio] && f.audio.indexOf('file:') === 0) ctx.files.remove(f.audio.slice(5)).catch(function () {}); });
-              var clean = { id: p.id, prayer: { name_pali_phonetic_thai: p.prayer.name_pali_phonetic_thai.trim(), name_pali_phonetic_cyrillic: (p.prayer.name_pali_phonetic_cyrillic || '').trim() },
+              var clean = { id: p.id, prayer: { name_pali_phonetic_thai: p.prayer.name_pali_phonetic_thai.trim(), name_pali_phonetic_cyrillic: (p.prayer.name_pali_phonetic_cyrillic || '').trim(), about: String(p.prayer.about || '').trim().slice(0, 1500) },
                 author: { source_audio: p.author && p.author.source_audio ? p.author.source_audio : ui.own.source_me },
                 phrases: p.phrases.map(function (f) { var o = { id: f.id, audio: f.audio, _name: f._name || '', pali_phonetic_thai: String(f.pali_phonetic_thai || '').trim(), pali_phonetic_cyrillic: String(f.pali_phonetic_cyrillic || '').trim() }; o[TLK] = String(f[TLK] || '').trim(); return o; }) };
               var list = ownList().filter(function (x) { return x.id !== clean.id; }).concat([clean]);
@@ -1800,7 +1925,7 @@
       }
       function ownFromJson(o) {
         if (!o || o.app !== 'player' || o.kind !== 'prayer' || !Array.isArray(o.phrases) || !o.phrases.length || o.phrases.length > 40) return null;
-        var p = { id: newOwnId(), prayer: { name_pali_phonetic_thai: String((o.prayer || {}).name_pali_phonetic_thai || '').slice(0, 200), name_pali_phonetic_cyrillic: String((o.prayer || {}).name_pali_phonetic_cyrillic || '').slice(0, 200) },
+        var p = { id: newOwnId(), prayer: { name_pali_phonetic_thai: String((o.prayer || {}).name_pali_phonetic_thai || '').slice(0, 200), name_pali_phonetic_cyrillic: String((o.prayer || {}).name_pali_phonetic_cyrillic || '').slice(0, 200), about: String((o.prayer || {}).about || '').slice(0, 1500) },
           author: { source_audio: String((o.author || {}).source_audio || ui.own.source_me).slice(0, 200) }, phrases: [] };
         var blobs = [];
         for (var i = 0; i < o.phrases.length; i++) {
@@ -1898,6 +2023,7 @@
         var sh = h('div', 'pl-sheet');
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
+        dragClose(sh, function () { close(); });
         sh.appendChild(h('div', 'pl-h2', ui.set.reset_q));
         var opts = h('div', 'pl-radio-list');
         opts.setAttribute('role', 'radiogroup');

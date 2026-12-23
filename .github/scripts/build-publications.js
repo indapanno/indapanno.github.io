@@ -44,6 +44,7 @@ const S = {
     more: 'Читать далее',
     gallery: 'Фото',
     thanks: 'Благодарности',
+    changes: { title: 'История изменений', note: 'Как менялись приложение и эта публикация. Свежее — сверху.', all: 'Вся история', months: ['янв.', 'февр.', 'марта', 'апр.', 'мая', 'июня', 'июля', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'], year: 0 },
     app: { launch: 'Запустить', nojs: 'Для приложения нужен JavaScript' },
     cta: { q: 'Хотите узнавать о новых публикациях?', note: 'Не чаще раза в день.', btn: 'Подписаться' },
     callout: { key: 'Ключевая мысль', practice: 'Практика', important: 'Важно' }
@@ -57,6 +58,7 @@ const S = {
     more: 'อ่านต่อ',
     gallery: 'ภาพ',
     thanks: 'คำขอบคุณ',
+    changes: { title: 'ประวัติการเปลี่ยนแปลง', note: 'แอปและบทความนี้เปลี่ยนไปอย่างไร ล่าสุดอยู่บนสุด', all: 'ดูประวัติทั้งหมด', months: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], year: 543 },
     app: { launch: 'เริ่ม', nojs: 'แอปนี้ต้องเปิด JavaScript' },
     cta: { q: 'อยากรู้เมื่อมีบทความใหม่ไหม?', note: 'แจ้งเตือนไม่เกินวันละครั้ง', btn: 'ติดตาม' },
     callout: { key: 'ประเด็นสำคัญ', practice: 'ลงมือปฏิบัติ', important: 'โปรดทราบ' }
@@ -224,7 +226,7 @@ const plain = s => s.replace(/&[A-Za-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim(
 // --- Обогатители публикаций: <div data-widget="…"> (widgets_TZ.md) ---
 // Обёртка только на верхнем уровне статьи; внутри — проверка структуры своими правилами, затем
 // тот же разбор процессором статьи (ссылки, термины, экранирование), чтобы правила были едиными.
-const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks'];
+const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks', 'changes'];
 const APP_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const APP_FILES = ['app.json', 'app.js', 'app.css'];
 const APP_FONTS_RE = /^[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?(?:&family=[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?)*$/;
@@ -393,6 +395,46 @@ function parseFaq(inner) {
 // --- Благодарности: <div data-widget="thanks"> — необязательный <p> (вводная строка) и один список <ol> (с номерами) или <ul>.
 // Пункт: [<small>обращение, статус, должность</small>] Имя [<br>продолжение, например «и её сестра <strong>Имя</strong>»] [<em>за что</em>]
 const THANKS_TAGS = new Set(['small', 'em', 'br', 'strong']);
+// История изменений: <details><summary>ГГГГ-ММ-ДД ЧЧ:ММ | Метка версии | Заголовок</summary>подробности (необязательно)</details>, свежее — сверху
+const CHANGE_HEAD_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) \| ([^|<>]{1,40}) \| ([^|<>]{1,120})$/;
+function parseChanges(inner) {
+  const bad = msg => ({ error: { code: 27, msg: 'история изменений: ' + msg } });
+  const T = scanTokens(inner);
+  const items = [];
+  let i = 0;
+  while (i < T.length) {
+    if (isWs(T[i])) { i++; continue; }
+    if (!isTag(T[i], 'details', false) || T[i].attrs) return bad('внутри обёртки разрешены только <details> без атрибутов');
+    i++;
+    while (i < T.length && isWs(T[i])) i++;
+    if (!isTag(T[i], 'summary', false)) return bad('<details> должен начинаться с <summary>');
+    const sFrom = T[i].end; i++;
+    while (i < T.length && !isTag(T[i], 'summary', true)) {
+      if (T[i].text === undefined) return bad('в <summary> только текст «ГГГГ-ММ-ДД ЧЧ:ММ | Метка | Заголовок»');
+      i++;
+    }
+    if (i >= T.length) return bad('не закрыт <summary>');
+    const head = decodeEnt(inner.slice(sFrom, T[i].start)).replace(/\s+/g, ' ').trim();
+    const aFrom = T[i].end; i++;
+    while (i < T.length && !isTag(T[i], 'details', true)) {
+      if (T[i].text === undefined && !FAQ_ANSWER_TAGS.has(T[i].tag)) return bad('в подробностях недопустим <' + T[i].tag + '>');
+      i++;
+    }
+    if (i >= T.length) return bad('не закрыт <details>');
+    const body = inner.slice(aFrom, T[i].start).trim();
+    i++;
+    const m = CHANGE_HEAD_RE.exec(head);
+    if (!m) return bad('заголовок «' + head.slice(0, 60) + '» — нужен вид «2026-12-23 10:40 | Плеер 0.9 | Что сделано»');
+    const [, y, mo, d, hh, mi] = m.map(Number);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mi > 59) return bad('неверная дата или время «' + head.slice(0, 16) + '»');
+    const key = head.slice(0, 16);
+    if (items.length && key > items[items.length - 1].key) return bad('записи идут от свежей к старой: «' + key + '» позже предыдущей');
+    items.push({ key, y, mo, d, time: m[4] + ':' + m[5], tag: m[6].trim(), title: m[7].trim(), body: emptyText(body) ? '' : body });
+  }
+  if (!items.length) return bad('нет ни одной записи <details>');
+  return { items };
+}
+
 function parseThanks(inner) {
   const bad = msg => ({ error: { code: 26, msg: 'благодарности: ' + msg } });
   const T = scanTokens(inner);
@@ -609,6 +651,32 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     return { soft, text, html: '<div class="pub-faq">' + parts.join('') + '</div>' };
   }
 
+  if (kind === 'changes') {
+    if (wstate.changes) return { error: { code: 27, msg: 'история изменений: в публикации может быть только одна' } };
+    wstate.changes = true;
+    const p = parseChanges(inner);
+    if (p.error) return p;
+    const st = S[lang].changes;
+    const li = it => {
+      const when = it.d + ' ' + st.months[it.mo - 1] + ' ' + (it.y + st.year) + ', ' + it.time;
+      const iso = it.key.replace(' ', 'T');
+      const headHtml = '<time datetime="' + iso + '">' + when + '</time><span class="pub-change-row"><span class="pub-change-t">' + escData(it.title)
+        + '</span><span class="pub-change-tag">' + escData(it.tag) + '</span></span>';
+      text += ' ' + it.title;
+      if (!it.body) return { html: '<li class="pub-change"><div class="pub-change-head">' + headHtml + '</div></li>' };
+      const r = sub(it.body);
+      if (r.errors.length) return { error: subFail(r, 'история изменений').error };
+      return { html: '<li class="pub-change"><details><summary class="pub-change-head">' + headHtml + '</summary><div class="pub-change-body">' + r.html + '</div></details></li>' };
+    };
+    const rows = [];
+    for (const it of p.items) { const x = li(it); if (x.error) return { error: x.error }; rows.push(x.html); }
+    const first = rows.slice(0, 3).join(''), rest = rows.slice(3).join('');
+    return { soft, text, html: '<section class="pub-changes" aria-label="' + st.title + '"><p class="pub-changes-title">' + st.title + '</p>'
+      + '<p class="pub-changes-note">' + st.note + '</p><ol class="pub-changes-list">' + first + '</ol>'
+      + (rest ? '<details class="pub-changes-more"><summary>' + st.all + ' · ' + rows.length + '</summary><ol class="pub-changes-list">' + rest + '</ol></details>' : '')
+      + '</section>' };
+  }
+
   if (kind === 'thanks') {
     const p = parseThanks(inner);
     if (p.error) return p;
@@ -716,7 +784,7 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
 
 function processArticle(src, lang, ctx, opts) {
   const errors = [], soft = [];
-  const wstate = { check: 0, gallery: false, figures: false, apps: new Map(), fonts: new Set() };
+  const wstate = { check: 0, gallery: false, figures: false, changes: false, apps: new Map(), fonts: new Set() };
   const fail = msg => errors.push({ code: 11, msg });
   const out = [];
   const stack = [];

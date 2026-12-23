@@ -528,3 +528,34 @@ html:not([data-theme="light"]) .pub-popover-close { color: var(--link-color); }
   .pub-body .pub-faq-item summary { padding-left: 0.85rem; }
   .pub-body .pub-faq-answer { padding-left: 0.85rem; padding-right: 0.85rem; }
 }
+
+/* История изменений: <div data-widget="changes"> → .pub-changes — лента внизу публикации: дата, заголовок, метка версии;
+   касание раскрывает подробности; видны 3 последние записи, остальные — в «Вся история» */
+.pub-body .pub-changes { margin: 2rem 0 1.2rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+.pub-body p.pub-changes-title { margin: 0 0 0.2rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.pub-body p.pub-changes-note { margin: 0 0 0.8rem; font-size: 0.88rem; color: var(--text-secondary); }
+.pub-body .pub-changes-list { list-style: none; margin: 0 0 0 0.35rem; padding: 0 0 0 1.1rem; border-left: 2px solid var(--border); }
+.pub-body .pub-change { position: relative; margin: 0; padding: 0 0 0.9rem; }
+.pub-body .pub-change::before { content: ""; position: absolute; left: calc(-1.1rem - 6px); top: 0.35rem; width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.pub-body .pub-changes > .pub-changes-list > .pub-change:first-child::before { background: var(--accent); }
+.pub-body .pub-change-head { display: block; list-style: none; }
+.pub-body summary.pub-change-head { cursor: pointer; border-radius: 6px; }
+.pub-body summary.pub-change-head::-webkit-details-marker { display: none; }
+.pub-body summary.pub-change-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pub-body .pub-change time { display: block; font-size: 0.8rem; color: var(--text-secondary); }
+.pub-body .pub-change-row { display: flex; align-items: baseline; gap: 0.5rem; }
+.pub-body .pub-change-t { flex: 1; font-weight: 600; line-height: 1.35; }
+.pub-body .pub-change-tag { flex: none; font-size: 0.75rem; line-height: 1.6; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary); white-space: nowrap; }
+.pub-body summary.pub-change-head .pub-change-row::after { content: ""; flex: none; width: 0.45rem; height: 0.45rem; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: translateY(-20%) rotate(45deg); margin-left: 0.2rem; }
+.pub-body details[open] > summary.pub-change-head .pub-change-row::after { transform: translateY(20%) rotate(-135deg); }
+.pub-body .pub-change-body { padding: 0.35rem 0 0; font-size: 0.95rem; }
+.pub-body .pub-change-body > :last-child { margin-bottom: 0; }
+.pub-body .pub-change-body ul { margin: 0; padding-left: 1.1rem; }
+.pub-body details.pub-changes-more > summary { display: inline-block; cursor: pointer; margin: 0.2rem 0 0.8rem; padding: 0.35rem 0.9rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.88rem; list-style: none; }
+.pub-body details.pub-changes-more > summary::-webkit-details-marker { display: none; }
+.pub-body details.pub-changes-more[open] > summary { display: none; }
+.pub-body details.pub-changes-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* У ленты свои пункты: общая рамка <details> публикации к ним не применяется */
+.pub-body .pub-changes details { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.pub-body .pub-changes details[open] > summary { margin-bottom: 0; }
+.pub-body .pub-changes-more > .pub-changes-list { margin-top: 0; }

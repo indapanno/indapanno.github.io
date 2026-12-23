@@ -170,5 +170,16 @@ check('карта: «знаю» связке 3–4', E.stateOf(pk, 'j3-4') === '
 check('UI 0.8: легенда и сброс', ['lg_ok', 'lg_now', 'lg_new'].every(k => data.ui.prayer[k]) && data.ui.set.reset_go && data.ui.cycle.peek_text);
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 
+// 0.9
+check('конец цикла: три аккорда, около 5 с', Math.abs(E.endPcm(8000).length / 8000 - 5.0) < 0.05 && Math.max.apply(null, Array.from(E.endPcm(8000))) <= 1);
+check('конец цикла звучит иначе, чем колокольчик части', E.endPcm(8000).length !== E.bellPcm(1, 8000).length);
+check('О записи: описание и сведения встроенной записи', typeof data.prayers[0].prayer.about_russian === 'string' && data.prayers[0].prayer.facts_russian.length === 3);
+check('UI 0.9: О записи', ['kicker', 'more', 'len', 'voice', 'tl'].every(k => data.ui.about[k]) && data.ui.own.about);
+const prF = JSON.parse(JSON.stringify(data.prayers[0])); prF.prayer.facts_russian = [{ k: 'Кто', v: '' }];
+check('check.js: пустое значение в сведениях — ошибка', checkData.checkPrayer(prF, 'ru').some(x => x.includes('facts_russian')));
+const prA = JSON.parse(JSON.stringify(data.prayers[0])); prA.prayer.about = 5;
+check('check.js: описание не строка — ошибка', checkData.checkPrayer(prA, 'ru').some(x => x.includes('prayer.about')));
+check('проверка: выделение в тексте карточки', /\*\*[^*]+\*\*/.test(data.ui.today.check_text_soon));
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

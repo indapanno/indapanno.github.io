@@ -38,7 +38,8 @@ const UI = {
   'cycle.peek_text': [], 'cycle.peek_voice': [], 'prayer.lg_ok': [], 'prayer.lg_now': [], 'prayer.lg_new': [], 'prayer.st_check': [],
   'prayer.know_aria': ['{u}'], 'prayer.known_t': ['{u}'], 'prayer.unknown_t': ['{u}'], 'prayer.now_t': ['{u}'], 'prayer.start_pair': [], 'prayer.start_note': [],
   'set.reset': [], 'set.reset_note': [], 'set.reset_btn': [], 'set.reset_q': [], 'set.reset_prog': [], 'set.reset_prog_note': [], 'set.reset_all': [], 'set.reset_all_note': [],
-  'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': []
+  'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': [],
+  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': []
 };
 
 function get(obj, p) {
@@ -57,6 +58,17 @@ function checkPrayer(p, lang, where) {
   if (pr.name_pali_phonetic_cyrillic != null && typeof pr.name_pali_phonetic_cyrillic !== 'string') out.push(at + ': prayer.name_pali_phonetic_cyrillic — строка или null');
   if (!p.author || !str(p.author.source_audio)) out.push(at + ': нет author.source_audio');
   if (pr.name_russian != null && typeof pr.name_russian !== 'string') out.push(at + ': prayer.name_russian — строка или null');
+  // О записи: описание (строка) и сведения [{k, v}] — на языке интерфейса; у своей записи — одно поле about
+  ['about', 'about_russian', 'about_thai'].forEach(k => {
+    if (pr[k] != null && (typeof pr[k] !== 'string' || pr[k].length > 1500)) out.push(at + ': prayer.' + k + ' — строка до 1500 знаков или null');
+  });
+  ['facts_russian', 'facts_thai'].forEach(k => {
+    if (pr[k] == null) return;
+    if (!Array.isArray(pr[k]) || pr[k].length > 12) { out.push(at + ': prayer.' + k + ' — список до 12 строк'); return; }
+    pr[k].forEach((f, i) => {
+      if (!f || !str(f.k) || !str(f.v) || f.k.length > 60 || f.v.length > 300) out.push(at + ': prayer.' + k + '[' + i + '] — {k: до 60 знаков, v: до 300}');
+    });
+  });
   if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 1000) {
     out.push(at + ': phrases — от 1 до 1000 предложений');
     return out;

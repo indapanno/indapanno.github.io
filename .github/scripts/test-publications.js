@@ -391,6 +391,30 @@ const noWidgetLeft = a => !a.includes('data-widget');
   check('без обогатителей разметка виджетов не появляется', !plain.read('a-one.html').includes('pub-check') && !plain.read('a-one.html').includes('pub-faq') && !plain.read('a-one.html').includes('pub-tile-embed'));
 }
 
+// 12в. История изменений (код 27)
+{
+  const CH = '<div data-widget="changes">'
+    + '<details><summary>2026-12-23 10:40 | Плеер 0.9 | Карточка «О записи»</summary><ul><li>Кнопка «ещё»</li></ul></details>'
+    + '<details><summary>2026-12-22 21:14 | Плеер 0.8 | Понятная карта</summary></details>'
+    + '<details><summary>2026-12-22 16:45 | Публикация | Наука о памяти</summary><p>Раздел.</p></details>'
+    + '<details><summary>2026-12-20 18:10 | Плеер 0.5 | Первая версия</summary></details></div>';
+  const r = one(BODY + CH);
+  const a = r.read('a-one.html');
+  check('история: без ошибок', r.errors.length === 0, JSON.stringify(r.errors));
+  check('история: секция с заголовком, обёртки нет', a.includes('<section class="pub-changes" aria-label="История изменений">') && a.includes('<p class="pub-changes-title">История изменений</p>') && noWidgetLeft(a));
+  check('история: дата по-русски и datetime', a.includes('<time datetime="2026-12-23T10:40">23 дек. 2026, 10:40</time>'));
+  check('история: заголовок и метка', a.includes('<span class="pub-change-t">Карточка «О записи»</span><span class="pub-change-tag">Плеер 0.9</span>'));
+  check('история: с подробностями — раскрывается, без — нет', a.includes('<li class="pub-change"><details><summary class="pub-change-head">') && a.includes('<li class="pub-change"><div class="pub-change-head"><time datetime="2026-12-22T21:14">'));
+  check('история: 3 сверху, остальное — «Вся история · 4»', count(a, '<li class="pub-change">') === 4 && a.includes('<details class="pub-changes-more"><summary>Вся история · 4</summary>') && a.indexOf('2026-12-20T18:10') > a.indexOf('pub-changes-more'));
+  const bad27 = (name, w) => { const x = one(BODY + w); check('27 ' + name, x.codes.includes(27) && !x.has('a-one.html'), JSON.stringify(x.codes)); };
+  bad27('пустая обёртка', '<div data-widget="changes"></div>');
+  bad27('без даты', '<div data-widget="changes"><details><summary>Плеер 0.9 | Что-то</summary></details></div>');
+  bad27('не по порядку', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Старое</summary></details><details><summary>2026-12-21 10:00 | B | Новое</summary></details></div>');
+  bad27('теги в заголовке', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | <strong>Б</strong></summary></details></div>');
+  bad27('две истории', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Б</summary></details></div><div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Б</summary></details></div>');
+  bad27('неверная дата', '<div data-widget="changes"><details><summary>2026-13-20 10:00 | A | Б</summary></details></div>');
+}
+
 // 12б. Благодарности (код 26)
 {
   const TH = '<div data-widget="thanks"><p>Мы благодарим</p><ol>'
