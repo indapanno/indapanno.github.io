@@ -745,3 +745,21 @@
 /* --- 0.9.6 --- */
 /* Строки меню паузы: одинаковый отступ слева у кнопок и у строки «Минут на часть» */
 .app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }
+
+/* --- 0.9.7 --- */
+/* Пауза: ⏮ ▶ ⏭ — круги по центру большой кнопки, подписи под ними (доска 74a) */
+.app-player .pl-over-row { display: flex; align-items: flex-start; justify-content: center; gap: 26px; margin-top: 18px; }
+.app-player .pl-over .pl-over-row .pl-big-play { margin-top: 0; }
+.app-player .pl-skip { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
+.app-player .pl-skip-b { width: 56px; height: 56px; border-radius: 28px; border: 1px solid rgba(247, 243, 236, 0.35); background: transparent; color: #F7F3EC; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.app-player .pl-skip-l { font-size: 12px; opacity: 0.75; }
+.app-player .pl-skip--off { opacity: 0.35; }
+.app-player .pl-skip--off .pl-skip-b { cursor: default; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-over-what { display: none; }
+  .app-player .pl-over-row { gap: 22px; margin-top: 8px; }
+  .app-player .pl-skip { margin-top: 12px; }
+  .app-player .pl-skip-b { width: 48px; height: 48px; border-radius: 24px; }
+}
+/* Листы предложения и связки на карте: длинное тайское слово переносится, а не уходит за край */
+.app-player .pl-modal .pl-nb { white-space: normal; overflow-wrap: anywhere; }

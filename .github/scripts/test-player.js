@@ -184,6 +184,32 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// 0.9.7: ⏮/⏭ и правило засчитывания цикла
+{ const c1 = E.newCycle('a', 'p1', 1);
+  check('новый цикл: ни одна часть не пройдена', c1.done.join() === 'false,false,false,false' && !E.cycleFull(c1));
+  for (let i = 0; i < 4; i++) { E.advance(c1, 61000); if (i < 3) E.nextPart(c1); }
+  check('все 4 части прошли своё время — цикл засчитан', E.cycleFull(c1));
+  const c2 = E.newCycle('a', 'p1', 1);
+  E.advance(c2, 30000); check('⏭ посреди части 1 → часть 2 с начала', E.jumpPart(c2, 1) === false && c2.part === 1 && c2.el === 0);
+  for (let i = 1; i < 4; i++) { E.advance(c2, 61000); if (i < 3) E.nextPart(c2); }
+  check('часть 1 пропущена — цикл не засчитан', !E.cycleFull(c2) && c2.done[0] === false && c2.done[3] === true);
+  const c3 = E.newCycle('a', 'p1', 1);
+  E.jumpPart(c3, 1); E.jumpPart(c3, -1);
+  check('⏭ и обратно ⏮ — часть 1 с начала', c3.part === 0 && c3.el === 0);
+  for (let i = 0; i < 4; i++) { E.advance(c3, 61000); if (i < 3) E.nextPart(c3); }
+  check('после ⏮ часть пройдена честно — цикл засчитан', E.cycleFull(c3));
+  const c4 = E.newCycle('a', 'p1', 1); c4.part = 3;
+  check('⏭ на части 4 — конец цикла', E.jumpPart(c4, 1) === true);
+  check('⏮ на части 1 — остаётся часть 1', E.jumpPart(E.newCycle('a', 'p1', 1), -1) === false);
+  const old = E.cleanCycle({ pid: 'a', uid: 'p1', lens: [1, 1, 1, 1], part: 2, el: 1000 });
+  check('цикл из 0.9.6 без поля done: части до текущей считаются пройденными', old.done.join() === 'true,true,false,false');
+  const keep = E.cleanCycle(JSON.parse(JSON.stringify(c2)));
+  check('done сохраняется в хранилище и восстанавливается', keep.done.join() === c2.done.join());
+  check('испорченное done — как в старом цикле: пройдены части до текущей', E.cleanCycle({ pid: 'a', uid: 'p1', lens: [1, 1, 1, 1], part: 1, el: 0, done: 'x' }).done.join() === 'true,false,false,false');
+  const S7 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  check('finish: засчитывает только полный цикл, иначе экран «не полностью»', S7.indexOf('if (full) { saveProg(p, finishCycle(') > 0 && S7.indexOf('screenPartial(p, u, cy.lens[0])') > 0);
+  check('обложки частей рисуются заранее', S7.indexOf('[1, 2, 3, 4].forEach(function (n) { artwork(n); });') > 0);
+  check('UI 0.9.7', data.ui.cycle.part_short.length === 4 && data.ui.cycle.skip_part.indexOf('{n}') >= 0 && data.ui.cycle.partial_text.indexOf('{unit}') >= 0 && data.ui.aria.next_part); }
 // 0.9.6
 { const C6 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
   check('меню паузы: у всех строк одинаковый отступ слева', C6.indexOf('.app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }') > 0); }

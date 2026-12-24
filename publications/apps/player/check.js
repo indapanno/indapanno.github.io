@@ -39,7 +39,7 @@ const UI = {
   'prayer.know_aria': ['{u}'], 'prayer.known_t': ['{u}'], 'prayer.unknown_t': ['{u}'], 'prayer.now_t': ['{u}'], 'prayer.start_pair': [], 'prayer.start_note': [],
   'set.reset': [], 'set.reset_note': [], 'set.reset_btn': [], 'set.reset_q': [], 'set.reset_prog': [], 'set.reset_prog_note': [], 'set.reset_all': [], 'set.reset_all_note': [],
   'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': [],
-  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': [], 'prayer.seam': [], 'full.open': [], 'full.title': [], 'full.note': ['{name}', '{n}'], 'done.lead': [], 'done.partner': [], 'done.alone': [], 'done.fix': [], 'done.full_btn': [], 'today.check_when_today': [], 'today.check_when_slept': [], 'cycle.extra_title': [], 'cycle.extra_text': [], 'cycle.extra_min': ['{n}'], 'info.title': [], 'info.step': ['{n}', '{m}'], 'info.now': [], 'info.section': ['{n}', '{m}'], 'info.sec_phr': ['{a}', '{b}'], 'info.sec_learned': ['{n}', '{m}'], 'info.learned': ['{n}', '{m}'], 'info.reads': ['{name}'], 'info.translation': ['{name}'], 'info.about_all': [], 'info.back': []
+  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': [], 'prayer.seam': [], 'full.open': [], 'full.title': [], 'full.note': ['{name}', '{n}'], 'done.lead': [], 'done.partner': [], 'done.alone': [], 'done.fix': [], 'done.full_btn': [], 'today.check_when_today': [], 'today.check_when_slept': [], 'cycle.extra_title': [], 'cycle.extra_text': [], 'cycle.extra_min': ['{n}'], 'info.title': [], 'info.step': ['{n}', '{m}'], 'info.now': [], 'info.section': ['{n}', '{m}'], 'info.sec_phr': ['{a}', '{b}'], 'info.sec_learned': ['{n}', '{m}'], 'info.learned': ['{n}', '{m}'], 'info.reads': ['{name}'], 'info.translation': ['{name}'], 'info.about_all': [], 'info.back': [], 'cycle.skip_part': ['{n}'], 'cycle.skip_end': [], 'cycle.partial_title': [], 'cycle.partial_text': ['{unit}'], 'cycle.partial_again': [], 'aria.prev_part': [], 'aria.next_part': []
 };
 
 function get(obj, p) {
@@ -116,6 +116,8 @@ function check(data, opts) {
     });
     const mw = get(data.ui, 'cycle.media_what');
     if (!Array.isArray(mw) || mw.length !== 4 || !mw.every(str)) out.push('ui.cycle.media_what: 4 строки — по одной на часть');
+    const ps = get(data.ui, 'cycle.part_short');
+    if (!Array.isArray(ps) || ps.length !== 4 || !ps.every(str)) out.push('ui.cycle.part_short: 4 строки — по одной на часть');
     const hs = get(data.ui, 'set.home_steps');
     if (!Array.isArray(hs) || !hs.length || !hs.every(str)) out.push('ui.set.home_steps: список строк');
     ['unit.phr_forms', 'unit.sec_forms', 'info.step_forms'].forEach(k => {

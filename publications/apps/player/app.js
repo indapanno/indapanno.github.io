@@ -166,7 +166,7 @@
   function clampLen(n) { n = Math.round(Number(n)); return isFinite(n) ? Math.max(MIN_LEN, Math.min(MAX_LEN, n)) : 15; }
   function newCycle(pid, uid, len) {
     var l = clampLen(len);
-    return { pid: pid, uid: uid, lens: [l, l, l, l], part: 0, el: 0 };
+    return { pid: pid, uid: uid, lens: [l, l, l, l], part: 0, el: 0, done: [false, false, false, false] };
   }
   function cleanCycle(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.pid !== 'string' || typeof raw.uid !== 'string') return null;
@@ -174,7 +174,18 @@
     var part = Math.floor(raw.part);
     if (!lens || !(part >= 0 && part <= 3)) return null;
     var el = isFinite(raw.el) && raw.el > 0 ? Math.min(raw.el, lens[part] * 60000) : 0;
-    return { pid: raw.pid, uid: raw.uid, lens: lens, part: part, el: el };
+    // Какие части прошли своё время целиком. В циклах до 0.9.7 этого поля нет — тогда пройдены все части до текущей
+    var done = [0, 1, 2, 3].map(function (i) { return Array.isArray(raw.done) ? raw.done[i] === true : i < part; });
+    return { pid: raw.pid, uid: raw.uid, lens: lens, part: part, el: el, done: done };
+  }
+  // Цикл засчитывается, только если каждая часть прошла своё время целиком — без перехода вперёд кнопкой
+  function cycleFull(cy) { return !!cy.done && cy.done.every(function (x) { return x === true; }); }
+  // Перейти кнопкой ⏮/⏭: часть начинается с начала; вперёд за часть 4 — конец цикла (ended: true)
+  function jumpPart(cy, d) {
+    var t = cy.part + d;
+    if (t > 3) return true;
+    cy.part = Math.max(0, t); cy.el = 0;
+    return false;
   }
   // Сколько осталось в части (мс) и в целом цикле
   function partLeft(cy) { return Math.max(0, cy.lens[cy.part] * 60000 - cy.el); }
@@ -187,7 +198,7 @@
   function advance(cy, dt) {
     cy.el += Math.max(0, dt);
     var cap = cy.lens[cy.part] * 60000;
-    if (cy.el >= cap) { cy.el = cap; return true; }
+    if (cy.el >= cap) { cy.el = cap; if (cy.done) cy.done[cy.part] = true; return true; }
     return false;
   }
   function nextPart(cy) {
@@ -293,7 +304,7 @@
   var ENGINE = {
     units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, unmarkKnown: unmarkKnown, unmarkUnit: unmarkUnit, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
     cleanProgress: cleanProgress, stateOf: stateOf, plan: plan, startCycle: startCycle, finishCycle: finishCycle, answerCheck: answerCheck,
-    newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, setLen: setLen, clampLen: clampLen,
+    newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, jumpPart: jumpPart, cycleFull: cycleFull, setLen: setLen, clampLen: clampLen,
     PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, hush: hush, bellSec: bellSec, wavBytes: wavBytes, envelope: envelope, silence: silence
   };
 
@@ -725,6 +736,8 @@
         var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, bellEnd = 0, peekTimer = 0, peeking = false, listening = false;
         var dots, stage, barFill, overlay = null, wavePath = null, dot = null, textBox = null, phaseVoice = true;
         var artist = titleOf(p) + ' · ' + unitLabel(ui, u, '');
+        // Обложки всех 4 частей заранее: при быстром листании ⏭ цифра не отстаёт от заголовка, пока рисуется картинка
+        [1, 2, 3, 4].forEach(function (n) { artwork(n); });
 
         function save() { if (!finished) ctx.storage.set(K.cyc, cy); }
         function mode() { return PARTS[cy.part]; }
@@ -757,14 +770,14 @@
         function finish() {
           stopTimers();
           finished = true;
-          var prog = finishCycle(progOf(p), u.id, today());
-          saveProg(p, prog);
+          var full = cycleFull(cy);
+          // Части пропускали кнопкой ⏭ — цикл не засчитывается: шаг остаётся в учёбе, прогресс не меняется
+          if (full) { saveProg(p, finishCycle(progOf(p), u.id, today())); ctx.track('cycle-done'); }
           ctx.storage.remove(K.cyc);
-          ctx.track('cycle-done');
           // Сначала экран «Цикл пройден»: уходя с экрана цикла, плеер глушит звук — иначе он оборвал бы и сигнал конца
-          screenDone(p, u);
+          if (full) screenDone(p, u); else screenPartial(p, u, cy.lens[0]);
           play(snd.end, false, null);
-          mediaSession(ui.cycle.done_title, artist, 0, null);
+          mediaSession(full ? ui.cycle.done_title : ui.cycle.partial_title, artist, 0, null);
         }
         function tick() {
           var now = Date.now(), dt = (now - last) * SPEED;
@@ -803,12 +816,13 @@
           startPart(false);
           if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'playing'; } catch (e) { /* ничего */ }
         }
+        // ⏮/⏭ — из меню паузы, с экрана блокировки и из Dynamic Island
         function jump(d) {
-          var target = cy.part + d;
-          if (target < 0) target = 0;
-          if (target > 3) { finish(); return; }
-          cy.part = target; cy.el = 0; save();
-          if (!paused) startPart(true); else { paint(); paintBar(); updateMedia(); }
+          if (finished) return;
+          if (jumpPart(cy, d)) { finish(); return; }
+          save();
+          if (!paused) startPart(true);
+          else { stopAudio(); transitioning = false; paint(); paintBar(); updateMedia(); if (overlay) { hideOverlay(); showOverlay(); } }
         }
 
         // Визуальная фаза: звучит голос или идёт пауза (ваша очередь)
@@ -922,12 +936,31 @@
           overlay = h('div', 'pl-over');
           overlay.appendChild(topBar(icoButton('close', ui.aria.exit_cycle, function () { stopAudio(); stopTimers(); save(); screenToday(); })));
           var mid = h('div', 'pl-over-mid');
-          mid.appendChild(h('div', 'pl-over-part', fmt(ui.cycle.part, { n: ctx.num(cy.part + 1) })));
+          var partEl = h('div', 'pl-over-part', fmt(ui.cycle.part, { n: ctx.num(cy.part + 1) }));
+          partEl.appendChild(h('span', 'pl-over-what', ' · ' + ui.cycle.part_short[cy.part]));
+          mid.appendChild(partEl);
           mid.appendChild(h('div', 'pl-over-left', fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil(partLeft(cy) / 60000))) })));
           var pb = button('pl-big-play', null, function () { resume(); });
           pb.setAttribute('aria-label', ui.aria.play);
           pb.appendChild(icon('play', 34));
-          mid.appendChild(pb);
+          // ⏮ ▶ ⏭: перейти к соседней части (доска 74a). Пропущенная вперёд часть — цикл не засчитается
+          var prow = h('div', 'pl-over-row');
+          function skipBtn(d) {
+            var col = h('div', 'pl-skip');
+            var off = d < 0 && cy.part === 0;
+            var lab = off ? '\u00a0' : d > 0 && cy.part === 3 ? ui.cycle.skip_end : fmt(ui.cycle.skip_part, { n: ctx.num(cy.part + 1 + d) });
+            var b = button('pl-skip-b', null, function () { if (!off) jump(d); });
+            b.setAttribute('aria-label', d < 0 ? ui.aria.prev_part : ui.aria.next_part);
+            if (off) { b.disabled = true; col.classList.add('pl-skip--off'); }
+            b.appendChild(skipIcon(d));
+            col.appendChild(b);
+            col.appendChild(h('div', 'pl-skip-l', lab));
+            return col;
+          }
+          prow.appendChild(skipBtn(-1));
+          prow.appendChild(pb);
+          prow.appendChild(skipBtn(1));
+          mid.appendChild(prow);
           mid.appendChild(h('div', 'pl-over-note', ui.cycle.paused));
           overlay.appendChild(mid);
           var sheet = h('div', 'pl-sheet');
@@ -1070,6 +1103,32 @@
         var list = unitsOf(p, L), n = 0;
         list.forEach(function (x, i) { if (x.id === u.id) n = i + 1; });
         return { n: n || 1, m: list.length, list: list };
+      }
+      // ⏮ / ⏭ — черта и залитый треугольник, как на доске 74a
+      function skipIcon(d) {
+        var e = svg('svg', { width: 30, height: 30, viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+        e.appendChild(svg('path', { d: d < 0 ? 'M6 5v14' : 'M18 5v14', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', fill: 'none' }));
+        e.appendChild(svg('path', { d: d < 0 ? 'M19 5L9 12l10 7z' : 'M5 5l10 7-10 7z', fill: 'currentColor' }));
+        return e;
+      }
+      // Цикл закончен, но части пропускали кнопкой ⏭ — не засчитан, шаг остаётся в учёбе
+      function screenPartial(p, u, len) {
+        show(function () {
+          app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
+          var body = h('div', 'pl-body pl-body--center');
+          body.appendChild(h('div', 'pl-h1', ui.cycle.partial_title));
+          body.appendChild(h('p', 'pl-lead', fmt(ui.cycle.partial_text, { unit: unitLabel(ui, u, '') })));
+          body.appendChild(button('pl-btn pl-btn--pri', ui.cycle.partial_again, function () {
+            var prog = startCycle(progOf(p), u.id);
+            saveProg(p, prog);
+            var cy2 = newCycle(p.id, u.id, len);
+            ctx.storage.set(K.cyc, cy2);
+            screenCycle(p, u, cy2, true);
+          }));
+          body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
       }
       // Значки экрана «О записи» — как на согласованных досках 73d/73e
       var IC = {
