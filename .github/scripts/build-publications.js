@@ -13,6 +13,7 @@ const path = require('path');
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const cfg = require('./site-config.js');
 const { gitDates } = require('./git-dates.js');
+const Season = require('./season-covers.js');
 const { escapeHtml } = require(path.join(REPO_ROOT, 'js/render-term.js'));
 const { toThaiNumerals } = require(path.join(REPO_ROOT, 'js/thai-numerals.js'));
 const Pagination = require(path.join(REPO_ROOT, 'js/pagination.js'));
@@ -156,6 +157,30 @@ function zoomVersion(coversDir, name, info, soft) {
   return big;
 }
 
+// Сезонные версии обложки (season-covers.js): «имя-spring.jpg» и т. д., тёмные — «имя-spring-dark.jpg».
+// Файл битый, другого размера или без тёмной пары (когда у основной она есть) — предупреждение,
+// в этот сезон показывается основная. Нет ни одного сезона — null.
+function seasonVersions(coversDir, name, info, darkName, warn) {
+  if (Season.isVariant(name)) return null;
+  const set = { winter: { light: name, dark: darkName || null } };
+  Season.EXTRA.forEach(s => {
+    const light = Season.fileFor(name, s, false), dark = Season.fileFor(name, s, true);
+    const hasLight = fs.existsSync(path.join(coversDir, light)), hasDark = fs.existsSync(path.join(coversDir, dark));
+    if (!hasLight) { if (hasDark) warn('сезонная обложка «' + dark + '» без светлой «' + light + '» не показывается'); return; }
+    const bad = m => warn('сезонная обложка (' + Season.SEASON_NAME[s] + '): ' + m + '; в этот сезон показывается основная');
+    const files = darkName ? [light, dark] : [light];
+    if (darkName && !hasDark) return bad('нет тёмной версии «' + dark + '»');
+    for (const f of files) {
+      const c = checkImageFile(coversDir, f);
+      if (c.error) return bad(c.error.msg);
+      if (c.info.w !== info.w || c.info.h !== info.h) return bad('размер «' + f + '» ' + c.info.w + '×' + c.info.h + ' не совпадает с основной ' + info.w + '×' + info.h);
+    }
+    if (!darkName && hasDark) warn('сезонная обложка «' + dark + '»: у основной нет тёмной версии, во всех темах — светлая');
+    set[s] = { light, dark: darkName ? dark : null };
+  });
+  return Object.keys(set).length > 1 ? set : null;
+}
+
 // --- Проверка одного JSON плитки (ошибки №1–10, предупреждения) ---
 function validateJson(file, lang, text, ctx) {
   const errors = [], warnings = [];
@@ -198,6 +223,8 @@ function validateJson(file, lang, text, ctx) {
       const dv = darkVersion(ctx.coversDir, data.cover, r.info, tmp, 0, 'обложки');
       tmp.forEach(x => warnings.push({ file, msg: x.msg }));
       if (dv) Object.defineProperty(data, 'coverDark', { value: dv.name, enumerable: false });
+      const ss = seasonVersions(ctx.coversDir, data.cover, r.info, dv && dv.name, tmp2 => warnings.push({ file, msg: tmp2 }));
+      if (ss) Object.defineProperty(data, 'coverSeasons', { value: ss, enumerable: false });
     }
   }
   if (htmlOk && !fs.existsSync(path.join(ctx.htmlDir, data.html))) err(7, 'нет файла статьи «' + data.html + '» в _src/publications/html');
@@ -282,10 +309,12 @@ const FAQ_ANSWER_TAGS = new Set(['p', 'ul', 'ol', 'li', 'blockquote', 'cite', 's
 const escData = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Обложка: одна картинка или пара «светлая + тёмная» (видна одна — по теме сайта, как у рисунков и галерей)
+// Сезонные обложки (season-covers.js): обложка сезона сборки, у картинок — data-seasons для браузера
+let SEASON = 'winter';
+const coverSet = d => d.coverSeasons || { winter: { light: d.cover, dark: d.coverDark || null } };
+const coverNow = d => Season.current(coverSet(d), SEASON).light;
 function coverImgs(d, attrs) {
-  if (!d.coverDark) return '<img src="' + escapeHtml(cfg.coverPath(d.cover)) + '"' + attrs + '>';
-  return '<img class="pub-img-light" src="' + escapeHtml(cfg.coverPath(d.cover)) + '"' + attrs + '>'
-    + '<img class="pub-img-dark" src="' + escapeHtml(cfg.coverPath(d.coverDark)) + '"' + attrs + '>';
+  return Season.imgs(coverSet(d), SEASON, attrs, cfg.coverPath);
 }
 
 // Плитка публикации: одна функция для списка и для вставки в статью
@@ -979,7 +1008,7 @@ function processArticle(src, lang, ctx, opts) {
 
 // --- HTML страниц ---
 function fill(layout, v) {
-  const rep = { '{{TITLE}}': v.title, '{{HEAD}}': v.head, '{{H1}}': v.h1, '{{MAIN}}': v.main };
+  const rep = { '{{TITLE}}': v.title, '{{HEAD}}': v.head, '{{H1}}': v.h1, '{{MAIN}}': Season.withScript(v.main) };
   let s = layout;
   Object.keys(rep).forEach(k => { s = s.split(k).join(rep[k]); });
   return s;
@@ -1085,7 +1114,7 @@ function articlePage(lang, pub, art, layout, dates) {
     + '<button type="button" class="push-btn" data-push-open>' + st.cta.btn + '</button></aside>';
   const url = cfg.articleUrl(d.html);
   const head = metaTags(lang, {
-    url, desc: clipMeta(d.lead, META_DESC_MAX, lang), type: 'article', title: d.headline, image: cfg.coverUrl(d.cover)
+    url, desc: clipMeta(d.lead, META_DESC_MAX, lang), type: 'article', title: d.headline, image: cfg.coverUrl(coverNow(d))
   });
   // Разметка Article + BreadcrumbList (schema.org) и даты для Open Graph. Даты — из истории git
   // исходников статьи (dates.published / dates.modified); без истории даты не пишутся.
@@ -1093,7 +1122,7 @@ function articlePage(lang, pub, art, layout, dates) {
   const desc = clipMeta(d.lead, META_DESC_MAX, lang);
   const article = {
     '@type': 'Article', '@id': url + '#article', mainEntityOfPage: url, url, headline: d.headline, description: desc,
-    image: { '@type': 'ImageObject', url: cfg.coverUrl(d.cover), width: 1200, height: 630 },
+    image: { '@type': 'ImageObject', url: cfg.coverUrl(coverNow(d)), width: 1200, height: 630 },
     inLanguage: HREFLANG[lang],
     author: { '@type': 'Person', name: AUTHOR[lang], url: cfg.absUrl('/about/phra_' + lang + '.html') },
     isPartOf: { '@type': 'WebSite', name: NAV_TITLE_TEXT[lang], url: cfg.absUrl(cfg.navHomePath(lang)) }
@@ -1126,6 +1155,7 @@ function build(opts) {
   // termsDir — корень сайта (json/ с терминами, сюда же пишется sitemap_publications.xml);
   // pubDir — папка publications/ (страницы и covers/); srcDir — исходники (_src/publications).
   const termsDir = opts.termsDir, pubDir = opts.pubDir;
+  SEASON = Season.seasonAt(opts.date);
   const srcDir = opts.srcDir || path.join(termsDir, '_src/publications');
   const ctx = {
     jsonDir: path.join(srcDir, 'json'), htmlDir: path.join(srcDir, 'html'), coversDir: path.join(pubDir, 'covers'),
@@ -1225,7 +1255,8 @@ function build(opts) {
   // Даты по истории git: публикация — первый коммит JSON плитки; изменение — последний коммит
   // JSON, текста статьи или обложки. Списки — по самой свежей статье языка. Для <lastmod> и Article.
   const dates = gitDates(srcDir, [ctx.jsonDir, ctx.htmlDir, ctx.coversDir]);
-  const srcOf = e => [path.join(ctx.jsonDir, e.file), path.join(ctx.htmlDir, e.data.html), path.join(ctx.coversDir, e.data.cover)];
+  const srcOf = e => [path.join(ctx.jsonDir, e.file), path.join(ctx.htmlDir, e.data.html)]
+    .concat(Season.SEASONS.filter(s => coverSet(e.data)[s]).map(s => path.join(ctx.coversDir, coverSet(e.data)[s].light)));
   const pages = [], sitemapUrls = [], lastmods = {};
   LANGS.forEach(lang => {
     const listLastmod = dates.latest([].concat(...published[lang].map(srcOf)));

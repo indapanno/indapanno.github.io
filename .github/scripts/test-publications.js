@@ -72,7 +72,7 @@ function makeEnv(files) {
   if (files.before) files.before(pubDir);
   // thumbnailer: функция (src, dst, w) => делает превью; false — инструмента нет; по умолчанию — поддельный, пишет метку
   const thumbnailer = files.thumbnailer === undefined ? fakeThumb : files.thumbnailer;
-  const res = build({ termsDir, pubDir, thumbnailer });
+  const res = build({ termsDir, pubDir, thumbnailer, date: files.date });
   res.pubDir = pubDir;
   res.has = f => fs.existsSync(path.join(pubDir, f));
   res.read = f => fs.existsSync(path.join(pubDir, f)) ? fs.readFileSync(path.join(pubDir, f), 'utf8') : ''; // нет файла → пустая строка: тест краснеет, а не падает
@@ -840,7 +840,7 @@ const appEnv = (html, apps, extra) => makeEnv(Object.assign({ json: { 'publicati
     && !!ga1 && ga1.datePublished === ISO(D1) && ga1.dateModified === ISO(D2), metaOf(g1, 'article:published_time') + ' / ' + metaOf(g1, 'article:modified_time'));
   check('git: статья 2 — опубликована D1 (правка JSON D3 не меняет), изменена D5 (обложка), термин D4 не влияет', metaOf(g2, 'article:published_time') === ISO(D1) && metaOf(g2, 'article:modified_time') === ISO(D5)
     && !!ga2 && ga2.datePublished === ISO(D1) && ga2.dateModified === ISO(D5), metaOf(g2, 'article:modified_time'));
-  check('git: lastmod статей и списка в sitemap_publications.xml', lastmodOf(rg.sitemap, SITE + '/publications/a-one.html') === ISO(D2)
+  check('git: lastmod статей и списка в sitemap_publications.xml', lastmodOf(rg.sitemap, 'https://indapanno.github.io/publications/a-one.html') === ISO(D2)
     && lastmodOf(rg.sitemap, SITE + '/publications/a-two.html') === ISO(D5) && lastmodOf(rg.sitemap, SITE + '/publications/') === ISO(D5), rg.sitemap);
   // Новая статья (JSON, текст, обложка), ещё не закоммиченная: страница есть, дат нет
   const rn = makeEnv({
@@ -856,6 +856,102 @@ const appEnv = (html, apps, extra) => makeEnv(Object.assign({ json: { 'publicati
   const an = rn.read('a-new.html');
   check('git: незакоммиченная статья — страница есть, без дат и lastmod', an.length > 0 && !an.includes('article:published_time') && lastmodOf(rn.sitemap, SITE + '/publications/a-new.html') === null
     && lastmodOf(rn.sitemap, SITE + '/publications/a-one.html') === ISO(D1), rn.sitemap);
+}
+
+// Обложки по сезонам (season-covers.js, js/season-cover.js)
+{
+  const Season = require('./season-covers.js');
+  const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(Season.seasonOfMonth).join();
+  check('сезоны: зима — декабрь–март, весна — апрель–май, лето — июнь–август, осень — сентябрь–ноябрь',
+    months === 'winter,winter,winter,spring,spring,summer,summer,summer,autumn,autumn,autumn,winter', months);
+  check('сезоны: дата сборки по Москве (31 марта 21:30 UTC — уже 1 апреля, весна)',
+    Season.seasonAt(new Date('2027-03-31T21:30:00Z')) === 'spring' && Season.seasonAt(new Date('2027-03-31T20:30:00Z')) === 'winter'
+    && Season.seasonAt('2027-04-01') === 'spring' && Season.seasonAt('2027-11-30') === 'autumn' && Season.seasonAt('2027-12-01') === 'winter');
+  let threw = false; try { Season.seasonAt('1 апреля'); } catch (e) { threw = true; }
+  check('сезоны: неверная дата PUB_DATE — ошибка, а не тихая зима', threw);
+
+  // Браузерный скрипт: те же месяцы, замена src по data-seasons, чужие адреса не ставит
+  const vm = require('vm');
+  const code = fs.readFileSync(path.join(REPO, 'js/season-cover.js'), 'utf8');
+  const map = { winter: '/publications/covers/x.jpg', spring: '/publications/covers/x-spring.jpg', summer: '/publications/covers/x-summer.jpg', autumn: '/publications/covers/x-autumn.jpg' };
+  const runAt = (month, m, start) => {
+    const img = { a: { src: start || map.winter, 'data-seasons': JSON.stringify(m || map) }, getAttribute(k) { return this.a[k]; }, setAttribute(k, v) { this.a[k] = v; } };
+    const RealDate = Date;
+    const FakeDate = function () { return new RealDate(2027, month - 1, 15); };
+    vm.runInNewContext(code, { Date: FakeDate, JSON, document: { querySelectorAll: () => [img] } });
+    return img.a.src;
+  };
+  let same = true;
+  for (let mo = 1; mo <= 12; mo++) if (runAt(mo) !== map[Season.seasonOfMonth(mo)]) same = false;
+  check('скрипт: по месяцу устройства — тот же сезон, что у сборки', same);
+  check('скрипт: нет файла сезона — основная обложка', runAt(5, { winter: map.winter, summer: map.summer }, map.summer) === map.winter);
+  check('скрипт: чужой адрес не ставится', runAt(5, { winter: map.winter, spring: 'https://evil.example/x.jpg' }) === map.winter);
+  check('скрипт: битый data-seasons — картинка не трогается', (() => {
+    const img = { a: { src: map.winter, 'data-seasons': '{oops' }, getAttribute(k) { return this.a[k]; }, setAttribute(k, v) { this.a[k] = v; } };
+    vm.runInNewContext(code, { Date, JSON, document: { querySelectorAll: () => [img] } });
+    return img.a.src === map.winter;
+  })());
+
+  const P = '/publications/covers/';
+  const four = { 'c1.png': png(1200, 630), 'c1-dark.png': png(1200, 630) };
+  Season.EXTRA.forEach(s => { four['c1-' + s + '.png'] = png(1200, 630); four['c1-' + s + '-dark.png'] = png(1200, 630); });
+  const at = (date, covers, o) => makeEnv({ json: { 'publication_1_ru.json': tile(), 'publication_2_ru.json': tile({ cover: 'c2.png', html: 'a-two.html', headline: 'Вторая' }) },
+    html: { 'a-one.html': BODY, 'a-two.html': BODY }, covers: Object.assign({ 'c2.png': png(1200, 630) }, covers), date });
+  const ogOf = h => (h.match(/property="og:image" content="([^"]*)"/) || [])[1] || '';
+  const exp = { '2027-01-10': 'c1', '2027-04-10': 'c1-spring', '2027-07-10': 'c1-summer', '2027-10-10': 'c1-autumn' };
+  Object.keys(exp).forEach(d => {
+    const r = at(d, four), a = r.read('a-one.html'), list = r.read('index.html'), e = exp[d];
+    check('сезон ' + d + ': обложка статьи, светлая и тёмная', a.includes('<img class="pub-img-light" src="' + P + e + '.png"') && a.includes('<img class="pub-img-dark" src="' + P + e + '-dark.png"'), a.slice(a.indexOf('pub-cover'), a.indexOf('pub-cover') + 400));
+    check('сезон ' + d + ': og:image и разметка статьи', ogOf(a).endsWith(P + e + '.png') && a.includes('"ImageObject","url":"' + ogOf(a) + '"'), ogOf(a));
+    check('сезон ' + d + ': плитка в списке', list.includes('<img class="pub-img-light" src="' + P + e + '.png"'));
+    check('сезон ' + d + ': без ошибок и предупреждений о сезонах', r.errors.length === 0 && !r.warnings.some(w => /сезон/.test(w.msg)), JSON.stringify(r.errors.concat(r.warnings)));
+  });
+  const w = at('2027-01-10', four), wa = w.read('a-one.html');
+  const ds = (wa.match(/class="pub-img-light" src="[^"]*" data-seasons="([^"]*)"/) || [])[1] || '';
+  const dsObj = (() => { try { return JSON.parse(ds.replace(/&quot;/g, '"').replace(/&amp;/g, '&')); } catch (e) { return null; } })();
+  check('data-seasons: адреса всех четырёх сезонов', dsObj && dsObj.winter === P + 'c1.png' && dsObj.spring === P + 'c1-spring.png' && dsObj.summer === P + 'c1-summer.png' && dsObj.autumn === P + 'c1-autumn.png', ds);
+  check('data-seasons: у тёмной — тёмные', wa.includes('data-seasons="{&quot;winter&quot;:&quot;' + P + 'c1-dark.png&quot;'));
+  check('скрипт сезонов: на странице статьи и списка — один раз', wa.split('/js/season-cover.js').length === 2 && w.read('index.html').split('/js/season-cover.js').length === 2);
+  check('без сезонных обложек: ни data-seasons, ни скрипта', !w.read('a-two.html').includes('data-seasons') && !w.read('a-two.html').includes('season-cover.js'));
+  check('без сезонных обложек: обложка как прежде', w.read('a-two.html').includes('<figure class="pub-cover"><img src="' + P + 'c2.png" alt="Вторая" width="1200" height="630"></figure>'));
+
+  // Только часть сезонов: остальные — основная
+  const part = { 'c1.png': png(1200, 630), 'c1-summer.png': png(1200, 630) };
+  const ps = at('2027-04-10', part), pa = ps.read('a-one.html');
+  check('часть сезонов: весной — основная, в data-seasons только зима и лето', pa.includes('<figure class="pub-cover"><img src="' + P + 'c1.png" data-seasons="{&quot;winter&quot;:&quot;' + P + 'c1.png&quot;,&quot;summer&quot;:&quot;' + P + 'c1-summer.png&quot;}"') && ps.errors.length === 0);
+  check('часть сезонов: летом — летняя (без тёмной темы — одна картинка)', at('2027-07-10', part).read('a-one.html').includes('<figure class="pub-cover"><img src="' + P + 'c1-summer.png"'));
+
+  // Неполные и битые сезонные файлы
+  const warnsOf = r => r.warnings.filter(x => /сезон/.test(x.msg)).map(x => x.msg).join(' | ');
+  const noDark = Object.assign({}, four); delete noDark['c1-autumn-dark.png'];
+  const nd = at('2027-10-10', noDark);
+  check('нет тёмной пары: предупреждение, осенью — основная', /осень.*нет тёмной версии/.test(warnsOf(nd)) && nd.read('a-one.html').includes('pub-img-light" src="' + P + 'c1.png"') && !nd.read('a-one.html').includes('c1-autumn'), warnsOf(nd));
+  const big = Object.assign({}, four, { 'c1-spring.png': png(1300, 630) });
+  const bg = at('2027-04-10', big);
+  check('сезон другого размера: предупреждение, весной — основная', /весна.*1300×630 не совпадает/.test(warnsOf(bg)) && bg.read('a-one.html').includes('pub-img-light" src="' + P + 'c1.png"'), warnsOf(bg));
+  const broken = Object.assign({}, four, { 'c1-summer-dark.png': Buffer.from('не картинка') });
+  const bk = at('2027-07-10', broken);
+  check('битая сезонная: предупреждение, летом — основная, публикация есть', /лето.*не является картинкой/.test(warnsOf(bk)) && bk.has('a-one.html') && bk.errors.length === 0 && !bk.read('a-one.html').includes('c1-summer'), warnsOf(bk));
+  const lone = at('2027-04-10', { 'c1.png': png(1200, 630), 'c1-spring-dark.png': png(1200, 630) });
+  check('тёмная сезонная без светлой: предупреждение, не показывается', /без светлой/.test(warnsOf(lone)) && !lone.read('a-one.html').includes('spring'), warnsOf(lone));
+  const lightOnly = at('2027-04-10', { 'c1.png': png(1200, 630), 'c1-spring.png': png(1200, 630), 'c1-spring-dark.png': png(1200, 630) });
+  check('у основной нет тёмной: сезонная тёмная — предупреждение, весной одна светлая', /во всех темах — светлая/.test(warnsOf(lightOnly)) && lightOnly.read('a-one.html').includes('<figure class="pub-cover"><img src="' + P + 'c1-spring.png"'), warnsOf(lightOnly));
+
+  // Плитка этой публикации внутри другой статьи — тоже сезонная, со скриптом
+  const ins = makeEnv({ json: { 'publication_1_ru.json': tile(), 'publication_2_ru.json': tile({ cover: 'c2.png', html: 'a-two.html', headline: 'Вторая' }) },
+    html: { 'a-one.html': BODY, 'a-two.html': BODY + '<div data-widget="publication" data-publication="a-one.html"></div>' }, covers: Object.assign({ 'c2.png': png(1200, 630) }, four), date: '2027-07-10' });
+  const ia = ins.read('a-two.html');
+  check('плитка в другой статье: летняя обложка и скрипт', ins.errors.length === 0 && ia.includes('<a class="pub-tile" href="/publications/a-one.html"><span class="pub-tile-cover"><img class="pub-img-light" src="' + P + 'c1-summer.png"') && ia.includes('/js/season-cover.js'), JSON.stringify(ins.errors));
+
+  // Даты статьи: изменение сезонной обложки — изменение статьи
+  const rg = makeEnv({ json: { 'publication_1_ru.json': tile() }, html: { 'a-one.html': BODY }, covers: { 'c1.png': png(1200, 630) }, date: '2027-01-10',
+    before: pubDir => {
+      const site = path.dirname(pubDir);
+      gitAt(site, SEC(D1), true);
+      fs.writeFileSync(path.join(pubDir, 'covers/c1-spring.png'), png(1200, 630));
+      gitAt(site, SEC(D2));
+    } });
+  check('git: новая сезонная обложка обновляет дату изменения статьи', lastmodOf(rg.sitemap, 'https://indapanno.github.io/publications/a-one.html') === ISO(D2), rg.sitemap);
 }
 
 console.log('Пройдено: ' + passed + ', провалено: ' + failed);

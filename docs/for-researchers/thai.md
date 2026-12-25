@@ -40,6 +40,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── pagination.js         # การแบ่งหน้าของทุกรายการ (สคริปต์สร้างหน้าและ «ความคืบหน้าของฉัน»): แถวเดียว «…» หน้าต่าง 7 / 5 ตำแหน่ง
 │   ├── lang.js               # ภาษาของหน้า (`<html lang>` → `TermsLang.get()`) ลิงก์สลับภาษา `#lang-switch` และคีย์ `terms-lang`
 │   ├── theme.js              # ตัวสลับธีม: ปุ่ม `#theme-switch` คีย์ `terms-theme` ใน localStorage
+│   ├── season-cover.js       # ภาพปกตามฤดูกาล: เปลี่ยนภาพปกตามเดือนบนอุปกรณ์ของผู้อ่าน (แอตทริบิวต์ data-seasons)
 │   ├── publication-widgets.js # บทความ: popover ที่ลิงก์ไปคำศัพท์ และการจำเครื่องหมายของเช็กลิสต์ (localStorage `terms-pub-check:…`)
 │   ├── gallery.js            # แกลเลอรีของหน้า «เกี่ยวกับพระอินทปัญโญ» และตัวเสริม «แกลเลอรี»: หน้าต่างดูภาพ (<dialog> ลูกศร การปัด ขยายภาพแบบเดียวกับ «รูปภาพ»)
 │   ├── figure-zoom.js        # ตัวเสริม «รูปภาพ»: ขยายภาพในหน้าต่างดู (แว่นขยาย ดับเบิลคลิก ถ่างนิ้ว แผนที่ย่อ)
@@ -86,7 +87,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 │   ├── bundles_ru_2.html, bundles_thai.html, …
 │   └── bundle_<N>_<ru|thai>[_P].html
 ├── publications/               # «บทความ» (ดูหัวข้อด้านล่าง)
-│   ├── covers/                 # ภาพปกและรูปประกอบบทความ (jpg, jpeg, png) แก้ด้วยมือ บอทไม่แตะต้อง
+│   ├── covers/                 # ภาพปกและรูปประกอบบทความ (jpg, jpeg, png) แก้ด้วยมือ บอทไม่แตะต้อง ภาพปกตามฤดูกาล «ชื่อ-spring.*» «ชื่อ-summer.*» «ชื่อ-autumn.*» (และ «-dark» ของแต่ละภาพ)
 │   ├── gallery/                # ภาพของแกลเลอรีในบทความ (jpg, jpeg, png ไม่เกิน 1 MB) ใส่ด้วยมือ
 │   │   └── thumbs/             # สร้างอัตโนมัติ: ภาพย่อกว้าง 600 px และบันทึก .sources.json (บอท commit)
 │   ├── apps/<ชื่อ>/            # แอปของตัวเสริม «แอป»: app.json, app.js, app.css, data_<ภาษา>.json, check.js ใส่ด้วยมือ ห้ามมีไฟล์ .md
@@ -143,6 +144,7 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
 ├── scripts/test-terms.js      # ชุดทดสอบ build-terms.js: smoke test ของการ build, JSON-LD, og:image, check-sources, git-dates.js และ lastmod ใน git repo ชั่วคราว (รันใน workflow ก่อน build)
 ├── scripts/check-sources.js   # ตรวจรูปแบบ sources[].location — แจ้งเตือนเท่านั้น (รันใน workflow ก่อน build)
 ├── scripts/git-dates.js       # วันที่ของไฟล์ต้นฉบับจากประวัติ git: <lastmod> ใน sitemap และวันที่ของบทความ (Article)
+├── scripts/season-covers.js   # ภาพปกตามฤดูกาล: เดือนของแต่ละฤดู ฤดูตอน build ตามเวลามอสโก ชื่อไฟล์ ภาพพร้อม data-seasons (build บทความและ «มีอะไรใหม่»)
 ├── scripts/indexnow.js        # ส่ง URL ใหม่และที่เปลี่ยนไปยัง IndexNow อัตโนมัติ (ทุกการ build หลัง commit ของบอต)
 ├── scripts/test-indexnow.js   # ชุดทดสอบ indexnow.js
 ├── scripts/build-news.js      # «มีอะไรใหม่»: สรุป หน้า new/ และ sitemap_news.xml
@@ -153,8 +155,8 @@ indapanno.github.io/                  # root ของ repository = root ขอ�
     ├── build-terms.yml        # trigger: push เข้า json/**, _src/templates/**, render-term.js, thai-numerals.js, build-terms.js, site-config.js, git-dates.js หรือสั่งด้วยมือ (Actions → Build terms → Run workflow)
     ├── build-bundles.yml      # trigger: push เข้า _src/bundle/**, build-bundles.js, site-config.js, git-dates.js และหลัง build คำศัพท์
     ├── remind.yml             # การเตือนของแบบฝึกทุกชั่วโมง: ตัวตั้งเวลา cron-job.org (:05) + ตารางเวลาสำรองของ GitHub (:35) สั่งด้วยมือได้ (mode, hour)
-    ├── news.yml               # 19:00 ตามเวลามอสโก (ru) และกรุงเทพฯ (thai): ตัวตั้งเวลา cron-job.org + ตารางเวลาสำรองของ GitHub (สรุป + แจ้งเตือน) สั่งด้วยมือได้; push เข้า _src/news/template/**, build-news.js, test-news.js, site-config.js — build เฉพาะหน้า
-    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js, git-dates.js หลัง build คำศัพท์ หรือสั่งด้วยมือ
+    ├── news.yml               # 19:00 ตามเวลามอสโก (ru) และกรุงเทพฯ (thai): ตัวตั้งเวลา cron-job.org + ตารางเวลาสำรองของ GitHub (สรุป + แจ้งเตือน) สั่งด้วยมือได้; push เข้า _src/news/template/**, build-news.js, test-news.js, site-config.js, season-covers.js — build เฉพาะหน้า
+    └── build-publications.yml # trigger: push เข้า _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, js/publication-widgets.js, js/app-launcher.js, css/app-launcher.css, build-publications.js, test-publications.js, test-widgets.js, site-config.js, git-dates.js, season-covers.js, js/season-cover.js ตามตารางเวลา 1 ธันวาคม 1 เมษายน 1 มิถุนายน และ 1 กันยายน เวลา 00:05 ตามเวลามอสโก (เปลี่ยนภาพปกตามฤดูกาล) หลัง build คำศัพท์ หรือสั่งด้วยมือ
 ```
 
 ที่อยู่เดิมของโปรเจกต์คือ `https://indapanno.github.io/buddhism/share/terms/…` (repository `buddhism`)
@@ -399,7 +401,8 @@ Node) ผ่านการเทียบผลกับ library อ้าง�
 
 `cover` คือชื่อไฟล์ใน `publications/covers/` และ `html` คือชื่อไฟล์ใน `_src/publications/html/` (ชื่อเท่านั้น ไม่มีโฟลเดอร์)
 ธีมมืด: วางไฟล์ `ชื่อ-dark.jpg` ขนาดเท่ากันไว้ข้างภาพปก — ส่วนหัวบทความ ไทล์ในรายการ ไทล์ลิงก์ และ «มีอะไรใหม่» จะมีภาพสองภาพ เห็นภาพเดียวตามธีมของเว็บ (พิมพ์ — ภาพสว่าง) ภาพตัวอย่างโซเชียล (og:image) และ PDF ใช้ภาพปกหลัก ไฟล์ธีมมืดเสียหรือขนาดไม่ตรง — คำเตือน แสดงภาพสว่าง
-ชื่อบทความใช้ได้เฉพาะตัวอักษรละตินพิมพ์เล็ก ตัวเลข และขีดกลาง ลงท้ายด้วย `.html`
+
+ภาพปกตามฤดูกาล (ตั้งแต่เวอร์ชันเว็บไซต์ 1.12.0): วางไฟล์ `ชื่อ-spring.jpg` `ชื่อ-summer.jpg` `ชื่อ-autumn.jpg` ขนาดเท่ากันไว้ข้างภาพปกได้ (ถ้ามีภาพธีมมืด ต้องมี `ชื่อ-spring-dark.jpg` ฯลฯ ด้วย) — JSON ไม่เปลี่ยน ภาพปกหลักคือภาพฤดูหนาวและเป็นภาพสำรอง: ฤดูที่ไม่มีไฟล์ของตนจะแสดงภาพหลัก เดือนของแต่ละฤดูตามอากาศของภาคกลางของรัสเซีย: ฤดูหนาว — ธันวาคม–มีนาคม ฤดูใบไม้ผลิ — เมษายน–พฤษภาคม ฤดูร้อน — มิถุนายน–สิงหาคม ฤดูใบไม้ร่วง — กันยายน–พฤศจิกายน build ใส่ภาพปกของฤดูตามเวลามอสโก — ในส่วนหัวบทความ ไทล์ในรายการ ไทล์ลิงก์ «มีอะไรใหม่» ภาพตัวอย่างโซเชียล (og:image) และ structured data ของบทความ ภาพมีแอตทริบิวต์ `data-seasons` ที่มีที่อยู่ของทุกฤดู และ `js/season-cover.js` (โหลดเฉพาะหน้าที่มีภาพปกแบบนี้) เปลี่ยนภาพปกตามเดือนบนอุปกรณ์ของผู้อ่าน ถ้าฤดูไม่ตรงกัน เพื่อให้หน้าและภาพตัวอย่างเปลี่ยนตรงเวลา `build-publications.yml` build บทความใหม่ตามตารางเวลา: 1 ธันวาคม 1 เมษายน 1 มิถุนายน 1 กันยายน เวลา 00:05 ตามเวลามอสโก ส่วน «มีอะไรใหม่» build ใหม่ทุกวัน กำหนดวันที่ build เพื่อทดสอบได้ด้วยตัวแปร `PUB_DATE=YYYY-MM-DD` ไฟล์ฤดูกาลเสีย ขนาดไม่ตรง หรือไม่มีคู่ธีมมืด (เมื่อภาพหลักมี) — คำเตือน และฤดูนั้นแสดงภาพหลัก การเปลี่ยนภาพปกตามฤดูกาลถือเป็นการแก้ไขบทความ (วันที่แก้ไขเปลี่ยน) ตอนนี้มีภาพปกตามฤดูกาลที่บทความ «Как выучить наизусть…»ชื่อบทความใช้ได้เฉพาะตัวอักษรละตินพิมพ์เล็ก ตัวเลข และขีดกลาง ลงท้ายด้วย `.html`
 และต้องไม่ซ้ำกันข้ามทุกภาษา ชื่อ `publications_ru…` และ `publications_thai…` (หน้ารายการ)
 ถูกจองไว้โดยอัตโนมัติ เพราะชื่อบทความห้ามมีขีดล่าง
 
@@ -554,7 +557,7 @@ workflow จะแสดงสถานะสีแดงในตอนท้�
 มาก และไฟล์ใน `_src/publications/html/` ที่ไม่มี JSON (ไม่ถูกเผยแพร่)
 
 **การ build** `build-publications.yml` ทำงานเมื่อ push เข้า `_src/publications/**`, `publications/covers/**`, `publications/gallery/**`, `publications/apps/**`, `css/publications.css`,
-`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css` และสคริปต์ `build-publications.js`, `test-publications.js`, `test-widgets.js`, `site-config.js` หลัง build คำศัพท์สำเร็จทุกครั้ง
+`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css` และสคริปต์ `build-publications.js`, `test-publications.js`, `test-widgets.js`, `site-config.js`, `season-covers.js` ตามตารางเวลาเมื่อเริ่มแต่ละฤดู (1 ธันวาคม 1 เมษายน 1 มิถุนายน 1 กันยายน 00:05 ตามเวลามอสโก — เปลี่ยนภาพปกตามฤดูกาล) หลัง build คำศัพท์สำเร็จทุกครั้ง
 (`workflow_run` เพื่อตรวจลิงก์คำศัพท์ซ้ำ) และสั่งด้วยมือได้ เริ่มจากรันชุดทดสอบ (`test-publications.js` และ `test-widgets.js`) แล้ว
 `build-publications.js` สร้าง `publications/*.html` ใหม่ทั้งหมด (หน้าที่ล้าสมัยจะหายไปเอง `covers/` ภาพใน `gallery/` และ `apps/` ไม่ถูกแตะต้อง)
 และภาพย่อของแกลเลอรีใน `publications/gallery/thumbs/` (ถ้า image ไม่มี ImageMagick workflow จะติดตั้งให้) แล้วบอทจะ commit

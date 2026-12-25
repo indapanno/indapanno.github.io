@@ -21,6 +21,7 @@ on:
       - '.github/scripts/build-news.js'
       - '.github/scripts/test-news.js'
       - '.github/scripts/site-config.js'
+      - '.github/scripts/season-covers.js'
   # Ручной запуск (Actions → News → Run workflow)
   workflow_dispatch:
     inputs:

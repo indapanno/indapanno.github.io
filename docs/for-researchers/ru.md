@@ -42,6 +42,7 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── pagination.js         # пагинация всех списков (сборщики и «Мой прогресс»): одна строка, «…», окна 7 / 5 мест
 │   ├── lang.js               # язык страницы (`<html lang>` → `TermsLang.get()`), ссылки-переключатель `#lang-switch`, запись `terms-lang`
 │   ├── theme.js              # переключатель темы: кнопки `#theme-switch`, ключ `terms-theme` в localStorage
+│   ├── season-cover.js       # сезонные обложки публикаций: меняет обложку по месяцу на устройстве читателя (атрибут data-seasons)
 │   ├── publication-widgets.js # публикации: поповер у ссылок на термины, память отметок чек-листов (localStorage `terms-pub-check:…`)
 │   ├── gallery.js            # галерея «О монахе» и обогатителя «Галерея» (2.0): окно просмотра фото (<dialog>, стрелки, свайп, увеличение как у «Рисунка»); у фото с тёмной версией (data-dark) — фото своей темы
 │   ├── figure-zoom.js        # обогатитель «Рисунок»: увеличение в окне просмотра (лупа, двойной щелчок, щипок, мини-карта)
@@ -93,7 +94,7 @@ indapanno.github.io/                  # корень репозитория = к
 │   ├── bundles_ru_2.html, bundles_thai.html, …
 │   └── bundle_<N>_<ru|thai>[_P].html
 ├── publications/               # «Публикации» (см. раздел ниже)
-│   ├── covers/                 # обложки и рисунки статей (jpg, jpeg, png), вручную, бот их не трогает; тёмные версии «имя-dark.*», крупные «имя-2x.*»
+│   ├── covers/                 # обложки и рисунки статей (jpg, jpeg, png), вручную, бот их не трогает; тёмные версии «имя-dark.*», крупные «имя-2x.*»; сезонные «имя-spring.*», «имя-summer.*», «имя-autumn.*» (и их «-dark»)
 │   ├── gallery/                # фото галерей статей (jpg, jpeg, png, до 1 МБ), вручную; тёмные версии «имя-dark.*»
 │   │   └── thumbs/             # ГЕНЕРИРУЕТСЯ: превью 600 px и учёт .sources.json (бот коммитит)
 │   ├── apps/<имя>/             # приложения для обогатителя «Приложение»: app.json, app.js, app.css, data_<язык>.json, check.js; вручную, без .md
@@ -147,6 +148,7 @@ indapanno.github.io/                  # корень репозитория = к
 ├── scripts/test-terms.js      # автотесты build-terms.js: smoke-проверки сборки, JSON-LD, og:image, check-sources, git-dates.js и lastmod во временных git-репозиториях (в workflow перед сборкой)
 ├── scripts/check-sources.js   # проверка формата sources[].location — только предупреждения (в workflow перед сборкой)
 ├── scripts/git-dates.js       # даты исходников по истории git: <lastmod> в картах сайта, даты статей (Article)
+├── scripts/season-covers.js   # сезонные обложки: месяцы сезонов, сезон сборки по Москве, имена файлов, картинки с data-seasons (сборки публикаций и «Что нового»)
 ├── scripts/indexnow.js        # автоотправка новых и изменённых адресов в IndexNow (в каждой сборке после коммита бота)
 ├── scripts/test-indexnow.js   # автотесты indexnow.js
 ├── scripts/build-news.js      # «Что нового»: сводки, страницы new/, sitemap_news.xml
@@ -157,8 +159,8 @@ indapanno.github.io/                  # корень репозитория = к
     ├── build-terms.yml        # триггер: push в json/**, _src/templates/**, render-term.js, pagination.js, thai-numerals.js, build-terms.js, test-terms.js, check-sources.js, site-config.js, git-dates.js или ручной запуск (Actions → Build terms → Run workflow)
     ├── build-bundles.yml      # триггер: push в _src/bundle/**, pagination.js, build-bundles.js, site-config.js, git-dates.js; после сборки терминов и публикаций
     ├── remind.yml             # напоминания тренажёра раз в час: таймер cron-job.org (:05) + запасное расписание GitHub (:35), ручной запуск (mode, hour)
-    ├── news.yml               # 19:00 по Москве (ru) и Бангкоку (thai): таймер cron-job.org + запасное расписание GitHub (сводка + пуши), ручной запуск; push в _src/news/template/**, pagination.js, build-news.js, test-news.js, site-config.js — только страницы
-    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, css/app-launcher.css, js/publication-widgets.js, js/app-launcher.js, pagination.js, build-publications.js, test-publications.js, test-widgets.js, test-trainer.js, site-config.js, git-dates.js; после сборки терминов или вручную
+    ├── news.yml               # 19:00 по Москве (ru) и Бангкоку (thai): таймер cron-job.org + запасное расписание GitHub (сводка + пуши), ручной запуск; push в _src/news/template/**, pagination.js, build-news.js, test-news.js, site-config.js, season-covers.js — только страницы
+    └── build-publications.yml # триггер: push в _src/publications/**, publications/covers/**, publications/gallery/**, publications/apps/**, publications/trainer-sets/**, css/publications.css, css/app-launcher.css, js/publication-widgets.js, js/app-launcher.js, pagination.js, build-publications.js, test-publications.js, test-widgets.js, test-trainer.js, site-config.js, git-dates.js, season-covers.js, js/season-cover.js; по расписанию 1 декабря, 1 апреля, 1 июня и 1 сентября в 00:05 по Москве (смена сезонных обложек); после сборки терминов или вручную
 ```
 
 Прежний адрес проекта — `https://indapanno.github.io/buddhism/share/terms/…` (репозиторий
@@ -420,7 +422,8 @@ draft-07 (без сторонних библиотек, доступна и в �
 
 `cover` — имя файла из `publications/covers/`, `html` — имя файла из `_src/publications/html/` (только имя, без папок).
 Тёмная тема: рядом с обложкой можно положить `имя-dark.jpg` того же размера — в шапке статьи, в плитках списка, в плитках-ссылках и в «Что нового» сборка ставит обе картинки, видна одна по теме сайта (при печати — светлая). Превью для соцсетей (og:image) и PDF — основная обложка. Тёмная версия битая или другого размера — предупреждение, показана светлая.
-Имя статьи: строчные латинские буквы, цифры и дефис, оканчивается на `.html`;
+
+Сезонные обложки (с версии сайта 1.12.0): рядом с обложкой можно положить `имя-spring.jpg`, `имя-summer.jpg`, `имя-autumn.jpg` того же размера (а при тёмной версии — и `имя-spring-dark.jpg` и т. д.) — JSON не меняется. Основная обложка — зимняя и запасная: сезон без своего файла показывает её. Месяцы — по погоде средней полосы России: зима — декабрь–март, весна — апрель–май, лето — июнь–август, осень — сентябрь–ноябрь. Сборка ставит обложку сезона по Москве — в шапке статьи, в плитках списка, в плитках-ссылках и в «Что нового», в превью для соцсетей (og:image) и в разметке статьи; у картинок — атрибут `data-seasons` с адресами всех сезонов, а `js/season-cover.js` (подключается только на страницах с такими обложками) меняет обложку по месяцу на устройстве читателя, если сезон у него другой. Чтобы страницы и превью сменились вовремя, `build-publications.yml` пересобирает публикации по расписанию: 1 декабря, 1 апреля, 1 июня, 1 сентября в 00:05 по Москве; «Что нового» пересобирается ежедневно. Дату сборки для проверки задаёт переменная `PUB_DATE=ГГГГ-ММ-ДД`. Сезонный файл битый, другого размера или без тёмной пары (когда у основной она есть) — предупреждение, в этот сезон показывается основная. Изменение сезонной обложки меняет дату изменения статьи. Сейчас сезонные обложки у публикации «Как выучить наизусть…».Имя статьи: строчные латинские буквы, цифры и дефис, оканчивается на `.html`;
 уникально среди всех языков. Из-за подчёркивания имена `publications_ru…` и
 `publications_thai…` (страницы списков) заняты автоматически; имя `index.html` зарезервировано (ошибка 15).
 
@@ -588,7 +591,7 @@ draft-07 (без сторонних библиотек, доступна и в �
 пропорция заметно не 1,91:1; файл в `_src/publications/html/` без JSON (не публикуется).
 
 **Сборка.** `build-publications.yml` запускается: при push в `_src/publications/**`, `publications/covers/**`, `publications/gallery/**`, `publications/apps/**`, `publications/trainer-sets/**`, `css/publications.css`,
-`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css`, `js/pagination.js` и в скрипты `build-publications.js`, `test-publications.js`, `test-widgets.js`, `test-trainer.js` и `site-config.js`; после каждой успешной
+`js/publication-widgets.js`, `js/app-launcher.js`, `css/app-launcher.css`, `js/pagination.js` и в скрипты `build-publications.js`, `test-publications.js`, `test-widgets.js`, `test-trainer.js`, `site-config.js` и `season-covers.js`; по расписанию в начале каждого сезона (1 декабря, 1 апреля, 1 июня, 1 сентября, 00:05 по Москве — смена сезонных обложек); после каждой успешной
 сборки терминов (`workflow_run`: ссылки на термины перепроверяются); вручную. Сначала
 автотесты (`test-publications.js`, `test-widgets.js`, `test-trainer.js`) и проверка версии в подвалах (`test-version.js`), затем `build-publications.js` целиком пересобирает `publications/*.html`
 (устаревшие страницы исчезают, `covers/`, фото `gallery/` и `apps/` не трогаются) и превью галерей

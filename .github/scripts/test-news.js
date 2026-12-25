@@ -237,6 +237,29 @@ const FULL_RU = {
   check('сводка: обложка с тёмной версией — пара картинок', h.includes('<img class="pub-img-light" src="/publications/covers/c2.png"') && h.includes('<img class="pub-img-dark" src="/publications/covers/c2-dark.png"'));
 }
 
+// 8в. Сезонные обложки (season-covers.js): по файлам на диске, сезон сборки по Москве (PUB_DATE)
+{
+  const FD = JSON.parse(JSON.stringify(FULL_RU));
+  FD.publications[0].coverDark = '/publications/covers/c2-dark.png';
+  const mk = (files, date) => {
+    const root = makeSite({ terms: { ru: ['t1'], thai: [] }, state: { ru: snap(['t1']) }, digests: { '2026-10-30_ru': FD } });
+    const cd = path.join(root, 'publications', 'covers');
+    fs.mkdirSync(cd, { recursive: true });
+    files.forEach(f => fs.writeFileSync(path.join(cd, f), 'x'));
+    const old = process.env.PUB_DATE;
+    process.env.PUB_DATE = date;
+    try { return run(root, 'ru', '2026-10-30'); } finally { if (old === undefined) delete process.env.PUB_DATE; else process.env.PUB_DATE = old; }
+  };
+  const all = ['c2.png', 'c2-dark.png', 'c2-spring.png', 'c2-spring-dark.png', 'c2-summer.png', 'c2-summer-dark.png', 'c2-autumn.png', 'c2-autumn-dark.png'];
+  const h = mk(all, '2027-07-10').read('new/2026-10-30_ru.html');
+  check('сводка: летом — летняя обложка, светлая и тёмная', h.includes('<img class="pub-img-light" src="/publications/covers/c2-summer.png" data-seasons="') && h.includes('<img class="pub-img-dark" src="/publications/covers/c2-summer-dark.png" data-seasons="'));
+  check('сводка: data-seasons и скрипт сезонов', h.includes('&quot;autumn&quot;:&quot;/publications/covers/c2-autumn.png&quot;') && count(h, '/js/season-cover.js') === 1);
+  const w = mk(all, '2027-01-10').read('new/2026-10-30_ru.html');
+  check('сводка: зимой — основная обложка', w.includes('<img class="pub-img-light" src="/publications/covers/c2.png" data-seasons="'));
+  const nd = mk(['c2.png', 'c2-dark.png', 'c2-summer.png'], '2027-07-10').read('new/2026-10-30_ru.html');
+  check('сводка: у лета нет тёмной пары — летом основная, без сезонов', nd.includes('<img class="pub-img-light" src="/publications/covers/c2.png" alt=""') && !nd.includes('season-cover.js'));
+}
+
 const MENU_RU = ['/', '/publications/', '/new/', '/bundle/', '/my/progress_ru.html', '/about/phra_ru.html', '/how/how-to-add-term_ru.html'];
 const MENU_TH = ['/nav/nav_thai.html', '/publications/publications_thai.html', '/new/news_thai.html', '/bundle/bundles_thai.html', '/my/progress_thai.html', '/about/phra_thai.html', '/how/how-to-add-term_thai.html'];
 const menuOf = h => { const m = h.match(/<ul id="nav-menu-list" class="nav-menu-list">([\s\S]*?)<\/ul>/); return m ? [...m[1].matchAll(/<a href="([^"]*)">/g)].map(x => x[1]) : []; };

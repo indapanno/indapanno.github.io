@@ -23,6 +23,14 @@ on:
       - '.github/scripts/test-player.js'
       - '.github/scripts/site-config.js'
       - '.github/scripts/git-dates.js'
+      - '.github/scripts/season-covers.js'
+      - 'js/season-cover.js'
+  # Смена сезонных обложек (season-covers.js): пересборка в первые минуты сезона по Москве —
+  # 1 декабря, 1 апреля, 1 июня, 1 сентября, 00:05 МСК (21:05 UTC накануне). Обложка сезона
+  # попадает в страницы и превью ссылок (og:image); браузер всё равно сверяет месяц на устройстве.
+  schedule:
+    - cron: '5 21 30 11 *'
+    - cron: '5 21 31 3,5,8 *'
   # После каждой сборки терминов: перепроверка ссылок на термины в статьях
   workflow_run:
     workflows: ['Build terms']

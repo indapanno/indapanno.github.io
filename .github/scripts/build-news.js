@@ -12,6 +12,7 @@ const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const cfg = require('./site-config.js');
+const Season = require('./season-covers.js');
 const { escapeHtml, capitalize } = require(path.join(REPO_ROOT, 'js/render-term.js'));
 const { toThaiNumerals } = require(path.join(REPO_ROOT, 'js/thai-numerals.js'));
 const Pagination = require(path.join(REPO_ROOT, 'js/pagination.js'));
@@ -262,6 +263,21 @@ function laterCount(root, id, lang) {
 
 const LEARNED_LABEL = { ru: 'Не изучен', thai: 'ยังไม่ได้เรียน' };
 
+// Обложка в плитке сводки. Сезонные версии (season-covers.js) — по файлам на диске:
+// обложка сезона сборки по Москве, у картинок data-seasons для js/season-cover.js
+function newsCover(p, root) {
+  const attrs = ' alt="" loading="lazy" width="1200" height="630"';
+  const base = cfg.coverPath('');
+  const own = u => typeof u === 'string' && u.startsWith(base) && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(u.slice(base.length));
+  if (root && own(p.cover) && (!p.coverDark || own(p.coverDark))) {
+    const set = Season.variants(path.join(root, 'publications', 'covers'), p.cover.slice(base.length), p.coverDark ? p.coverDark.slice(base.length) : null);
+    return Season.imgs(set, Season.seasonAt(), attrs, cfg.coverPath);
+  }
+  return p.coverDark
+    ? '<img class="pub-img-light" src="' + escapeHtml(p.cover) + '"' + attrs + '><img class="pub-img-dark" src="' + escapeHtml(p.coverDark) + '"' + attrs + '>'
+    : '<img src="' + escapeHtml(p.cover) + '"' + attrs + '>';
+}
+
 function digestPage(lang, d, layout, root) {
   const st = S[lang];
   const date = formatDate(d.date, lang);
@@ -270,9 +286,7 @@ function digestPage(lang, d, layout, root) {
   if (d.publications.length) {
     blocks.push('<section class="news-block"><h2>' + st.blocks.publications + '</h2><ul class="pub-list">'
       + d.publications.map(p => '<li><a class="pub-tile" href="' + escapeHtml(p.url) + '">'
-        + '<span class="pub-tile-cover">' + (p.coverDark
-          ? '<img class="pub-img-light" src="' + escapeHtml(p.cover) + '" alt="" loading="lazy" width="1200" height="630"><img class="pub-img-dark" src="' + escapeHtml(p.coverDark) + '" alt="" loading="lazy" width="1200" height="630">'
-          : '<img src="' + escapeHtml(p.cover) + '" alt="" loading="lazy" width="1200" height="630">') + '</span>'
+        + '<span class="pub-tile-cover">' + newsCover(p, root) + '</span>'
         + '<span class="pub-tile-body"><span class="pub-tile-title">' + escapeHtml(p.headline) + '</span>'
         + '<span class="pub-tile-lead">' + escapeHtml(p.lead) + '</span>'
         + '<span class="pub-tile-more">' + st.more + '</span></span></a></li>').join('') + '</ul></section>');
@@ -298,7 +312,7 @@ function digestPage(lang, d, layout, root) {
           + '<button type="button" class="learned-btn" data-learned-id="' + escapeHtml(t.id) + '">' + LEARNED_LABEL[lang] + '</button></li>';
       }).join('') + '</ul></section>');
   }
-  const main = crumbs(lang, [{ text: st.title, href: cfg.news.path(lang, 1) }, { text: date }]) + blocks.join('\n  ');
+  const main = Season.withScript(crumbs(lang, [{ text: st.title, href: cfg.news.path(lang, 1) }, { text: date }]) + blocks.join('\n  '));
   const url = cfg.newsDigestUrl(d.date, lang);
   const head = metaTags(lang, { robots: 'noindex, follow', url, title: h1, desc: st.digestDesc(date, summaryLine(d, lang)) });
   return { file: cfg.newsDigestName(d.date, lang), html: cfg.withLangSwitch(fill(layout, { title: escapeHtml(h1), head, h1: escapeHtml(h1), main }), cfg.newsDigestPath(d.date, lang), lang) };
