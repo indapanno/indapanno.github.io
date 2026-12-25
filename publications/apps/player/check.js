@@ -6,6 +6,8 @@ const str = v => typeof v === 'string' && v.trim() !== '';
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Путь аудио — тот же шаблон, что у ctx.asset в js/app-launcher.js
 const ASSET_RE = /^(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
+const EXT_RE = /^records\/[a-z0-9_-]+\.json$/;
+const MAX_PHRASES = 10000;
 
 // Подписи интерфейса: путь → что должно быть в строке
 const UI = {
@@ -73,12 +75,32 @@ function checkPrayer(p, lang, where) {
       if (!f || !str(f.k) || !str(f.v) || f.k.length > 60 || f.v.length > 300) out.push(at + ': prayer.' + k + '[' + i + '] — {k: до 60 знаков, v: до 300}');
     });
   });
-  if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > 1000) {
-    out.push(at + ': phrases — от 1 до 1000 предложений');
-    return out;
+  // Длинная встроенная запись (например, Патимоккха) — предложения в отдельном файле приложения:
+  // в данных только phrases_file (records/<имя>.json) и phrases_count; сам файл проверяет checkPhrases (тесты и плеер)
+  const ext = !Array.isArray(p.phrases) && p.phrases_file !== undefined;
+  let n;
+  if (ext) {
+    if (!str(p.phrases_file) || !EXT_RE.test(p.phrases_file)) out.push(at + ': phrases_file — путь вида records/<запись>_<язык>.json');
+    if (!Number.isInteger(p.phrases_count) || p.phrases_count < 1 || p.phrases_count > MAX_PHRASES) { out.push(at + ': phrases_count — от 1 до ' + MAX_PHRASES); return out; }
+    n = p.phrases_count;
+  } else {
+    if (!Array.isArray(p.phrases) || p.phrases.length < 1 || p.phrases.length > MAX_PHRASES) {
+      out.push(at + ': phrases — от 1 до ' + MAX_PHRASES + ' предложений');
+      return out;
+    }
+    n = p.phrases.length;
+    out.push(...checkPhrases(p.phrases, at));
   }
+  checkSections(p, lang, n, at, out);
+  return out;
+}
+
+// Предложения записи: id подряд с 1, путь звука, тексты — строка или null
+function checkPhrases(list, at) {
+  const out = [];
+  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_PHRASES) return [at + ': phrases — от 1 до ' + MAX_PHRASES + ' предложений'];
   const ids = new Set();
-  p.phrases.forEach((f, i) => {
+  list.forEach((f, i) => {
     const w = at + ', предложение ' + (i + 1);
     if (!f || typeof f !== 'object') { out.push(w + ': не объект'); return; }
     if (f.id !== i + 1) out.push(w + ': id должен быть ' + (i + 1));
@@ -89,6 +111,10 @@ function checkPrayer(p, lang, where) {
       if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
     });
   });
+  return out;
+}
+
+function checkSections(p, lang, n, at, out) {
   // Разделы длинной записи: подряд от 1 до последнего предложения, у каждого — название на языке
   if (p.sections != null) {
     if (!Array.isArray(p.sections) || !p.sections.length) out.push(at + ': sections — непустой список или нет поля');
@@ -101,10 +127,9 @@ function checkPrayer(p, lang, where) {
         if (!str(lang === 'ru' ? x.title_ru : x.title_thai)) out.push(w + ': нет названия на языке');
         next = (Number.isInteger(x.to) ? x.to : next) + 1;
       });
-      if (next !== p.phrases.length + 1) out.push(at + ': sections должны покрывать все предложения');
+      if (next !== n + 1) out.push(at + ': sections должны покрывать все предложения');
     }
   }
-  return out;
 }
 
 function check(data, opts) {
@@ -148,3 +173,5 @@ function check(data, opts) {
 module.exports = check;
 module.exports.checkPrayer = checkPrayer;
 module.exports.ASSET_RE = ASSET_RE;
+module.exports.checkPhrases = checkPhrases;
+module.exports.MAX_PHRASES = MAX_PHRASES;

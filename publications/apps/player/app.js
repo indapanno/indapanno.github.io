@@ -37,8 +37,10 @@
     return out;
   }
   // Разделы записи в данных: [{ from, to, title_ru|title_thai }] подряд от 1 до n; иначе — без разделов
+  // Число предложений: у длинной записи до загрузки её файла — phrases_count
+  function nPhr(p) { return Array.isArray(p.phrases) ? p.phrases.length : (p.phrases_count | 0); }
   function sectionsOf(p, lang) {
-    var n = p.phrases.length, S = p.sections;
+    var n = nPhr(p), S = p.sections;
     if (!Array.isArray(S) || !S.length) return null;
     var key = lang === 'ru' ? 'title_ru' : 'title_thai', at = 1, out = [];
     for (var i = 0; i < S.length; i++) {
@@ -49,7 +51,7 @@
     }
     return at === n + 1 ? out : null;
   }
-  function unitsOf(p, lang) { return units(p.phrases.length, sectionsOf(p, lang)); }
+  function unitsOf(p, lang) { return units(nPhr(p), sectionsOf(p, lang)); }
   // «Уже знаю»: предложения from–to выучены, вместе со связками внутри участка
   function markKnown(prog, list, from, to, today) {
     list.forEach(function (u) {
@@ -411,7 +413,9 @@
         return Array.isArray(o) ? o.filter(function (x) { return x && typeof x.id === 'string' && OWN_ID_RE.test(x.id) && Array.isArray(x.phrases) && x.phrases.length; }) : [];
       }
       function saveOwnList(list) { return ctx.storage.set(K.own, list); }
-      function prayers() { return ctx.data.prayers.concat(ownList()); }
+      // Запись, чей файл предложений не загрузился, в этот раз не показываем
+      function builtIn() { return ctx.data.prayers.filter(function (p) { return Array.isArray(p.phrases) && p.phrases.length; }); }
+      function prayers() { return builtIn().concat(ownList()); }
       function isOwn(p) { return OWN_ID_RE.test(p.id); }
       function current() { var id = ctx.storage.get(K.cur); return prayerById(id) || prayers()[0]; }
       function prayerById(id) { for (var i = 0; i < prayers().length; i++) if (prayers()[i].id === id) return prayers()[i]; return null; }
@@ -2263,7 +2267,7 @@
             if (p.id === cur.id) b.appendChild(h('span', 'pl-lib-cur', ui.lib.current));
             return b;
           }
-          ctx.data.prayers.forEach(function (p) { body.appendChild(item(p)); });
+          builtIn().forEach(function (p) { body.appendChild(item(p)); });
           body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.lib.own));
           var own = ownList();
           own.forEach(function (p) {
@@ -2689,17 +2693,31 @@
         }).catch(function () { say(m, ui.set.err_file, true); });
       }
 
-      // Старт: незаконченный цикл — сразу к нему (на паузе), иначе «Сегодня»
-      (function () {
+      // Старт: сначала предложения длинных записей из их файлов (records/*.json), потом незаконченный цикл — сразу к нему (на паузе), иначе «Сегодня»
+      function loadRecords() {
+        var ext = ctx.data.prayers.filter(function (p) { return !Array.isArray(p.phrases) && p.phrases_file; });
+        if (!ext.length) return Promise.resolve();
+        app.appendChild(h('div', 'pl-loading pl-loading--start', '…'));
+        return Promise.all(ext.map(function (p) {
+          return ctx.asset(p.phrases_file).then(function (buf) {
+            var o = JSON.parse(new TextDecoder('utf-8').decode(buf));
+            if (o && Array.isArray(o.phrases) && o.phrases.length === p.phrases_count) p.phrases = o.phrases;
+          }).catch(function (err) { ctx.reportError(err); });
+        }));
+      }
+      var dead = false;
+      loadRecords().then(function () {
+        if (dead) return;
         var cy = cleanCycle(ctx.storage.get(K.cyc));
         var p = cy && prayerById(cy.pid);
         var u = p && unitById(p, cy.uid);
         if (p && u && stateOf(progOf(p), u.id) === 'cycle') screenCycle(p, u, cy, false);
         else { if (cy) ctx.storage.remove(K.cyc); screenToday(); }
-      })();
+      });
 
       return {
         unmount: function () {
+          dead = true;
           if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } }
           stopAudio();
           freeUrls();

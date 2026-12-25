@@ -42,6 +42,39 @@ const problems = checkData(data, { lang: 'ru' });
 check('data_ru.json без ошибок check.js', problems.length === 0, problems.slice(0, 5).join('; '));
 check('версия app.json и data_ru.json совпадает', app.version === data.version, app.version + ' / ' + data.version);
 check('шрифт приложения — Sarabun', /^Sarabun(:|$)/.test(app.fonts || ''));
+// Длинные записи: предложения — в records/*.json (плеер загружает при запуске); проверяем файл и подставляем
+data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
+  const file = path.join(DIR, p.phrases_file || '');
+  check('файл предложений есть: ' + p.phrases_file, !!p.phrases_file && fs.existsSync(file));
+  if (!p.phrases_file || !fs.existsSync(file)) return;
+  const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+  check('файл предложений «' + p.id + '»: app, kind, record, lang', r.app === 'player' && r.kind === 'record' && r.record === p.id && r.lang === 'ru');
+  const pr = checkData.checkPhrases(r.phrases, p.phrases_file);
+  check('файл предложений «' + p.id + '» без ошибок check.js', pr.length === 0, pr.slice(0, 5).join('; '));
+  check('phrases_count «' + p.id + '» совпадает с файлом', Array.isArray(r.phrases) && r.phrases.length === p.phrases_count, (r.phrases || []).length + ' / ' + p.phrases_count);
+  check('звук «' + p.id + '» — в своей папке audio/' + p.id + '/', r.phrases.every((f, i) => f.audio === 'audio/' + p.id + '/' + (i + 1) + '.mp3'));
+  check('у каждого предложения «' + p.id + '» — пали, транскрипция и перевод', r.phrases.every(f => f.pali_phonetic_thai && f.pali_phonetic_cyrillic && f.translation_russian));
+  const wd = t => String(t || '').trim().split(/\s+/).length;
+  const odd = r.phrases.filter(f => wd(f.pali_thai || f.pali_phonetic_thai) !== wd(f.pali_phonetic_cyrillic)).map(f => f.id);
+  check('«' + p.id + '»: в пали и в транскрипции одинаково слов', odd.length === 0, 'предложения ' + odd.slice(0, 10).join(', '));
+  const full = Object.assign({}, p, { phrases: r.phrases }); delete full.phrases_file; delete full.phrases_count;
+  const fp = checkData.checkPrayer(full, 'ru');
+  check('«' + p.id + '» вместе с файлом без ошибок check.js', fp.length === 0, fp.slice(0, 5).join('; '));
+  p.phrases = r.phrases;
+});
+{ const st = { id: 'x', prayer: { name_pali_phonetic_thai: 'x' }, author: { source_audio: 'x' }, phrases_file: 'records/x.json', phrases_count: 3 };
+  check('check.js: запись с файлом предложений — без ошибок', checkData.checkPrayer(st, 'ru').length === 0);
+  check('check.js: путь файла предложений только records/*.json', checkData.checkPrayer(Object.assign({}, st, { phrases_file: '../x.json' }), 'ru').some(x => x.includes('phrases_file')));
+  check('check.js: phrases_count до ' + checkData.MAX_PHRASES, checkData.checkPrayer(Object.assign({}, st, { phrases_count: checkData.MAX_PHRASES + 1 }), 'ru').some(x => x.includes('phrases_count')));
+  check('check.js: разделы сверяются с phrases_count', checkData.checkPrayer(Object.assign({}, st, { sections: [{ from: 1, to: 2, title_ru: 'a' }] }), 'ru').some(x => x.includes('sections')));
+  check('лимит — 10 000 предложений', checkData.MAX_PHRASES === 10000); }
+const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+check('плеер загружает records/*.json при запуске и не показывает запись, если файл не загрузился', S10.indexOf('ctx.asset(p.phrases_file)') > 0 && S10.indexOf('function builtIn()') > 0 && S10.indexOf('o.phrases.length === p.phrases_count') > 0);
+check('до загрузки файла число предложений — phrases_count (карточка в статье)', S10.indexOf('function nPhr(p)') > 0 && S10.indexOf('units(nPhr(p), sectionsOf(p, lang))') > 0);
+// мотор держит 3000 предложений с разделами
+{ const secs = []; for (let a = 1; a <= 3000; a += 100) secs.push({ from: a, to: a + 99, title_ru: 's' + a });
+  const t0 = Date.now(); const u = E.units(3000, secs.map(x => ({ from: x.from, to: x.to, title: x.title_ru }))); const dt = Date.now() - t0;
+  check('3000 предложений с 30 разделами: шагов 5999 (с 29 стыками), быстрее 200 мс', u.length === 3000 + 2999 && dt < 200, u.length + ' за ' + dt + ' мс'); }
 data.prayers.forEach(p => p.phrases.forEach(f => {
   const file = path.join(DIR, f.audio);
   check('аудио есть: ' + f.audio, fs.existsSync(file));
