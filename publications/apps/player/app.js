@@ -49,7 +49,8 @@
       out.push({ from: x.from, to: x.to, title: typeof x[key] === 'string' ? x[key] : '' });
       at = x.to + 1;
     }
-    return at === n + 1 ? out : null;
+    // Один раздел — то же, что без разделов: сразу список предложений
+    return at === n + 1 && out.length > 1 ? out : null;
   }
   function unitsOf(p, lang) { return units(nPhr(p), sectionsOf(p, lang)); }
   // «Уже знаю»: предложения from–to выучены, вместе со связками внутри участка
@@ -1582,15 +1583,11 @@
           head.appendChild(titleNode(p, 'pl-map-title'));
           head.appendChild(h('div', 'pl-map-sub', ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) + ' · ' + phrCount(p.phrases.length)));
           body.appendChild(head);
-          if (target) {
-            var ts = target.sec;
-            body.appendChild(button('pl-btn pl-btn--pri', fmt(ui.prayer.resume_at, { t: secs[ts].title || ctx.num(ts + 1), n: ctx.num(target.from) }), function () { screenPrayer(p, null, { sec: ts, jump: true }); }));
-          }
           secs.forEach(function (x, k) {
             var n = x.to - x.from + 1, l = 0;
             for (var i = x.from; i <= x.to; i++) if (stateOf(prog, 'p' + i) === 'learned') l++;
             var cur = target && target.sec === k;
-            var row = button('pl-secrow' + (cur ? ' pl-secrow--cur' : l === n ? ' pl-secrow--ok' : l ? '' : ' pl-secrow--future'), null, function () { screenPrayer(p, null, { sec: k }); });
+            var row = button('pl-secrow' + (cur ? ' pl-secrow--cur' : l === n ? ' pl-secrow--ok' : l ? '' : ' pl-secrow--future'), null, function () { screenPrayer(p, null, { sec: k, jump: cur }); });
             row.appendChild(h('span', 'pl-row-num', ctx.num(k + 1)));
             var t = h('div', 'pl-grow');
             t.appendChild(h('div', 'pl-secrow-t', x.title || (x.from + '–' + x.to)));

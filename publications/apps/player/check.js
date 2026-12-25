@@ -33,7 +33,7 @@ const UI = {
   'today.map': [], 'hard.remove': [], 'hard.start_edge': [], 'hard.end_edge': [], 'edit.restored': [],
   'edit.translation': [], 'edit.optional': [], 'cycle.translation': [], 'unit.num_one': [], 'unit.num_many': [],
   'unit.section': ['{t}'], 'unit.section_cap': ['{t}'], 'today.current': [], 'today.map_btn': [],
-  'prayer.learned_steps': ['{n}', '{m}'], 'prayer.learned_ph': ['{n}', '{m}'], 'prayer.folded': ['{a}', '{b}'], 'prayer.resume_at': ['{t}', '{n}'],
+  'prayer.learned_steps': ['{n}', '{m}'], 'prayer.learned_ph': ['{n}', '{m}'], 'prayer.folded': ['{a}', '{b}'],
   'prayer.sec_count': ['{l}', '{n}'], 'prayer.undo': [], 'prayer.know_title': [], 'prayer.know_one': [], 'prayer.know_upto': ['{a}', '{b}'],
   'prayer.known_one': ['{n}'], 'prayer.known_range': ['{a}', '{b}'], 'prayer.unknow': [], 'prayer.unknown_done': ['{n}'],
   'cycle.edit': [], 'edit.from_cycle': [], 'lib.request_title': [], 'lib.request_text': [], 'lib.request_link': [],

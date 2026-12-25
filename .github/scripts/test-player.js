@@ -181,6 +181,14 @@ check('sectionsOf: верные разделы', E.sectionsOf(pr, 'ru').length =
 check('check.js: верные разделы — без ошибок', checkData.checkPrayer(pr, 'ru').length === 0, checkData.checkPrayer(pr, 'ru').join('; '));
 const prBad = JSON.parse(JSON.stringify(pr)); prBad.sections[1].from = 5;
 check('sectionsOf: дыра — разделов нет', E.sectionsOf(prBad, 'ru') === null);
+check('sectionsOf: один раздел — сразу список предложений', E.sectionsOf(Object.assign({}, pr, { sections: [{ from: 1, to: 7, title_ru: 'А' }] }), 'ru') === null);
+{
+  const all = JSON.stringify(data.ui, (k, v) => (/url/.test(k) ? undefined : v)).replace(/"[a-z_0-9]+":/g, '').replace(/\{[a-z]+\}/g, '').replace(/\d\.mp3/g, '');
+  check('подписи: кнопки «К месту, где остановились» нет', !data.ui.prayer.resume_at && !/где остановились/.test(all));
+  check('подписи: без английских слов', !/[A-Za-z]{2,}/.test(all), (all.match(/[A-Za-z]{2,}/) || [])[0]);
+  check('подписи: от «мы», без «вы» и «нажмите»', !/(^|[^А-Яа-яё])([Вв]ы|[Вв]ас|[Вв]ам|[Вв]аш[а-яё]*)(?![А-Яа-яё])/.test(all) && !/(йте|ите|ьте)(сь)?(?![А-Яа-яё])/.test(all));
+  check('проверка: «Помню» и «Не помню»', data.ui.check.yes === 'Помню' && data.ui.check.no === 'Не помню');
+}
 check('check.js: дыра в разделах — ошибка', checkData.checkPrayer(prBad, 'ru').some(x => x.includes('подряд')));
 const l7 = E.units(7);
 let pk = { u: {} };
