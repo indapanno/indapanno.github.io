@@ -21,6 +21,7 @@ on:
       - '.github/scripts/test-widgets.js'
       - '.github/scripts/test-trainer.js'
       - '.github/scripts/test-player.js'
+      - '.github/scripts/check-audio.js'
       - '.github/scripts/site-config.js'
       - '.github/scripts/git-dates.js'
       - '.github/scripts/season-covers.js'
@@ -77,6 +78,10 @@ jobs:
 
       - name: Run player tests
         run: node .github/scripts/test-player.js
+
+      # Звук плеера — в репозиториях audio, audio-2 …: все ли файлы там есть
+      - name: Check player audio repositories
+        run: node .github/scripts/check-audio.js
 
       - name: Site version in footers
         run: node .github/scripts/test-version.js

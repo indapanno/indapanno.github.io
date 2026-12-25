@@ -11,7 +11,8 @@
 // (так ведут уведомления: #app-trainer/bell); экран приходит приложению в ctx.route, а если окно
 // уже открыто — в instance.route(экран). Метка тут же убирается из адреса.
 // ctx.push() — подписка на уведомления сайта (window.SitePush из js/push.js) или null.
-// ctx.asset(путь) — файл из папки самого приложения по запросу (Promise<ArrayBuffer>), например аудио плеера.
+// ctx.asset(путь) — файл из папки самого приложения по запросу (Promise<ArrayBuffer>); «@audio/…», «@audio-2/…» —
+// файл из отдельного репозитория со звуком на том же домене (indapanno.github.io/audio/…).
 // ctx.files — файлы читателя в IndexedDB (база terms-app-files, ключи <имя>:<ключ>): get/set/remove/list/persist.
 // Плавающая кнопка: после первого экрана статьи справа внизу — быстрый путь к приложению (см. «Плавающая кнопка»).
 (function () {
@@ -103,13 +104,22 @@
 
   // ASSET-BEGIN
   // --- Файлы приложения по запросу: ctx.asset('audio/yakkhe-bhante/1.mp3') → Promise<ArrayBuffer> ---
-  // Единственное место, где launcher ходит в сеть: только свой сайт и только папка /publications/apps/<имя>/.
+  // Единственное место, где launcher ходит в сеть: только свой домен и только папка /publications/apps/<имя>/
+  // или репозитории со звуком: «@audio/запись/1.mp3» → /audio/запись/1.mp3, «@audio-2/…» → /audio-2/… (сайт 1.13.0).
+  // У ГитХаба лимит 1 ГБ на репозиторий, поэтому звук лежит отдельно; заполнился — следующий audio-N, код не меняется.
   // Путь — строчные латинские буквы, цифры, «_» и «-», папки через «/», расширение после точки; без «..» и адресов.
   var ASSET_RE = /^(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
+  var STORE_RE = /^@(audio(?:-[1-9][0-9]{0,2})?)\/(.+)$/;
+  function assetUrl(name, version, path) {
+    if (typeof path !== 'string') return null;
+    var m = path.match(STORE_RE);
+    if (m) return ASSET_RE.test(m[2]) ? '/' + m[1] + '/' + m[2] : null;
+    return ASSET_RE.test(path) ? '/publications/apps/' + name + '/' + path + (version ? '?v=' + encodeURIComponent(version) : '') : null;
+  }
   function loadAsset(name, version, path) {
-    if (typeof path !== 'string' || !ASSET_RE.test(path)) return Promise.reject(new Error('недопустимый путь файла приложения: ' + String(path).slice(0, 80)));
+    var url = assetUrl(name, version, path);
+    if (!url) return Promise.reject(new Error('недопустимый путь файла приложения: ' + String(path).slice(0, 80)));
     if (typeof window.fetch !== 'function') return Promise.reject(new Error('браузер не умеет загружать файлы'));
-    var url = '/publications/apps/' + name + '/' + path + (version ? '?v=' + encodeURIComponent(version) : '');
     return window.fetch(url, { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error('файл приложения не загрузился (' + r.status + '): ' + path);
       return r.arrayBuffer();

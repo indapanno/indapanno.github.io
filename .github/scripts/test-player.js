@@ -52,7 +52,7 @@ data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
   const pr = checkData.checkPhrases(r.phrases, p.phrases_file);
   check('файл предложений «' + p.id + '» без ошибок check.js', pr.length === 0, pr.slice(0, 5).join('; '));
   check('phrases_count «' + p.id + '» совпадает с файлом', Array.isArray(r.phrases) && r.phrases.length === p.phrases_count, (r.phrases || []).length + ' / ' + p.phrases_count);
-  check('звук «' + p.id + '» — в своей папке audio/' + p.id + '/', r.phrases.every((f, i) => f.audio === 'audio/' + p.id + '/' + (i + 1) + '.mp3'));
+  check('звук «' + p.id + '» — в своей папке ' + p.id + '/', r.phrases.every((f, i) => f.audio.replace(/^@audio(-\d+)?\//, '') === p.id + '/' + (i + 1) + '.mp3'));
   check('у каждого предложения «' + p.id + '» — пали, транскрипция и перевод', r.phrases.every(f => f.pali_phonetic_thai && f.pali_phonetic_cyrillic && f.translation_russian));
   const wd = t => String(t || '').trim().split(/\s+/).length;
   const odd = r.phrases.filter(f => wd(f.pali_thai || f.pali_phonetic_thai) !== wd(f.pali_phonetic_cyrillic)).map(f => f.id);
@@ -75,11 +75,17 @@ check('до загрузки файла число предложений — ph
 { const secs = []; for (let a = 1; a <= 3000; a += 100) secs.push({ from: a, to: a + 99, title_ru: 's' + a });
   const t0 = Date.now(); const u = E.units(3000, secs.map(x => ({ from: x.from, to: x.to, title: x.title_ru }))); const dt = Date.now() - t0;
   check('3000 предложений с 30 разделами: шагов 5999 (с 29 стыками), быстрее 200 мс', u.length === 3000 + 2999 && dt < 200, u.length + ' за ' + dt + ' мс'); }
-data.prayers.forEach(p => p.phrases.forEach(f => {
-  const file = path.join(DIR, f.audio);
-  check('аудио есть: ' + f.audio, fs.existsSync(file));
-  if (fs.existsSync(file)) check('аудио не больше 1 МБ: ' + f.audio, fs.statSync(file).size <= 1024 * 1024);
-}));
+// Звук — в отдельных репозиториях (audio, audio-2 …). Есть ли там каждый файл, проверяет check-audio.js
+data.prayers.forEach(p => check('звук «' + p.id + '» — по порядку, в репозитории со звуком', p.phrases.every((f, i) => new RegExp('^@audio(-[1-9][0-9]{0,2})?/' + p.id + '/' + (i + 1) + '\\.mp3$').test(f.audio))));
+{
+  const { problems } = require('./check-audio.js');
+  const recs = [{ id: 'x', phrases: [{ audio: '@audio/x/1.mp3' }, { audio: '@audio-2/x/2.mp3' }] }];
+  const ok = { audio: { files: { 'x/1.mp3': 40000 } }, 'audio-2': { files: { 'x/2.mp3': 40000 } } };
+  check('check-audio: одна запись из двух репозиториев — без ошибок', problems(recs, ok).length === 0, problems(recs, ok).join('; '));
+  check('check-audio: файла нет в репозитории — ошибка', problems(recs, { audio: { files: {} }, 'audio-2': ok['audio-2'] }).some(x => x.includes('x/1.mp3')));
+  check('check-audio: репозиторий недоступен — ошибка', problems(recs, { audio: ok.audio, 'audio-2': null }).some(x => x.includes('audio-2')));
+  check('check-audio: файл больше 1 МБ — ошибка', problems(recs, { audio: { files: { 'x/1.mp3': 2e6 } }, 'audio-2': ok['audio-2'] }).some(x => x.includes('1 МБ')));
+}
 
 // --- check.js ловит ошибки ---
 const bad = JSON.parse(JSON.stringify(data));

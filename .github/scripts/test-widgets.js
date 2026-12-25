@@ -90,7 +90,7 @@ if (ljs !== null) {
   const assetBlock = (ljs.match(/\/\/ ASSET-BEGIN([\s\S]*?)\/\/ ASSET-END/) || [])[1] || '';
   const ljsRest = ljs.replace(/\/\/ ASSET-BEGIN[\s\S]*?\/\/ ASSET-END/, '');
   check('app-launcher.js: без сети и исполнения строк (кроме ctx.asset)', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\beval\s*\(|new Function|document\.write|\bimport\s*\(/.test(ljsRest));
-  check('app-launcher.js: ctx.asset — один fetch, только /publications/apps/<имя>/, путь по шаблону без «..»',
+  check('app-launcher.js: ctx.asset — один fetch, только /publications/apps/<имя>/ и /audio…/, путь по шаблону без «..»',
     (assetBlock.match(/\bfetch\s*\(/g) || []).length === 1 && assetBlock.includes("'/publications/apps/' + name + '/' + path") &&
     assetBlock.includes('ASSET_RE.test(path)') && !/XMLHttpRequest|WebSocket|https?:\/\//.test(assetBlock) && assetBlock.includes("credentials: 'same-origin'"));
   {
@@ -101,6 +101,15 @@ if (ljs !== null) {
     const bad = ['../x.mp3', '/abs.mp3', 'a/../b.mp3', 'https://x.y/a.mp3', 'a//b.mp3', 'A.mp3', 'a.mp3?x', 'noext'];
     check('app-launcher.js: шаблон пути ctx.asset пропускает свои файлы и не пропускает чужие',
       !!re && good.every(x => re.test(x)) && bad.every(x => !re.test(x)), re ? bad.filter(x => re.test(x)).concat(good.filter(x => !re.test(x))).join(', ') : 'нет ASSET_RE');
+  }
+  { // адреса ctx.asset: своя папка и репозитории со звуком audio, audio-2 … audio-999
+    let url = null;
+    try { url = new Function(assetBlock.replace(/function loadAsset[\s\S]*$/, '') + '; return assetUrl;')(); } catch (e) { url = null; }
+    const U = p => (url ? url('player', '1.3', p) : undefined);
+    check('ctx.asset: файл приложения — своя папка и версия', U('records/a_ru.json') === '/publications/apps/player/records/a_ru.json?v=1.3', String(U('records/a_ru.json')));
+    check('ctx.asset: @audio и @audio-N — репозитории со звуком на том же домене', U('@audio/x/1.mp3') === '/audio/x/1.mp3' && U('@audio-2/x/1.mp3') === '/audio-2/x/1.mp3' && U('@audio-15/x-y/10.mp3') === '/audio-15/x-y/10.mp3');
+    const no = ['@terms/x.mp3', '@audio-0/x.mp3', '@audiox/x.mp3', '@audio/../x.mp3', '@audio//evil.example/x.mp3', '@audio/', '@/x.mp3', '@@audio/x.mp3', '@audio/https://a.b/x.mp3', '@audio/x.mp3?y', '../x.mp3', '//evil.example/x.mp3', null, 5];
+    check('ctx.asset: другие репозитории, «..» и чужие адреса — отказ', !!url && no.every(p => U(p) === null), no.filter(p => U(p) !== null).join(', '));
   }
   check('app-launcher.js: разметку строит через createElement (нет innerHTML)', !/innerHTML|insertAdjacentHTML|outerHTML/.test(ljs));
 }

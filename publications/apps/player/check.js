@@ -5,7 +5,8 @@
 const str = v => typeof v === 'string' && v.trim() !== '';
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Путь аудио — тот же шаблон, что у ctx.asset в js/app-launcher.js
-const ASSET_RE = /^(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
+// Звук встроенных записей — в репозиториях со звуком: «@audio/<запись>/1.mp3», «@audio-2/…» (js/app-launcher.js)
+const ASSET_RE = /^(?:@audio(?:-[1-9][0-9]{0,2})?\/)?(?:[a-z0-9_-]+\/){0,4}[a-z0-9_-]+\.[a-z0-9]{1,5}$/;
 const EXT_RE = /^records\/[a-z0-9_-]+\.json$/;
 const MAX_PHRASES = 10000;
 
@@ -106,7 +107,7 @@ function checkPhrases(list, at) {
     if (f.id !== i + 1) out.push(w + ': id должен быть ' + (i + 1));
     if (ids.has(f.id)) out.push(w + ': повтор id');
     ids.add(f.id);
-    if (!str(f.audio) || !ASSET_RE.test(f.audio)) out.push(w + ': audio — путь вида audio/<запись>/1.mp3');
+    if (!str(f.audio) || !ASSET_RE.test(f.audio)) out.push(w + ': audio — путь вида @audio/<запись>/1.mp3');
     ['pali_thai', 'pali_phonetic_thai', 'pali_phonetic_cyrillic', 'translation_russian', 'translation_thai'].forEach(k => {
       if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
     });
