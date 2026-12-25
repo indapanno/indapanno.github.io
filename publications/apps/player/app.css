@@ -74,7 +74,10 @@
 .app-player .pl-foot a { color: var(--link-color); }
 
 /* --- Текст --- */
-.app-player .pl-nb { white-space: nowrap; }
+/* Слово целиком на строке; слово длиннее строки (тайский пишется без пробелов) переносится внутри — без прокрутки вбок */
+.app-player .pl-nb { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Экран занятия подбирает размер сам (fitStage): там слово не рвём, пока не включён pl-fit-wrap */
+.app-player .pl-stage .pl-nb { display: inline; white-space: nowrap; }
 .app-player .pl-h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 500; line-height: 1.25; }
 .app-player .pl-q { font-family: var(--font-display); font-size: 23px; line-height: 1.3; }
 .app-player .pl-lead { margin: 0; font-size: 16px; line-height: 1.5; color: var(--pl-tx2); }
@@ -763,3 +766,66 @@
 }
 /* Листы предложения и связки на карте: длинное тайское слово переносится, а не уходит за край */
 .app-player .pl-modal .pl-nb { white-space: normal; overflow-wrap: anywhere; }
+
+/* 1.0 — ошибки в записи */
+.app-player .pl-fix { margin-top: 12px; border: 1px solid var(--pl-bd); border-radius: 16px; padding: 12px 14px; }
+.app-player .pl-fix--on { border-color: var(--pl-ac); background: var(--pl-hl); }
+.app-player .pl-fix-top { display: flex; align-items: center; gap: 12px; }
+.app-player .pl-fix-h { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 16px; }
+.app-player .pl-fix-h svg, .app-player .pl-fix-badge svg { color: var(--pl-ink); flex: none; }
+.app-player .pl-fix-more { margin-top: 8px; }
+.app-player .pl-fix-st { font-size: 14px; margin: 2px 0 8px; }
+.app-player .pl-fix-k { color: var(--pl-tx2); }
+.app-player .pl-fix-v { color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-label0 { display: block; font-size: 13px; color: var(--pl-tx2); margin-top: 6px; }
+.app-player .pl-radios { display: flex; flex-direction: column; margin: 2px 0 4px; }
+.app-player .pl-radio { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; text-align: left; }
+.app-player .pl-radio::before { content: ''; flex: none; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--pl-faint); }
+.app-player .pl-radio[aria-checked="true"] { color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-radio[aria-checked="true"]::before { border-color: var(--pl-ac); background: radial-gradient(circle, var(--pl-ac) 0 4px, transparent 5px); }
+.app-player .pl-radio:focus-visible { outline: 2px solid var(--pl-ac); outline-offset: 2px; border-radius: 8px; }
+.app-player .pl-ta--note { font-size: 16px; min-height: 0; margin-top: 4px; }
+.app-player .pl-label--ch .pl-opt { display: none; }
+.app-player .pl-label--ch::after { content: ' · изменено'; color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-fix-badge { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 2px; padding: 10px 12px; border-radius: 12px; background: var(--pl-hl); border: 1px solid var(--pl-bd); font-size: 14px; line-height: 1.4; text-align: left; }
+.app-player .pl-stats { display: flex; gap: 10px; margin: 8px 0 6px; }
+.app-player .pl-stat { flex: 1; min-width: 0; }
+.app-player .pl-stat-n { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.app-player .pl-stat--fix .pl-stat-n { color: var(--pl-ink); }
+.app-player .pl-stat--ver .pl-stat-n { color: var(--pl-ok); }
+.app-player .pl-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.app-player .pl-who-c { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 auto; min-height: 40px; padding: 0 10px; display: flex; align-items: center; border: 1px solid var(--pl-bd); border-radius: 12px; font-size: 15px; }
+.app-player .pl-who-c[aria-checked="true"] { border-color: var(--pl-ac); color: var(--pl-ink); font-weight: 600; }
+.app-player .pl-who-c:focus-visible { outline: 2px solid var(--pl-ac); outline-offset: 2px; }
+.app-player .pl-contrib .pl-btn--pri { width: 100%; gap: 8px; }
+
+/* 1.0 — отметки во время занятия и их разбор */
+.app-player .pl-nb.pl-mark { text-decoration: underline wavy var(--pl-ac); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.app-player .pl-stage .pl-nb { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.app-player .pl-toast {
+  position: absolute; left: 16px; right: 16px; bottom: 28px; z-index: 5; display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; border-radius: 14px; background: var(--pl-el); border: 1px solid var(--pl-bd); color: var(--pl-tx); font-size: 15px; text-align: left;
+}
+.app-player .pl-toast span { flex: 1; }
+.app-player .pl-cycle { position: relative; }
+.app-player .pl-marks { text-align: left; width: 100%; box-sizing: border-box; }
+.app-player .pl-marks .pl-extra-row { justify-content: flex-start; }
+.app-player .pl-hint { text-align: left; color: var(--pl-tx2); }
+.app-player .pl-q { margin-top: 8px; font-size: 17px; font-weight: 600; }
+.app-player .pl-opts { display: flex; flex-direction: column; gap: 8px; }
+.app-player .pl-opt-row {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; text-align: left;
+  padding: 12px 16px; border: 1px solid var(--pl-bd); border-radius: 14px; background: var(--pl-el); color: var(--pl-tx);
+}
+.app-player .pl-opt-row b { font-size: 16px; font-weight: 600; }
+.app-player .pl-opt-row:active { background: var(--pl-hl); }
+/* 1.0 — проверка записи */
+.app-player .pl-ver-bar { position: static; height: 4px; border-radius: 2px; background: var(--pl-hl); overflow: hidden; margin: -4px 0 8px; }
+.app-player .pl-ver-row { display: flex; gap: 8px; }
+.app-player .pl-ver-row .pl-btn { flex: 1; }
+
+/* 1.0 — «О записи»: описание и сведения сразу на экране, кнопка возврата закреплена внизу (доска 78) */
+.app-player .pl-info-orig { margin-top: 2px; }
+.app-player .pl-info-foot { flex: none; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--pl-bd); background: var(--pl-bg); }
+.app-player .pl-info-foot .pl-btn { width: 100%; }
+.app-player .pl-info-foot .pl-btn--pri { display: flex; align-items: center; justify-content: center; gap: 8px; }

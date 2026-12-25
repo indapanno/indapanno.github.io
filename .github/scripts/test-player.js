@@ -73,7 +73,7 @@ check('check.js: нет строки интерфейса', bp.some(x => x.inclu
 const ui = data.ui;
 const u7 = E.units(7);
 check('подпись предложения', E.unitLabel(ui, u7[0], 'cap') === 'Предложение 1');
-check('подпись связки в винительном', E.unitLabel(ui, u7[2], 'acc') === 'связку 1–2');
+check('подпись связки в винительном', E.unitLabel(ui, u7[2], 'acc') === 'предложения 1 и 2 подряд');
 check('нет шага «вся запись»', !u7.some(u => u.kind === 'whole'));
 check('формы числительных', E.plural(1, ui.time.min) === 'минута' && E.plural(3, ui.time.min) === 'минуты' && E.plural(15, ui.time.min) === 'минут' && E.plural(21, ui.time.min) === 'минута');
 
@@ -173,7 +173,9 @@ check('русское название встроенной записи', data.
 // 0.9
 check('конец цикла: три аккорда, около 5 с', Math.abs(E.endPcm(8000).length / 8000 - 5.0) < 0.05 && Math.max.apply(null, Array.from(E.endPcm(8000))) <= 1);
 check('конец цикла звучит иначе, чем колокольчик части', E.endPcm(8000).length !== E.bellPcm(1, 8000).length);
-check('О записи: описание и сведения встроенной записи', typeof data.prayers[0].prayer.about_russian === 'string' && data.prayers[0].prayer.facts_russian.length === 3);
+check('О записи: описание и сведения встроенной записи', typeof data.prayers[0].prayer.about_russian === 'string' && data.prayers[0].prayer.facts_russian.length >= 1);
+{ const fr = data.prayers[0].prayer.facts_russian, ab = data.prayers[0].prayer.about_russian.toLowerCase();
+  check('сведения записи не повторяют её описание', fr.every(f => ab.indexOf(f.v.toLowerCase()) < 0 && ['кто читает', 'когда'].indexOf(f.k.toLowerCase()) < 0 || f.k === 'Язык')); }
 check('UI 0.9: О записи', ['kicker', 'more', 'len', 'voice', 'tl'].every(k => data.ui.about[k]) && data.ui.own.about);
 const prF = JSON.parse(JSON.stringify(data.prayers[0])); prF.prayer.facts_russian = [{ k: 'Кто', v: '' }];
 check('check.js: пустое значение в сведениях — ошибка', checkData.checkPrayer(prF, 'ru').some(x => x.includes('facts_russian')));
@@ -184,6 +186,25 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// 1.0: ошибки в записях — исправление, отметки во время занятия, сверка, файл для сообщества
+{ const S8 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  const C8 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('хранилище: fix, ver, mark, who', /fix: 'fix:'/.test(S8.replace(/\s+/g, ' ')) || (S8.indexOf("fix:") > 0 && S8.indexOf("mark:") > 0 && S8.indexOf("who:") > 0));
+  check('копия плеера включает ошибки, сверку, отметки и «кто вы»', S8.indexOf("var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who'];") > 0);
+  check('блок «Ошибка в записи» не показывается для своих записей', S8.indexOf('var fx = isOwn(p) ? null : fixBlock(') > 0);
+  check('исправление хранит исходный текст и версию записи', /base: \{ th:/.test(S8) && S8.indexOf('ver: String(ctx.data.version') > 0);
+  check('отметка — долгое нажатие на слово, только в частях 1–2 и не на паузе', S8.indexOf("cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb')") > 0 && S8.indexOf('toggleMark(w); }, 550)') > 0);
+  check('отметок не больше 60', S8.indexOf('ctx.storage.set(K.mark, all.slice(-60))') > 0);
+  check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
+  check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
+  check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn") > 0 && /function screenVerify\(p, from, to, back, skipped\)/.test(S8));
+  check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("mark('no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped); }, null, { fixOn: true })") > 0);
+  check('файл для сообщества: только исправления и сверка, без прогресса', /function fixFile\(\)/.test(S8) && S8.slice(S8.indexOf('function fixFile()'), S8.indexOf('var BACKUP_KEYS')).indexOf('progOf') < 0 && S8.indexOf("kind: 'fixes'") > 0);
+  check('подсказка про отметки — один раз, и строка в «Помощи»', S8.indexOf('saveSettings({ markHint: 1 })') > 0 && S8.indexOf("if (ui.mark && ui.mark.hint) c3.appendChild") > 0);
+  check('CSS 1.0: отметка волной, всплывашка, ответы слева', C8.indexOf('.pl-nb.pl-mark { text-decoration: underline wavy') > 0 && C8.indexOf('.app-player .pl-toast {') > 0 && /\.pl-opt-row \{[^}]*text-align: left/.test(C8));
+  check('длинное слово переносится внутри, без прокрутки вбок (кроме экрана занятия)', C8.indexOf('.app-player .pl-nb { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }') > 0 && C8.indexOf('.app-player .pl-stage .pl-nb { display: inline; white-space: nowrap; }') > 0);
+  check('UI 1.0', data.ui.mark.opts.length === 4 && data.ui.verify.count.indexOf('{k}') >= 0 && data.ui.contrib.send.indexOf('{link}') >= 0 && data.ui.fix.audio.length === 3);
+  check('UI 1.0: без громких обещаний — «если подтвердят»', /подтвердят/.test(data.ui.fix.flag_on) && /Подтверждённые/.test(data.ui.contrib.text)); }
 // 0.9.7: ⏮/⏭ и правило засчитывания цикла
 { const c1 = E.newCycle('a', 'p1', 1);
   check('новый цикл: ни одна часть не пройдена', c1.done.join() === 'false,false,false,false' && !E.cycleFull(c1));
@@ -216,7 +237,9 @@ check('check.js: описание не строка — ошибка', checkData
 // 0.9.5
 { const S5 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', ui.cycle.edit") && /function screenInfo\(p, u, back\)/.test(S5));
-  check('«О записи» по доскам 73d/73e: полоса без процентов и отметки, значок шага, «Читает»/«Перевод» раздельно', S5.indexOf('pl-info-bar') > 0 && S5.indexOf('pl-info-mark') < 0 && S5.indexOf("u.kind === 'pair' ? 'link2' : 'lines'") > 0 && S5.indexOf('ui.info.reads') > 0 && S5.indexOf('ui.info.translation') > 0);
+  const SI = S5.slice(S5.indexOf('function screenInfo('), S5.indexOf('// --- Весь текст:'));
+  check('«О записи» (доска 78): полоса без процентов, значок шага, описание и сведения сразу на экране, без второго нажатия', SI.indexOf('pl-info-bar') > 0 && SI.indexOf('pl-info-mark') < 0 && SI.indexOf("u.kind === 'pair' ? 'link2' : 'lines'") > 0 && SI.indexOf("aboutOf(p).split(/\\n+/)") > 0 && SI.indexOf('aboutFacts(p, stepCount(w.m))') > 0 && SI.indexOf('aboutSheet') < 0 && SI.indexOf('ui.info.about_all') < 0);
+  check('«О записи»: «Вернуться к занятию» закреплена внизу', SI.indexOf("h('div', 'pl-info-foot')") > 0);
   check('UI 0.9.5: строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.sec_learned.indexOf('{m}') >= 0 && data.ui.info.step_forms.length === 3 && data.ui.info.back); }
 // 0.9.4
 { const S4 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
