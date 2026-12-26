@@ -445,6 +445,24 @@
       function setFix(p, i, v) { var all = fixes(); all[p.id] = all[p.id] || {}; if (v) all[p.id][i] = v; else delete all[p.id][i]; if (!Object.keys(all[p.id]).length) delete all[p.id]; ctx.storage.set(K.fix, all); }
       function verifs() { var e = ctx.storage.get(K.ver); return e && typeof e === 'object' ? e : {}; }
       function marks() { var e = ctx.storage.get(K.mark); return Array.isArray(e) ? e.filter(function (m) { return m && typeof m.pid === 'string' && m.i > 0; }) : []; }
+      // Отметки, к которым можно перейти: запись на месте и такое предложение в ней есть
+      function liveMarks() { return marks().filter(function (m) { var p = prayerById(m.pid); return p && m.i <= p.phrases.length; }); }
+      function foundFixes() {
+        var all = fixes(), out = [];
+        Object.keys(all).forEach(function (pid) {
+          var p = prayerById(pid); if (!p) return;
+          Object.keys(all[pid]).forEach(function (i) { if (Number(i) >= 1 && Number(i) <= p.phrases.length) out.push({ p: p, i: Number(i), f: all[pid][i] }); });
+        });
+        return out;
+      }
+      // «сегодня», «вчера» или число и месяц; дата отметки — местная
+      function localDate(ms) { return new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+      function dateText(iso) {
+        if (iso === localDate(Date.now())) return ui.marks.today;
+        if (iso === localDate(Date.now() - 86400000)) return ui.marks.yesterday;
+        var d = new Date(String(iso) + 'T12:00:00');
+        return isNaN(d) ? '' : d.toLocaleDateString(L === 'ru' ? 'ru-RU' : 'th-TH', { day: 'numeric', month: 'long' });
+      }
       // Перевод предложения: поле данных по языку интерфейса
       var TLK = L === 'ru' ? 'translation_russian' : 'translation_thai';
       // Предложение с правками читателя поверх исходного текста. Обязателен только звук: текст, транскрипция и перевод могут быть пустыми
@@ -692,7 +710,15 @@
           meta.appendChild(ml);
           body.appendChild(meta);
           var allB = button('pl-link pl-link--left', ui.today.all + ' →', screenLibrary);
-          body.appendChild(allB);
+          var nm = liveMarks().length;
+          if (nm) {
+            var two = h('div', 'pl-today-links');
+            two.appendChild(allB);
+            var mk = button('pl-link pl-link--marks', null, function () { screenMarks(screenToday); });
+            mk.appendChild(flagIcon(18)); mk.appendChild(document.createTextNode(ui.marks.title + ' · ' + ctx.num(nm)));
+            two.appendChild(mk);
+            body.appendChild(two);
+          } else body.appendChild(allB);
           app.appendChild(body);
           app.appendChild(foot());
         });
@@ -908,7 +934,7 @@
         function markKey(m) { return m.pid + '|' + m.i + '|' + m.line + '|' + m.word; }
         function toggleMark(w) {
           var pair = w.closest('.pl-pair'); if (!pair) return;
-          var m = { pid: p.id, i: Number(pair.dataset.i), uid: u.id, line: w.closest('.pl-th') ? 'th' : 'tr', word: w.textContent, part: cy.part, at: new Date().toISOString().slice(0, 10) };
+          var m = { pid: p.id, i: Number(pair.dataset.i), uid: u.id, line: w.closest('.pl-th') ? 'th' : 'tr', word: w.textContent, part: cy.part, at: localDate(Date.now()) };
           var all = marks(), k = markKey(m), had = all.some(function (x) { return markKey(x) === k; });
           all = all.filter(function (x) { return markKey(x) !== k; });
           if (!had) all.push(m);
@@ -1213,6 +1239,45 @@
           return { cleanup: function () { stopAudio(); } };
         });
       }
+      // --- Все отметки: непросмотренные и найденные ошибки, из любой записи ---
+      function screenMarks(back) {
+        var again = function () { screenMarks(back); };
+        show(function () {
+          app.appendChild(topBar(icoButton('back', ui.aria.back, back)));
+          var body = h('div', 'pl-body pl-body--marks');
+          body.appendChild(h('h2', 'pl-h1', ui.marks.title));
+          var ms = liveMarks().reverse(), fs = foundFixes();
+          function group(title, n) { var g = h('div', 'pl-marks-h'); g.appendChild(h('span', 'pl-grow', title)); g.appendChild(h('span', '', ctx.num(n))); body.appendChild(g); }
+          function row(p, i, m, sub, open) {
+            var f = phrase(p, i), b = button('pl-marks-r', null, open), g = h('span', 'pl-grow');
+            b.appendChild(h('span', 'pl-row-n', ctx.num(i)));
+            [['th', f.th, 'pl-marks-th'], ['tr', f.tr, 'pl-marks-tr']].forEach(function (x) {
+              if (!x[1]) return;
+              var n = thaiNode(x[1], x[2]);
+              if (m && x[0] === m.line) [].forEach.call(n.children, function (w) { if (w.textContent === m.word) w.classList.add('pl-mark'); });
+              g.appendChild(n);
+            });
+            g.appendChild(h('div', 'pl-note0', titleOf(p) + (sub ? ' · ' + sub : '')));
+            b.appendChild(g); b.appendChild(icon('chev', 18));
+            body.appendChild(b);
+          }
+          if (!ms.length && !fs.length) body.appendChild(h('p', 'pl-lead', ui.marks.empty));
+          if (ms.length) {
+            body.appendChild(h('p', 'pl-note0', ui.marks.lead));
+            group(ui.marks.fresh, ms.length);
+            ms.forEach(function (m) { var p = prayerById(m.pid); row(p, m.i, m, dateText(m.at), function () { screenTriage([m], 0, again); }); });
+          }
+          if (fs.length) {
+            group(ui.marks.found, fs.length);
+            fs.forEach(function (x) {
+              var w = x.f.tradition ? ui.marks.kinds[2] : (x.f.changed || []).length ? ui.marks.kinds[0] : x.f.audio !== null && x.f.audio !== undefined ? ui.marks.kinds[1] : ui.marks.kinds[3];
+              row(x.p, x.i, null, w + ', ' + (x.f.sent ? ui.marks.sent : ui.marks.unsent), function () { screenEdit(x.p, x.i, again, null, { fixOn: !x.f.sent }); });
+            });
+          }
+          app.appendChild(body);
+          app.appendChild(foot());
+        });
+      }
       // Блок «N отметок» после занятия
       function marksBlock(p, back) {
         var mine = marks().filter(function (x) { return x.pid === p.id; });
@@ -1229,14 +1294,14 @@
       }
       // Разбор отметок: звук предложения, слово подсвечено, «Что не так?»
       function screenTriage(list, idx, back) {
-        list = list.filter(function (m) { return prayerById(m.pid); });
+        list = list.filter(function (m) { var q = prayerById(m.pid); return q && m.i <= q.phrases.length; });
         if (idx >= list.length) { back(); return; }
         var m = list[idx], p = prayerById(m.pid), i = m.i;
         function drop() { ctx.storage.set(K.mark, marks().filter(function (x) { return !(x.pid === m.pid && x.i === m.i && x.line === m.line && x.word === m.word); })); }
         function next() { drop(); screenTriage(list, idx + 1, back); }
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
-          app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', fmt(ui.mark.title, { n: ctx.num(idx + 1), m: ctx.num(list.length) })));
+          app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', list.length > 1 ? fmt(ui.mark.title, { n: ctx.num(idx + 1), m: ctx.num(list.length) }) : titleOf(p) + ' · ' + ctx.num(i)));
           var body = h('div', 'pl-body pl-body--edit');
           var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(fmt(ui.mark.listen, { n: ctx.num(i) })));
@@ -1252,8 +1317,13 @@
           body.appendChild(h('div', 'pl-label0 pl-q', ui.mark.q));
           var opts = h('div', 'pl-opts');
           function opt(k, fn) { var b = button('pl-opt-row', null, fn); b.appendChild(h('b', '', ui.mark.opts[k][0])); b.appendChild(h('span', 'pl-note0', ui.mark.opts[k][1])); opts.appendChild(b); }
-          opt(0, function () { drop(); screenEdit(p, i, function () { screenTriage(list, idx + 1, back); }, null, { fixOn: true }); });
-          opt(1, function () { drop(); screenEdit(p, i, function () { screenTriage(list, idx + 1, back); }, null, { fixOn: true, audioFocus: true }); });
+          // Отметка уходит, только если исправление сохранено; закрыли без изменений — вернёмся к ней же
+          function toEdit(audioFocus) {
+            var state = function () { return JSON.stringify([fixOf(p, i), (edits()[p.id] || {})[i] || null]); }, before = state();
+            screenEdit(p, i, function () { if (state() !== before) next(); else screenTriage(list, idx, back); }, null, { fixOn: true, audioFocus: audioFocus });
+          }
+          opt(0, function () { toEdit(false); });
+          opt(1, function () { toEdit(true); });
           opt(2, function () {
             var prev = fixOf(p, i) || { audio: null, note: '', changed: [], base: { th: (p.phrases[i - 1] || {}).pali_phonetic_thai || '', tr: (p.phrases[i - 1] || {}).pali_phonetic_cyrillic || '', tl: (p.phrases[i - 1] || {})[TLK] || '' }, ver: String(ctx.data.version || ''), at: new Date().toISOString().slice(0, 10) };
             prev.tradition = true; prev.sent = false; prev.note = prev.note || (ui.mark.trad_note + ' ' + m.word);
@@ -2565,7 +2635,7 @@
       }
 
       // --- Настройки и данные ---
-      function screenSettings() {
+      function screenSettings(to) {
         show(function () {
           app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
           var body = h('div', 'pl-body');
@@ -2606,7 +2676,9 @@
           c2.appendChild(home);
           body.appendChild(c2);
 
-          body.appendChild(contribCard());
+          var cc = contribCard();
+          body.appendChild(cc);
+          if (to === 'contrib') setTimeout(function () { body.scrollTop += cc.getBoundingClientRect().top - body.getBoundingClientRect().top; }, 0);
 
           var c3 = h('div', 'pl-card pl-card--set');
           c3.appendChild(h('div', 'pl-set-h', ui.set.help));
@@ -2686,7 +2758,7 @@
         Object.keys(all).forEach(function (pid) { Object.keys(all[pid]).forEach(function (i) { nFix++; if (!all[pid][i].sent) nNew++; }); });
         var v = verifs();
         Object.keys(v).forEach(function (pid) { Object.keys(v[pid]).forEach(function () { nVer++; }); });
-        return { fix: nFix, fresh: nNew, ver: nVer, marks: marks().length };
+        return { fix: nFix, fresh: nNew, ver: nVer, marks: liveMarks().length };
       }
       function contribCard() {
         var c = h('div', 'pl-card pl-card--set pl-contrib');
@@ -2698,6 +2770,11 @@
         stat(s0.ver, ui.contrib.f_ver, 'pl-stat--ver');
         stat(s0.marks, ui.contrib.f_mark, '');
         c.appendChild(stats);
+        if (s0.marks || foundFixes().length) {
+          var lk = button('pl-btn pl-btn--marks', null, function () { screenMarks(function () { screenSettings('contrib'); }); });
+          lk.appendChild(flagIcon(18)); lk.appendChild(document.createTextNode(ui.marks.open));
+          c.appendChild(lk);
+        }
         c.appendChild(h('p', 'pl-note0', ui.contrib.text));
         var lab = h('div', 'pl-label0', ui.contrib.who); lab.appendChild(h('span', 'pl-opt', ' · ' + ui.contrib.who_opt));
         c.appendChild(lab);

@@ -858,3 +858,19 @@
 .app-player .pl-vary-h { padding: 14px 0 6px; font-weight: 600; font-size: 15px; border-bottom: 1px solid var(--pl-bd); }
 .app-player .pl-vary-seg .pl-seg-b { white-space: nowrap; }
 @media (max-width: 350px) { .app-player .pl-vary-seg .pl-seg-b { padding: 0 10px; } }
+
+/* Все отметки */
+.app-player .pl-today-links { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.app-player .pl-link--marks, .app-player .pl-btn--marks { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.app-player .pl-btn--marks { width: 100%; }
+.app-player .pl-body--marks { gap: 10px; }
+.app-player .pl-marks-h { display: flex; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--pl-tx2); }
+.app-player .pl-marks-r { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; flex: none; padding: 14px 16px; border: 1px solid var(--pl-bd); border-radius: 16px; background: var(--pl-el); color: var(--pl-tx); font: inherit; text-align: left; cursor: pointer; }
+.app-player .pl-marks-r > svg { flex: none; color: var(--pl-tx2); }
+.app-player .pl-marks-th { font-family: var(--pl-thai); font-size: 20px; line-height: 1.6; }
+.app-player .pl-marks-tr { font-size: 14px; line-height: 1.6; color: var(--pl-tx2); }
+.app-player .pl-marks-r .pl-note0 { margin-top: 4px; }
+/* Выбранная вкладка видна и в тёмной теме */
+.app-player .pl-seg-b[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--pl-ac); font-weight: 600; }
+/* Узкий экран: длинные подписи счётчиков не налезают друг на друга */
+@media (max-width: 350px) { .app-player .pl-stats { gap: 8px; } .app-player .pl-stats .pl-note0 { font-size: 11px; overflow-wrap: anywhere; } }

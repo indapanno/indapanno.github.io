@@ -69,6 +69,7 @@ data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
   check('check.js: разделы сверяются с phrases_count', checkData.checkPrayer(Object.assign({}, st, { sections: [{ from: 1, to: 2, title_ru: 'a' }] }), 'ru').some(x => x.includes('sections')));
   check('лимит — 10 000 предложений', checkData.MAX_PHRASES === 10000); }
 const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+check('экран «Отметки»: вход с «Сегодня» и из «Ошибок в записях»', S10.indexOf('screenMarks(screenToday)') > 0 && S10.indexOf("screenSettings('contrib')") > 0 && ['title', 'open', 'lead', 'fresh', 'found', 'empty', 'sent', 'unsent'].every(k => typeof data.ui.marks[k] === 'string') && data.ui.marks.kinds.length === 4);
 { // меняющиеся слова Патимоккхи
   const pt = data.prayers.find(x => x.id === 'patimokkha'), vs = pt.phrases.filter(f => f.vary);
   check('vary: предложения 13, 15, 16, 20, 27, 42, 43', vs.map(f => f.id).join() === '13,15,16,20,27,42,43');
