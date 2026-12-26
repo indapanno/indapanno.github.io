@@ -1514,7 +1514,7 @@
             var jid = 'j' + i + '-' + (i + 1);
             var js = stateOf(prog, jid);
             var jnow = target && target.id === jid;
-            var pr = h('div', 'pl-prow pl-prow--' + stepClass(js, jnow));
+            var pr = h('div', 'pl-prow pl-prow--' + stepClass(js, jnow) + (seam ? ' pl-prow--seam' : ''));
             pr.setAttribute('data-j', String(i));
             pr.appendChild(knowToggle(p, list, jid, i, i + 1, js, jnow, back));
             var pm = button('pl-prow-main', null, function () { pairSheet(p, i, back); });

@@ -494,7 +494,7 @@
   padding: 8px 10px 8px 2px; cursor: pointer; color: var(--pl-tx); border-radius: 12px;
 }
 .app-player .pl-row-main > svg { flex: none; color: var(--pl-tx2); }
-.app-player .pl-row-n { flex: none; width: 18px; font-size: 13px; color: var(--pl-tx2); text-align: center; font-variant-numeric: tabular-nums; }
+.app-player .pl-row-n { flex: none; min-width: 18px; font-size: 13px; color: var(--pl-tx2); text-align: center; font-variant-numeric: tabular-nums; }
 .app-player .pl-know-t {
   all: unset; box-sizing: border-box; flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
   cursor: pointer; border-radius: 22px;
@@ -662,7 +662,11 @@
 /* Слово без пробелов: переносится и транскрипция */
 .app-player .pl-stage.pl-fit-wrap .pl-tr .pl-nb { white-space: normal; overflow-wrap: anywhere; }
 /* Связка на стыке разделов */
-.app-player .pl-prow-seam { flex: none; font-size: 12px; line-height: 1.5; padding: 0 8px; border: 1px solid var(--pl-bd); border-radius: 10px; color: var(--pl-tx2); }
+/* Стык разделов: пояснение второй строкой, чтобы не выходило за край на узком экране */
+.app-player .pl-prow--seam .pl-prow-main { flex-wrap: wrap; row-gap: 0; height: auto; padding-top: 6px; padding-bottom: 6px; }
+.app-player .pl-prow--seam .pl-prow-t { flex: 1 1 0; }
+.app-player .pl-prow--seam .pl-prow-line { display: none; }
+.app-player .pl-prow-seam { flex: 1 0 100%; box-sizing: border-box; padding-left: 24px; font-size: 12px; line-height: 1.4; text-align: left; color: var(--pl-tx2); }
 /* Ссылка «Весь текст» внизу карты */
 .app-player .pl-link--full { display: inline-flex; align-items: center; gap: 6px; align-self: flex-end; color: var(--pl-ink); }
 /* Весь текст */
