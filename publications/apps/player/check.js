@@ -122,6 +122,8 @@ function checkSections(p, lang, n, at, out) {
     else {
       let next = 1;
       p.sections.forEach((x, k) => {
+        if (x && x.rules != null && !(Number.isInteger(x.rules) && x.rules > 0)) out.push(at + ': sections[' + k + '].rules — целое число больше нуля или нет поля');
+        ['about_ru', 'about_thai'].forEach(f => { if (x && x[f] != null && !(typeof x[f] === 'string' && x[f].trim())) out.push(at + ': sections[' + k + '].' + f + ' — непустая строка или нет поля'); });
         const w = at + ', раздел ' + (k + 1);
         if (!x || typeof x !== 'object') { out.push(w + ': не объект'); return; }
         if (x.from !== next || !Number.isInteger(x.to) || x.to < x.from) out.push(w + ': from/to — подряд, без пропусков');

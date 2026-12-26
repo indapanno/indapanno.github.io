@@ -46,7 +46,7 @@
     for (var i = 0; i < S.length; i++) {
       var x = S[i];
       if (!x || x.from !== at || !(x.to >= x.from) || x.to > n) return null;
-      out.push({ from: x.from, to: x.to, title: typeof x[key] === 'string' ? x[key] : '' });
+      out.push({ from: x.from, to: x.to, title: typeof x[key] === 'string' ? x[key] : '', about: String(x[lang === 'ru' ? 'about_ru' : 'about_thai'] || '').trim(), rules: x.rules | 0 });
       at = x.to + 1;
     }
     // Один раздел — то же, что без разделов: сразу список предложений
@@ -1491,7 +1491,8 @@
             from = secs[secIdx].from; to = secs[secIdx].to;
             head.appendChild(h('div', 'pl-map-sub', titleOf(p)));
             head.appendChild(h('div', 'pl-map-title pl-title-ru', ctx.num(secIdx + 1) + ' · ' + (secs[secIdx].title || (from + '–' + to))));
-            head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1)));
+            if (secs[secIdx].about) head.appendChild(moreLink(secs[secIdx].about, secKicker(secs, secIdx), function () { sectionSheet(secs, secIdx); }));
+            else head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1)));
           } else {
             head.appendChild(titleNode(p, 'pl-map-title'));
             if (aboutOf(p)) head.appendChild(aboutLink(p));
@@ -1581,7 +1582,8 @@
           var body = h('div', 'pl-body pl-body--map');
           var head = h('div', 'pl-map-head');
           head.appendChild(titleNode(p, 'pl-map-title'));
-          head.appendChild(h('div', 'pl-map-sub', ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) + ' · ' + phrCount(p.phrases.length)));
+          if (aboutOf(p)) head.appendChild(aboutLink(p));
+          else head.appendChild(h('div', 'pl-map-sub', ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) + ' · ' + phrCount(p.phrases.length)));
           body.appendChild(head);
           secs.forEach(function (x, k) {
             var n = x.to - x.from + 1, l = 0;
@@ -1679,17 +1681,20 @@
         var v = isOwn(p) ? p.prayer.about : p.prayer[L === 'ru' ? 'about_russian' : 'about_thai'];
         return typeof v === 'string' && v.trim() ? v.trim() : '';
       }
-      function aboutLink(p) {
-        var b = button('pl-map-about', null, function () { aboutSheet(p); });
-        b.appendChild(h('span', 'pl-map-about-t', aboutOf(p).split('\n')[0]));
+      // Строка описания под названием: одна строка и «ещё»
+      function moreLink(text, label, open) {
+        var b = button('pl-map-about', null, open);
+        b.appendChild(h('span', 'pl-map-about-t', text.split('\n')[0]));
         b.appendChild(h('span', 'pl-map-about-more', ui.about.more));
-        b.setAttribute('aria-label', ui.about.kicker);
+        b.setAttribute('aria-label', label);
         return b;
       }
+      function aboutLink(p) { return moreLink(aboutOf(p), ui.about.kicker, function () { aboutSheet(p); }); }
+      function factRow(facts, k, v) { if (!v) return; var r = h('div', 'pl-about-fact'); r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(h('div', 'pl-about-v', v)); facts.appendChild(r); }
       // Сведения о записи: свои строки записи, длина, голос и перевод (одной строкой, если это один человек)
       function aboutFacts(p, steps) {
         var facts = h('div', 'pl-about-facts');
-        function fact(k, v) { if (!v) return; var r = h('div', 'pl-about-fact'); r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(h('div', 'pl-about-v', v)); facts.appendChild(r); }
+        function fact(k, v) { factRow(facts, k, v); }
         var own = isOwn(p) ? [] : (p.prayer[L === 'ru' ? 'facts_russian' : 'facts_thai'] || []);
         own.forEach(function (f) { fact(f.k, f.v); });
         var secs = sectionsOf(p, L);
@@ -1700,21 +1705,31 @@
         return facts;
       }
       function aboutSheet(p) {
+        var orig = p.prayer.name_pali_phonetic_thai;
+        infoSheet(ui.about.kicker, titleNode(p, 'pl-about-title'), orig && orig !== titleOf(p) ? thaiNode(orig, 'pl-about-orig') : null, aboutOf(p), aboutFacts(p));
+      }
+      // О разделе: описание, число правил (если они в разделе есть) и длина с номерами предложений
+      function secKicker(secs, k) { return fmt(ui.about.sec_kicker, { a: ctx.num(k + 1), n: ctx.num(secs.length) }); }
+      function sectionSheet(secs, k) {
+        var x = secs[k], facts = h('div', 'pl-about-facts');
+        factRow(facts, ui.about.rules, x.rules ? ctx.num(x.rules) : '');
+        factRow(facts, ui.about.len, phrCount(x.to - x.from + 1) + ', ' + ctx.num(x.from) + '–' + ctx.num(x.to));
+        infoSheet(secKicker(secs, k), h('div', 'pl-about-title pl-title-ru', x.title), null, x.about, facts);
+      }
+      function infoSheet(kicker, title, orig, text, facts) {
         var wrap = h('div', 'pl-modal');
         var scrim = button('pl-scrim', null, function () { close(); });
         scrim.setAttribute('aria-label', ui.aria.close);
         wrap.appendChild(scrim);
         var sh = h('div', 'pl-sheet pl-sheet--about');
         sh.setAttribute('role', 'dialog');
-        sh.setAttribute('aria-label', ui.about.kicker);
+        sh.setAttribute('aria-label', kicker);
         sh.appendChild(h('span', 'pl-grab'));
         dragClose(sh, function () { close(); });
-        sh.appendChild(h('div', 'pl-kicker2', ui.about.kicker));
-        sh.appendChild(titleNode(p, 'pl-about-title'));
-        var orig = p.prayer.name_pali_phonetic_thai;
-        if (orig && orig !== titleOf(p)) sh.appendChild(thaiNode(orig, 'pl-about-orig'));
-        aboutOf(p).split(/\n+/).forEach(function (para) { sh.appendChild(h('p', 'pl-about-p', para)); });
-        var facts = aboutFacts(p);
+        sh.appendChild(h('div', 'pl-kicker2', kicker));
+        sh.appendChild(title);
+        if (orig) sh.appendChild(orig);
+        text.split(/\n+/).forEach(function (para) { sh.appendChild(h('p', 'pl-about-p', para)); });
         sh.appendChild(facts);
         wrap.appendChild(sh);
         app.appendChild(wrap);
