@@ -804,7 +804,6 @@
 .app-player .pl-contrib .pl-btn--pri { width: 100%; gap: 8px; }
 
 /* 1.0 — отметки во время занятия и их разбор */
-.app-player .pl-nb.pl-mark { text-decoration: underline wavy var(--pl-ac); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .app-player .pl-stage .pl-nb { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .app-player .pl-toast {
   position: absolute; left: 16px; right: 16px; bottom: 28px; z-index: 5; display: flex; align-items: center; gap: 12px;
@@ -836,7 +835,6 @@
 
 /* Слова, которые меняются от собрания к собранию */
 .app-player .pl-vary { text-decoration: underline dotted var(--pl-tx2); text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.app-player .pl-nb.pl-vary.pl-mark { text-decoration: underline wavy var(--pl-ac); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .app-player .pl-vary-note { font-size: 13px; line-height: 1.4; color: var(--pl-tx2); }
 .app-player .pl-vary-note--stage { align-self: stretch; font-size: 15px; }
 .app-player .pl-vary-row { border-top: 1px solid var(--pl-bd); padding-top: 12px; }
@@ -874,3 +872,24 @@
 .app-player .pl-seg-b[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--pl-ac); color: var(--pl-ink); font-weight: 600; }
 /* Узкий экран: длинные подписи счётчиков не налезают друг на друга */
 @media (max-width: 350px) { .app-player .pl-stats { gap: 8px; } .app-player .pl-stats .pl-note0 { font-size: 11px; overflow-wrap: anywhere; } }
+
+/* Отметка «что-то не так»: красная волна поверх букв; когда голос молчит, сереет вместе с текстом */
+.app-player { --pl-err: #FF6A5C; }
+.app-player[data-app-theme="light"] { --pl-err: #D8261A; }
+.app-player .pl-nb.pl-mark { position: relative; display: inline; }
+.app-player .pl-nb.pl-mark::after {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(1.069em + 4px); height: 6px; pointer-events: none;
+  background: var(--pl-err); transition: background-color 0.35s ease;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M-3 3Q0 -.6 3 3T9 3T15 3' fill='none' stroke='%23000' stroke-width='2.1'/%3E%3C/svg%3E") 0 0 / 12px 6px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M-3 3Q0 -.6 3 3T9 3T15 3' fill='none' stroke='%23000' stroke-width='2.1'/%3E%3C/svg%3E") 0 0 / 12px 6px repeat-x;
+}
+.app-player .pl-stage--turn .pl-nb.pl-mark::after { background: var(--pl-dim); }
+.app-player .pl-nb.pl-vary.pl-mark { text-decoration: none; }
+.app-player .pl-nb.pl-mark.pl-mark--wrap { text-decoration: underline wavy var(--pl-err); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.app-player .pl-nb.pl-mark.pl-mark--wrap::after { display: none; }
+.app-player .pl-stage--turn .pl-nb.pl-mark.pl-mark--wrap { text-decoration-color: var(--pl-dim); }
+.app-player .pl-marks-was { font-size: 15px; color: var(--pl-tx2); margin-top: 6px; }
+.app-player .pl-marks-was .pl-mark { color: var(--pl-tx); }
+.app-player .pl-who-why { margin: 4px 0 10px; }
+.app-player .pl-who--2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.app-player .pl-who-c[aria-checked="true"] { color: var(--pl-ink); background: var(--pl-hl); }

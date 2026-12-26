@@ -105,8 +105,8 @@ if (ljs !== null) {
   { // адреса ctx.asset: своя папка и репозитории со звуком audio, audio-2 … audio-999
     let url = null;
     try { url = new Function(assetBlock.replace(/function loadAsset[\s\S]*$/, '') + '; return assetUrl;')(); } catch (e) { url = null; }
-    const U = p => (url ? url('player', '1.8.1', p) : undefined);
-    check('ctx.asset: файл приложения — своя папка и версия', U('records/a_ru.json') === '/publications/apps/player/records/a_ru.json?v=1.8.1', String(U('records/a_ru.json')));
+    const U = p => (url ? url('player', '1.9.0', p) : undefined);
+    check('ctx.asset: файл приложения — своя папка и версия', U('records/a_ru.json') === '/publications/apps/player/records/a_ru.json?v=1.9.0', String(U('records/a_ru.json')));
     check('ctx.asset: @audio и @audio-N — репозитории со звуком на том же домене', U('@audio/x/1.mp3') === '/audio/x/1.mp3' && U('@audio-2/x/1.mp3') === '/audio-2/x/1.mp3' && U('@audio-15/x-y/10.mp3') === '/audio-15/x-y/10.mp3');
     const no = ['@terms/x.mp3', '@audio-0/x.mp3', '@audiox/x.mp3', '@audio/../x.mp3', '@audio//evil.example/x.mp3', '@audio/', '@/x.mp3', '@@audio/x.mp3', '@audio/https://a.b/x.mp3', '@audio/x.mp3?y', '../x.mp3', '//evil.example/x.mp3', null, 5];
     check('ctx.asset: другие репозитории, «..» и чужие адреса — отказ', !!url && no.every(p => U(p) === null), no.filter(p => U(p) !== null).join(', '));

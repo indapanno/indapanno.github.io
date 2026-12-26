@@ -374,14 +374,31 @@
   // То же для перевода: слово ищем внутри строки
   function varyNode(text, cls, vary) {
     var e = h('div', cls), rest = String(text || '');
+    // Каждое слово — отдельно: его можно отметить
+    function put(box, t) { t.split(/( +)/).forEach(function (x) { if (!x) return; box.appendChild(/^ /.test(x) ? document.createTextNode(x) : h('span', 'pl-nb', x)); }); }
     (vary || []).forEach(function (w) {
       var at = rest.indexOf(w); if (!w || at < 0) return;
-      e.appendChild(document.createTextNode(rest.slice(0, at)));
-      e.appendChild(h('span', 'pl-vary', w));
+      put(e, rest.slice(0, at));
+      var v = h('span', 'pl-vary'); put(v, w); e.appendChild(v);
       rest = rest.slice(at + w.length);
     });
-    e.appendChild(document.createTextNode(rest));
+    put(e, rest);
     return e;
+  }
+  // Место отметки ищем по буквам, без пробелов и дефисов: так оно переживает правку транскрипции
+  function letters(t) { return String(t || '').replace(/[\s\-–—.,;:!?«»"()\u200b]/g, '').toLowerCase(); }
+  function wordStart(line, w) { var n = 0, all = line.querySelectorAll('.pl-nb'); for (var i = 0; i < all.length && all[i] !== w; i++) n += letters(all[i].textContent).length; return n; }
+  // Слово перенеслось на вторую строку — волну рисует сам браузер, под буквами
+  function wrapMarks(box) { [].forEach.call(box.querySelectorAll('.pl-mark'), function (w) { w.classList.remove('pl-mark--wrap'); if (w.getClientRects().length > 1) w.classList.add('pl-mark--wrap'); }); }
+  // Подчеркнуть отмеченное слово в строке; false — такого места в строке больше нет
+  function showMark(line, m) {
+    var ws = [].slice.call(line.querySelectorAll('.pl-nb')), all = ws.map(function (w) { return letters(w.textContent); }), s = all.join(''), q = letters(m.word);
+    var best = -1, at = q ? s.indexOf(q) : -1;
+    while (at >= 0) { if (best < 0 || (m.o >= 0 && Math.abs(at - m.o) < Math.abs(best - m.o))) best = at; at = s.indexOf(q, at + 1); }
+    if (best < 0) return false;
+    var n = 0;
+    ws.forEach(function (w, i) { var a = n; n += all[i].length; if (all[i] && a < best + q.length && n > best) w.classList.add('pl-mark'); });
+    return true;
   }
 
   // Встроенный аудиоэлемент: один на всё приложение (iPhone играет при заблокированном экране только его)
@@ -413,7 +430,7 @@
     mount: function (root, ctx) {
       var ui = ctx.data.ui;
       var L = ctx.lang;
-      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L, fix: 'fix:' + L, ver: 'ver:' + L, mark: 'mark:' + L, who: 'who:' + L };
+      var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L, fix: 'fix:' + L, ver: 'ver:' + L, mark: 'mark:' + L, who: 'who:' + L, yrs: 'yrs:' + L };
       var OWN_ID_RE = /^own-[a-z0-9]{4,16}$/;
       var SPEED = Number(window.__plSpeed) > 0 ? Number(window.__plSpeed) : 1; // только для проверки у себя (_preview)
       var reduced = !!ctx.reducedMotion;
@@ -928,18 +945,26 @@
           function over() { return need() > stage.clientHeight + 1 || wide(); }
           for (var k = 0; k < FIT.length && over(); k++) { stage.classList.add(FIT[k]); if (wide()) stage.classList.add('pl-fit-wrap'); }
           if (over()) stage.classList.add('pl-fit-scroll');
+          wrapMarks(stage);
         }
         // Отметка «что-то не так»: долгое нажатие на слово, занятие не останавливается
         var toastEl = null, toastT = 0;
-        function markKey(m) { return m.pid + '|' + m.i + '|' + m.line + '|' + m.word; }
+        function markKey(m) { return m.pid + '|' + m.i + '|' + m.line + '|' + m.word + '|' + (m.o >= 0 ? m.o : ''); }
+        function lineOf(w) { return w.closest('.pl-th, .pl-tr, .pl-tl'); }
+        function lineKey(e) { return e.classList.contains('pl-th') ? 'th' : e.classList.contains('pl-tr') ? 'tr' : 'tl'; }
         function toggleMark(w) {
           var pair = w.closest('.pl-pair'); if (!pair) return;
-          var m = { pid: p.id, i: Number(pair.dataset.i), uid: u.id, line: w.closest('.pl-th') ? 'th' : 'tr', word: w.textContent, part: cy.part, at: localDate(Date.now()) };
-          var all = marks(), k = markKey(m), had = all.some(function (x) { return markKey(x) === k; });
-          all = all.filter(function (x) { return markKey(x) !== k; });
-          if (!had) all.push(m);
+          var ln = lineOf(w), key = lineKey(ln), i0 = Number(pair.dataset.i), had = w.classList.contains('pl-mark');
+          var m = { pid: p.id, i: i0, uid: u.id, line: key, word: w.textContent, o: wordStart(ln, w), part: cy.part, at: localDate(Date.now()) };
+          var all = marks();
+          if (had) all = all.filter(function (x) {
+            if (x.pid !== p.id || x.i !== i0 || x.line !== key) return true;
+            var t = ln.cloneNode(true); [].forEach.call(t.querySelectorAll('.pl-mark'), function (q) { q.classList.remove('pl-mark'); });
+            showMark(t, x); return !t.querySelectorAll('.pl-nb')[[].indexOf.call(ln.querySelectorAll('.pl-nb'), w)].classList.contains('pl-mark');
+          });
+          else all.push(m);
           ctx.storage.set(K.mark, all.slice(-60));
-          w.classList.toggle('pl-mark', !had);
+          paintMarks();
           if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* ничего */ }
           if (!had) showToast(w, m);
         }
@@ -956,13 +981,11 @@
         function paintMarks() {
           if (!textBox) return;
           var mine = marks().filter(function (x) { return x.pid === p.id; });
+          [].forEach.call(textBox.querySelectorAll('.pl-mark'), function (w) { w.classList.remove('pl-mark'); });
           [].forEach.call(textBox.querySelectorAll('.pl-pair'), function (pr) {
-            var i = Number(pr.dataset.i);
-            [].forEach.call(pr.querySelectorAll('.pl-th .pl-nb, .pl-tr .pl-nb'), function (w) {
-              var line = w.closest('.pl-th') ? 'th' : 'tr';
-              w.classList.toggle('pl-mark', mine.some(function (x) { return x.i === i && x.line === line && x.word === w.textContent; }));
-            });
+            mine.forEach(function (x) { if (x.i !== Number(pr.dataset.i)) return; var ln = pr.querySelector('.pl-' + x.line); if (ln) showMark(ln, x); });
           });
+          wrapMarks(textBox);
         }
         function paintBar() { if (barFill) barFill.style.width = (100 * cy.el / (cy.lens[cy.part] * 60000)).toFixed(2) + '%'; }
         function paint() {
@@ -1008,7 +1031,7 @@
             var lb = button('pl-listen', null, null);
             lb.setAttribute('aria-label', ui.aria.hold_listen);
             lb.appendChild(icon('ear', 28));
-            holdable(lb, function () { transitioning = false; listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, false, function () { listening = false; lb.classList.remove('pl-listen--on'); if (!paused) play(snd.silence, true); }); },
+            holdable(lb, function () { transitioning = false; listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, true); },
               function () { lb.classList.remove('pl-listen--on'); if (listening) { listening = false; if (!paused) play(snd.silence, true); } });
             [[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]].forEach(function (x) {
               var col = h('div', 'pl-listen-col'); col.appendChild(x[0]); col.appendChild(h('span', 'pl-listen-l', x[1])); pr.appendChild(col);
@@ -1125,7 +1148,7 @@
           wrap.addEventListener('pointerdown', function (e) {
             if (overlay || e.target.closest('.pl-listen') || e.target.closest('.pl-toast')) return;
             downAt = Date.now();
-            var w = cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb');
+            var w = cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb, .pl-tl .pl-nb');
             if (w) { clearTimeout(markTimer); markTimer = setTimeout(function () { downAt = 0; toggleMark(w); }, 550); }
             if (cy.part === 2 && !paused) {
               clearTimeout(peekTimer);
@@ -1251,12 +1274,14 @@
           function row(p, i, m, sub, open) {
             var f = phrase(p, i), b = button('pl-marks-r', null, open), g = h('span', 'pl-grow');
             b.appendChild(h('span', 'pl-row-n', ctx.num(i)));
-            [['th', f.th, 'pl-marks-th'], ['tr', f.tr, 'pl-marks-tr']].forEach(function (x) {
+            var seen = !m;
+            [['th', f.th, 'pl-marks-th'], ['tr', f.tr, 'pl-marks-tr'], ['tl', m && m.line === 'tl' ? f.tl : '', 'pl-marks-tr']].forEach(function (x) {
               if (!x[1]) return;
               var n = thaiNode(x[1], x[2]);
-              if (m && x[0] === m.line) [].forEach.call(n.children, function (w) { if (w.textContent === m.word) w.classList.add('pl-mark'); });
+              if (m && x[0] === m.line && showMark(n, m)) seen = true;
               g.appendChild(n);
             });
+            if (!seen) { var ws = h('div', 'pl-marks-was', ui.marks.was + ' '); ws.appendChild(h('span', 'pl-nb pl-mark', m.word)); g.appendChild(ws); }
             g.appendChild(h('div', 'pl-note0', titleOf(p) + (sub ? ' · ' + sub : '')));
             b.appendChild(g); b.appendChild(icon('chev', 18));
             body.appendChild(b);
@@ -1275,6 +1300,7 @@
             });
           }
           app.appendChild(body);
+          wrapMarks(body);
           app.appendChild(foot());
         });
       }
@@ -1297,7 +1323,7 @@
         list = list.filter(function (m) { var q = prayerById(m.pid); return q && m.i <= q.phrases.length; });
         if (idx >= list.length) { back(); return; }
         var m = list[idx], p = prayerById(m.pid), i = m.i;
-        function drop() { ctx.storage.set(K.mark, marks().filter(function (x) { return !(x.pid === m.pid && x.i === m.i && x.line === m.line && x.word === m.word); })); }
+        function drop() { ctx.storage.set(K.mark, marks().filter(function (x) { return !(x.pid === m.pid && x.i === m.i && x.line === m.line && x.word === m.word && x.o === m.o); })); }
         function next() { drop(); screenTriage(list, idx + 1, back); }
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
@@ -1307,13 +1333,14 @@
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(fmt(ui.mark.listen, { n: ctx.num(i) })));
           body.appendChild(lis);
           var f = phrase(p, i);
-          if (f.tl) body.appendChild(h('div', 'pl-sheet-tl', f.tl));
-          [['th', f.th, 'pl-sheet-th'], ['tr', f.tr, 'pl-sheet-tr']].forEach(function (x) {
+          var seen = false;
+          [['tl', f.tl, 'pl-sheet-tl'], ['th', f.th, 'pl-sheet-th'], ['tr', f.tr, 'pl-sheet-tr']].forEach(function (x) {
             if (!x[1]) return;
             var n = thaiNode(x[1], x[2]);
-            if (x[0] === m.line) [].forEach.call(n.children, function (w) { if (w.textContent === m.word) w.classList.add('pl-mark'); });
+            if (x[0] === m.line && showMark(n, m)) seen = true;
             body.appendChild(n);
           });
+          if (!seen) { var ws = h('div', 'pl-marks-was', ui.marks.was + ' '); ws.appendChild(h('span', 'pl-nb pl-mark', m.word)); body.appendChild(ws); }
           body.appendChild(h('div', 'pl-label0 pl-q', ui.mark.q));
           var opts = h('div', 'pl-opts');
           function opt(k, fn) { var b = button('pl-opt-row', null, fn); b.appendChild(h('b', '', ui.mark.opts[k][0])); b.appendChild(h('span', 'pl-note0', ui.mark.opts[k][1])); opts.appendChild(b); }
@@ -1332,6 +1359,7 @@
           opt(3, next);
           body.appendChild(opts);
           app.appendChild(body);
+          wrapMarks(body);
           app.appendChild(foot());
           return { cleanup: function () { stopAudio(); } };
         });
@@ -2776,17 +2804,26 @@
           c.appendChild(lk);
         }
         c.appendChild(h('p', 'pl-note0', ui.contrib.text));
-        var lab = h('div', 'pl-label0', ui.contrib.who); lab.appendChild(h('span', 'pl-opt', ' · ' + ui.contrib.who_opt));
+        var lab = h('div', 'pl-label0 pl-who-h', ui.contrib.who); lab.appendChild(h('span', 'pl-opt', ' · ' + ui.contrib.who_opt));
         c.appendChild(lab);
-        var who = ctx.storage.get(K.who) || '';
-        var chips = h('div', 'pl-who'); chips.setAttribute('role', 'radiogroup');
-        ['monk', 'novice', 'lay'].forEach(function (k, idx) {
-          var b = button('pl-who-c', ui.contrib.who_list[idx], function () { who = who === k ? '' : k; if (who) ctx.storage.set(K.who, who); else ctx.storage.remove(K.who); paint(); });
-          b.setAttribute('role', 'radio'); b.dataset.k = k; chips.appendChild(b);
-        });
-        function paint() { [].forEach.call(chips.children, function (b) { b.setAttribute('aria-checked', String(b.dataset.k === who)); }); }
-        paint();
-        c.appendChild(chips);
+        c.appendChild(h('p', 'pl-note0 pl-who-why', ui.contrib.who_why));
+        // Выбор одной кнопки из ряда; второе нажатие снимает выбор
+        function picker(cls, keys, names, store, after, pick) {
+          var box = h('div', cls); box.setAttribute('role', 'radiogroup');
+          function paint() { var v = ctx.storage.get(store) || ''; [].forEach.call(box.children, function (b) { b.setAttribute('aria-checked', String(b.dataset.k === v)); }); if (after) after(v); }
+          keys.forEach(function (k, idx) {
+            var b = button('pl-who-c', names[idx], function () { if (ctx.storage.get(store) === k) ctx.storage.remove(store); else ctx.storage.set(store, k); if (pick) pick(); paint(); });
+            b.setAttribute('role', 'radio'); b.dataset.k = k; box.appendChild(b);
+          });
+          return { box: box, paint: paint };
+        }
+        var yrs = h('div', 'pl-yrs');
+        var yl = h('div', 'pl-label0'); yrs.appendChild(yl);
+        var yp = picker('pl-who pl-who--2 pl-who--yrs', ['0', '1-4', '5-9', '10+'], ui.contrib.years_list, K.yrs);
+        yrs.appendChild(yp.box); yp.paint();
+        var wp = picker('pl-who pl-who--2', WHO, ui.contrib.who_list, K.who, function (v) { var k = ['monk', 'nun', 'novice', 'novice_f'].indexOf(v); yrs.hidden = k < 0; yl.textContent = k < 0 ? '' : ui.contrib.years[k]; }, function () { ctx.storage.remove(K.yrs); yp.paint(); });
+        wp.paint();
+        c.appendChild(wp.box); c.appendChild(yrs);
         var m = msgBox();
         var sb = button('pl-btn pl-btn--pri', null, function () {
           var st = contribStats();
@@ -2810,8 +2847,10 @@
         return c;
       }
       // Файл для сообщества: только исправления и проверки, без прогресса
+      var WHO = ['monk', 'nun', 'novice', 'novice_f', 'layman', 'laywoman'];
       function fixFile() {
-        var o = { app: 'player', kind: 'fixes', version: 1, lang: L, app_version: String(ctx.data.version || ''), date: new Date().toISOString().slice(0, 10), who: ctx.storage.get(K.who) || null, fixes: [], checks: [] };
+        var who = WHO.indexOf(ctx.storage.get(K.who)) < 0 ? null : ctx.storage.get(K.who);
+        var o = { app: 'player', kind: 'fixes', version: 1, lang: L, app_version: String(ctx.data.version || ''), date: new Date().toISOString().slice(0, 10), who: who, years: who ? ctx.storage.get(K.yrs) || null : null, fixes: [], checks: [] };
         var all = fixes(), v = verifs(), ed = edits();
         Object.keys(all).forEach(function (pid) {
           var p = prayerById(pid);
@@ -2823,7 +2862,7 @@
         Object.keys(v).forEach(function (pid) { Object.keys(v[pid]).forEach(function (i) { o.checks.push({ record: pid, n: Number(i), ok: v[pid][i] === 'ok' }); }); });
         return o;
       }
-      var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who'];
+      var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who', 'yrs'];
       function exportAll(m) {
         var o = { app: 'player', kind: 'backup', version: 1, lang: L, date: new Date().toISOString().slice(0, 10), data: {}, own: [] };
         BACKUP_KEYS.forEach(function (k) { var v = ctx.storage.get(K[k]); if (v !== null && v !== undefined) o.data[k] = v; });

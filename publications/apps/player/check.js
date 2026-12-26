@@ -44,7 +44,7 @@ const UI = {
   'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': [],
   'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': [], 'prayer.seam': [], 'full.open': [], 'full.title': [], 'full.note': ['{name}', '{n}'], 'done.lead': [], 'done.partner': [], 'done.alone': [], 'done.fix': [], 'done.full_btn': [], 'today.check_when_today': [], 'today.check_when_slept': [], 'cycle.extra_title': [], 'cycle.extra_text': [], 'cycle.extra_min': ['{n}'], 'info.title': [], 'info.step': ['{n}', '{m}'], 'info.now': [], 'info.section': ['{n}', '{m}'], 'info.sec_phr': ['{a}', '{b}'], 'info.sec_learned': ['{n}', '{m}'], 'info.learned': ['{n}', '{m}'], 'info.reads': ['{name}'], 'info.translation': ['{name}'], 'info.about_all': [], 'info.back': [], 'cycle.skip_part': ['{n}'], 'cycle.skip_end': [], 'cycle.partial_title': [], 'cycle.partial_text': ['{unit}'], 'cycle.partial_again': [], 'aria.prev_part': [], 'aria.next_part': [],
   'fix.flag': [], 'fix.flag_off': [], 'fix.flag_on': [], 'fix.text_label': [], 'fix.text_none': [], 'fix.text_changed': ['{list}'], 'fix.fields.th': [], 'fix.fields.tr': [], 'fix.fields.tl': [], 'fix.audio_q': [], 'fix.note': [], 'fix.empty': [], 'fix.edit_note_on': [], 'fix.badge_t': [], 'fix.badge': [],
-  'contrib.title': [], 'contrib.text': [], 'contrib.who': [], 'contrib.who_opt': [], 'contrib.save': [], 'contrib.saved': [], 'contrib.nothing': [], 'contrib.send': ['{link}'],
+  'contrib.title': [], 'contrib.text': [], 'contrib.who': [], 'contrib.who_opt': [], 'contrib.who_why': [], 'contrib.save': [], 'contrib.saved': [], 'contrib.nothing': [], 'contrib.send': ['{link}'],
   'mark.toast': [], 'mark.undo': [], 'mark.done_text': [], 'mark.look': [], 'mark.later': [], 'mark.title': ['{n}', '{m}'], 'mark.listen': ['{n}'], 'mark.q': [], 'mark.trad_note': [], 'mark.hint': [],
   'verify.btn': [], 'verify.title': [], 'verify.count': ['{k}', '{m}'], 'verify.phrase': ['{n}'], 'verify.listen': [], 'verify.q': [], 'verify.ok': [], 'verify.no': [], 'verify.skip': [], 'verify.all_done': [], 'verify.rest_skipped': [], 'verify.thanks': [], 'verify.back': []
 };
@@ -175,9 +175,13 @@ function check(data, opts) {
     if (!Array.isArray(ps) || ps.length !== 4 || !ps.every(str)) out.push('ui.cycle.part_short: 4 строки — по одной на часть');
     const hs = get(data.ui, 'set.home_steps');
     if (!Array.isArray(hs) || !hs.length || !hs.every(str)) out.push('ui.set.home_steps: список строк');
-    ['unit.phr_forms', 'unit.sec_forms', 'info.step_forms', 'contrib.f_fix', 'contrib.f_ver', 'contrib.f_mark', 'mark.forms', 'fix.audio', 'contrib.who_list'].forEach(k => {
+    ['unit.phr_forms', 'unit.sec_forms', 'info.step_forms', 'contrib.f_fix', 'contrib.f_ver', 'contrib.f_mark', 'mark.forms', 'fix.audio'].forEach(k => {
       const v = get(data.ui, k);
       if (!Array.isArray(v) || v.length !== 3 || !v.every(str)) out.push('ui.' + k + ': 3 формы слова');
+    });
+    [['contrib.who_list', 6], ['contrib.years', 4], ['contrib.years_list', 4]].forEach(x => {
+      const v = get(data.ui, x[0]);
+      if (!Array.isArray(v) || v.length !== x[1] || !v.every(str)) out.push('ui.' + x[0] + ': ' + x[1] + ' строк');
     });
     const mo = get(data.ui, 'mark.opts');
     if (!Array.isArray(mo) || mo.length !== 4 || !mo.every(x => Array.isArray(x) && x.length === 2 && x.every(str))) out.push('ui.mark.opts: 4 пары [ответ, пояснение]');

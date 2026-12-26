@@ -69,7 +69,7 @@ data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
   check('check.js: разделы сверяются с phrases_count', checkData.checkPrayer(Object.assign({}, st, { sections: [{ from: 1, to: 2, title_ru: 'a' }] }), 'ru').some(x => x.includes('sections')));
   check('лимит — 10 000 предложений', checkData.MAX_PHRASES === 10000); }
 const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-check('экран «Отметки»: вход с «Сегодня» и из «Ошибок в записях»', S10.indexOf('screenMarks(screenToday)') > 0 && S10.indexOf("screenSettings('contrib')") > 0 && ['title', 'open', 'lead', 'fresh', 'found', 'empty', 'sent', 'unsent'].every(k => typeof data.ui.marks[k] === 'string') && data.ui.marks.kinds.length === 4);
+check('экран «Отметки»: вход с «Сегодня» и из «Ошибок в записях»', S10.indexOf('screenMarks(screenToday)') > 0 && S10.indexOf("screenSettings('contrib')") > 0 && ['title', 'open', 'lead', 'fresh', 'found', 'empty', 'sent', 'unsent', 'was'].every(k => typeof data.ui.marks[k] === 'string') && data.ui.marks.kinds.length === 4);
 { // меняющиеся слова Патимоккхи
   const pt = data.prayers.find(x => x.id === 'patimokkha'), vs = pt.phrases.filter(f => f.vary);
   check('vary: предложения 13, 15, 16, 20, 27, 42, 43', vs.map(f => f.id).join() === '13,15,16,20,27,42,43');
@@ -260,10 +260,12 @@ check('check.js: описание не строка — ошибка', checkData
 { const S8 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   const C8 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
   check('хранилище: fix, ver, mark, who', /fix: 'fix:'/.test(S8.replace(/\s+/g, ' ')) || (S8.indexOf("fix:") > 0 && S8.indexOf("mark:") > 0 && S8.indexOf("who:") > 0));
-  check('копия плеера включает ошибки, сверку, отметки и «кто вы»', S8.indexOf("var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who'];") > 0);
+  check('копия плеера включает ошибки, сверку, отметки и «кто вы»', S8.indexOf("var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who', 'yrs'];") > 0);
+  check('роль: шесть, годы — для четырёх, при смене роли сбрасываются', data.ui.contrib.who_list.length === 6 && data.ui.contrib.years.length === 4 && data.ui.contrib.years_list.length === 4 && S8.indexOf('ctx.storage.remove(K.yrs); yp.paint();') > 0);
+  check('голос в части 4 — по кругу, пока держим', S8.indexOf('play(snd.voice, true); },') > 0);
   check('блок «Ошибка в записи» не показывается для своих записей', S8.indexOf('var fx = isOwn(p) ? null : fixBlock(') > 0);
   check('исправление хранит исходный текст и версию записи', /base: \{ th:/.test(S8) && S8.indexOf('ver: String(ctx.data.version') > 0);
-  check('отметка — долгое нажатие на слово, только в частях 1–2 и не на паузе', S8.indexOf("cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb')") > 0 && S8.indexOf('toggleMark(w); }, 550)') > 0);
+  check('отметка — долгое нажатие на слово, только в частях 1–2 и не на паузе', S8.indexOf("cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb, .pl-tl .pl-nb')") > 0 && S8.indexOf('toggleMark(w); }, 550)') > 0);
   check('отметок не больше 60', S8.indexOf('ctx.storage.set(K.mark, all.slice(-60))') > 0);
   check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
   check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
@@ -271,7 +273,7 @@ check('check.js: описание не строка — ошибка', checkData
   check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("mark('no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped); }, null, { fixOn: true })") > 0);
   check('файл для сообщества: только исправления и сверка, без прогресса', /function fixFile\(\)/.test(S8) && S8.slice(S8.indexOf('function fixFile()'), S8.indexOf('var BACKUP_KEYS')).indexOf('progOf') < 0 && S8.indexOf("kind: 'fixes'") > 0);
   check('подсказка про отметки — один раз, и строка в «Помощи»', S8.indexOf('saveSettings({ markHint: 1 })') > 0 && S8.indexOf("if (ui.mark && ui.mark.hint) c3.appendChild") > 0);
-  check('CSS 1.0: отметка волной, всплывашка, ответы слева', C8.indexOf('.pl-nb.pl-mark { text-decoration: underline wavy') > 0 && C8.indexOf('.app-player .pl-toast {') > 0 && /\.pl-opt-row \{[^}]*text-align: left/.test(C8));
+  check('CSS 1.0: отметка волной, всплывашка, ответы слева', /\.pl-nb\.pl-mark::after \{[^}]*var\(--pl-err\)/.test(C8) && /\.pl-stage--turn \.pl-nb\.pl-mark::after \{ background: var\(--pl-dim\)/.test(C8) && C8.indexOf('.app-player .pl-toast {') > 0 && /\.pl-opt-row \{[^}]*text-align: left/.test(C8));
   check('длинное слово переносится внутри, без прокрутки вбок (кроме экрана занятия)', C8.indexOf('.app-player .pl-nb { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }') > 0 && C8.indexOf('.app-player .pl-stage .pl-nb { display: inline; white-space: nowrap; }') > 0);
   check('UI 1.0', data.ui.mark.opts.length === 4 && data.ui.verify.count.indexOf('{k}') >= 0 && data.ui.contrib.send.indexOf('{link}') >= 0 && data.ui.fix.audio.length === 3);
   check('UI 1.0: без громких обещаний — «если подтвердят»', /подтвердят/.test(data.ui.fix.flag_on) && /Подтверждённые/.test(data.ui.contrib.text)); }
