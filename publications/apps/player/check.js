@@ -130,6 +130,7 @@ function checkVary(f, w, out) {
     if (v.tabs.length > 1 && !str(t.name)) out.push(w + ': vary.tabs — у вкладки нет названия');
     if (!Array.isArray(t.rows) || !t.rows.length) { out.push(w + ': vary.tabs — нет строк'); return; }
     t.rows.forEach(r => {
+      if (str(r.head)) return;
       if (!str(r.text) && !(str(r.th) && str(r.cy))) out.push(w + ': vary — в строке нужны th и cy или text');
       if (r.rec) { rec++; v.th.forEach(s => { if (String(r.th).split(' ').indexOf(s) < 0) out.push(w + ': vary — вариант «как в записи» не совпадает с текстом'); }); }
     });

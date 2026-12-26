@@ -855,3 +855,6 @@
 /* Лист предложения на низком экране прокручивается, а не уходит за верхний край */
 .app-player .pl-modal .pl-sheet--line { max-height: 92%; overflow-y: auto; box-sizing: border-box; }
 .app-player .pl-modal .pl-sheet--line > * { flex-shrink: 0; }
+.app-player .pl-vary-h { padding: 14px 0 6px; font-weight: 600; font-size: 15px; border-bottom: 1px solid var(--pl-bd); }
+.app-player .pl-vary-seg .pl-seg-b { white-space: nowrap; }
+@media (max-width: 350px) { .app-player .pl-vary-seg .pl-seg-b { padding: 0 10px; } }

@@ -1753,6 +1753,7 @@
           if (t.text) t.text.split('\n').forEach(function (x) { pane.appendChild(h('p', 'pl-vary-p', x)); });
           var list = h('div', 'pl-about-facts' + (t.rows.some(function (r) { return r.k.length > 5; }) ? ' pl-vary-wide' : ''));
           t.rows.forEach(function (r) {
+            if (r.head) { list.appendChild(h('div', 'pl-vary-h', r.head)); return; }
             var row = h('div', 'pl-about-fact pl-vary-f' + (r.rec ? ' pl-vary-f--rec' : ''));
             if (r.k) row.appendChild(h('div', 'pl-about-k pl-vary-k', r.k));
             var val = h('div', 'pl-about-v');

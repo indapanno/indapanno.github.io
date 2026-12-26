@@ -1,7 +1,7 @@
 {
  "app": "player",
  "lang": "ru",
- "version": "1.6",
+ "version": "1.7",
  "ui": {
   "title": "Плеер для заучивания",
   "credit": "Создано монахом {link}",

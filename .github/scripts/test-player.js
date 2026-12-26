@@ -83,6 +83,13 @@ const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   let ok = true;
   for (let k = 1; k <= 7; k++) { if (num(row(15, 0, k)) !== k - 1 || num(row(16, 0, k)) !== 8 - k) ok = false; if (num(row(15, 1, k)) !== k - 1) ok = false; if (k < 7 && num(row(16, 1, k)) !== 7 - k) ok = false; }
   check('vary: прошло + наступила + осталось = упосатх в сезоне (8 и 7)', ok && num(row(15, 0, 8)) === 7 && num(row(16, 0, 8)) === 8 && num(row(16, 1, 7)) === 7);
+  // Добавочный месяц: зима и лето — 10, дожди — 9 и паварана
+  N['นว'] = 9; N['ทส'] = 10;
+  const part = (i, rains) => { const r = pt.phrases[i - 1].vary.tabs[2].rows, at = r.findIndex(x => x.head === 'Дожди'); return rains ? r.slice(at) : r.slice(0, at); };
+  const g = (i, rains, k) => num(part(i, rains).find(r => r.k === k + '-я'));
+  let ex = true;
+  [[false, 10], [true, 9]].forEach(x => { for (let k = 1; k <= x[1]; k++) { if (g(15, x[0], k) !== k - 1) ex = false; if (g(16, x[0], k) !== (k < x[1] ? x[1] - k : x[1])) ex = false; } });
+  check('vary: добавочный месяц — 10 упосатх, в дожди 9 и паварана', ex);
 }
 check('плеер загружает records/*.json при запуске и не показывает запись, если файл не загрузился', S10.indexOf('ctx.asset(p.phrases_file)') > 0 && S10.indexOf('function builtIn()') > 0 && S10.indexOf('o.phrases.length === p.phrases_count') > 0);
 check('до загрузки файла число предложений — phrases_count (карточка в статье)', S10.indexOf('function nPhr(p)') > 0 && S10.indexOf('units(nPhr(p), sectionsOf(p, lang))') > 0);
