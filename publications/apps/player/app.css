@@ -833,3 +833,25 @@
 .app-player .pl-info-foot { flex: none; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--pl-bd); background: var(--pl-bg); }
 .app-player .pl-info-foot .pl-btn { width: 100%; }
 .app-player .pl-info-foot .pl-btn--pri { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Слова, которые меняются от собрания к собранию */
+.app-player .pl-vary { text-decoration: underline dotted var(--pl-tx2); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.app-player .pl-nb.pl-vary.pl-mark { text-decoration: underline wavy var(--pl-ac); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.app-player .pl-vary-note { font-size: 13px; line-height: 1.4; color: var(--pl-tx2); }
+.app-player .pl-vary-note--stage { align-self: stretch; font-size: 15px; }
+.app-player .pl-vary-row { border-top: 1px solid var(--pl-bd); padding-top: 12px; }
+.app-player .pl-vary-row .pl-map-about-t { white-space: normal; overflow: visible; }
+.app-player .pl-vary-box { display: flex; flex-direction: column; gap: 12px; }
+.app-player .pl-vary-seg { align-self: flex-start; }
+.app-player .pl-vary-p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
+.app-player .pl-vary-p + .pl-vary-p { color: var(--pl-tx2); font-size: 14px; }
+.app-player .pl-vary-f { padding: 7px 0; }
+.app-player .pl-vary-k { flex: 0 0 auto; min-width: 44px; max-width: 34%; padding-top: 3px; }
+.app-player .pl-vary-wide .pl-vary-k { min-width: 88px; }
+.app-player .pl-vary-th { font-family: var(--pl-thai); font-size: 17px; line-height: 1.5; }
+.app-player .pl-vary-t { color: var(--pl-tx2); line-height: 1.5; }
+.app-player .pl-vary-v--line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.app-player .pl-vary-f--rec .pl-vary-th, .app-player .pl-vary-f--rec .pl-vary-k { font-weight: 600; color: var(--pl-tx); }
+/* Лист предложения на низком экране прокручивается, а не уходит за верхний край */
+.app-player .pl-modal .pl-sheet--line { max-height: 92%; overflow-y: auto; box-sizing: border-box; }
+.app-player .pl-modal .pl-sheet--line > * { flex-shrink: 0; }

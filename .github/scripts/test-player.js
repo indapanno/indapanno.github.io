@@ -69,6 +69,21 @@ data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
   check('check.js: разделы сверяются с phrases_count', checkData.checkPrayer(Object.assign({}, st, { sections: [{ from: 1, to: 2, title_ru: 'a' }] }), 'ru').some(x => x.includes('sections')));
   check('лимит — 10 000 предложений', checkData.MAX_PHRASES === 10000); }
 const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+{ // меняющиеся слова Патимоккхи
+  const pt = data.prayers.find(x => x.id === 'patimokkha'), vs = pt.phrases.filter(f => f.vary);
+  check('vary: предложения 13, 15, 16, 20, 27, 42, 43', vs.map(f => f.id).join() === '13,15,16,20,27,42,43');
+  const bad = JSON.parse(JSON.stringify(pt)); delete bad.phrases_file; delete bad.phrases_count;
+  bad.phrases[14].vary.th = ['นตฺถิ']; bad.phrases[15].vary.tabs[0].rows.forEach(r => { delete r.rec; });
+  const e = checkData.checkPrayer(bad, 'ru');
+  check('check.js: vary — слова нет в тексте', e.some(x => x.includes('предложение 15') && x.includes('vary.th')));
+  check('check.js: vary — нет варианта «как в записи»', e.some(x => x.includes('предложение 16') && x.includes('один вариант')));
+  // Прошло + наступила + осталось = всего упосатх в сезоне
+  const N = { 'เอโก': 1, 'เทฺว': 2, 'ตโย': 3, 'จตฺตาโร': 4, 'ปญฺจ': 5, 'ฉ': 6, 'สตฺต': 7, 'อฏฺฐ': 8 };
+  const num = r => (r && r.th ? N[r.th.split(' ')[0]] : 0), row = (i, t, k) => pt.phrases[i - 1].vary.tabs[t].rows.find(r => r.k === k + '-я');
+  let ok = true;
+  for (let k = 1; k <= 7; k++) { if (num(row(15, 0, k)) !== k - 1 || num(row(16, 0, k)) !== 8 - k) ok = false; if (num(row(15, 1, k)) !== k - 1) ok = false; if (k < 7 && num(row(16, 1, k)) !== 7 - k) ok = false; }
+  check('vary: прошло + наступила + осталось = упосатх в сезоне (8 и 7)', ok && num(row(15, 0, 8)) === 7 && num(row(16, 0, 8)) === 8 && num(row(16, 1, 7)) === 7);
+}
 check('плеер загружает records/*.json при запуске и не показывает запись, если файл не загрузился', S10.indexOf('ctx.asset(p.phrases_file)') > 0 && S10.indexOf('function builtIn()') > 0 && S10.indexOf('o.phrases.length === p.phrases_count') > 0);
 check('до загрузки файла число предложений — phrases_count (карточка в статье)', S10.indexOf('function nPhr(p)') > 0 && S10.indexOf('units(nPhr(p), sectionsOf(p, lang))') > 0);
 // мотор держит 3000 предложений с разделами

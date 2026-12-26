@@ -111,8 +111,30 @@ function checkPhrases(list, at) {
     ['pali_thai', 'pali_phonetic_thai', 'pali_phonetic_cyrillic', 'translation_russian', 'translation_thai'].forEach(k => {
       if (f[k] !== undefined && f[k] !== null && typeof f[k] !== 'string') out.push(w + ': ' + k + ' — строка или null');
     });
+    if (f.vary != null) checkVary(f, w, out);
   });
   return out;
+}
+
+// Меняющиеся слова: каждое есть в тексте предложения, и среди вариантов ровно один — «как в записи»
+function checkVary(f, w, out) {
+  const v = f.vary;
+  ['note', 'line', 'title', 'lead'].forEach(k => { if (!str(v[k])) out.push(w + ': vary.' + k + ' — непустая строка'); });
+  [['th', 'pali_phonetic_thai'], ['cy', 'pali_phonetic_cyrillic'], ['tl', 'translation_russian']].forEach(x => {
+    if (!Array.isArray(v[x[0]]) || !v[x[0]].length) { out.push(w + ': vary.' + x[0] + ' — непустой список'); return; }
+    v[x[0]].forEach(s => { if (!str(s) || String(f[x[1]] || '').indexOf(s) < 0) out.push(w + ': vary.' + x[0] + ' — слова «' + s + '» нет в ' + x[1]); });
+  });
+  if (!Array.isArray(v.tabs) || !v.tabs.length) { out.push(w + ': vary.tabs — непустой список'); return; }
+  let rec = 0;
+  v.tabs.forEach(t => {
+    if (v.tabs.length > 1 && !str(t.name)) out.push(w + ': vary.tabs — у вкладки нет названия');
+    if (!Array.isArray(t.rows) || !t.rows.length) { out.push(w + ': vary.tabs — нет строк'); return; }
+    t.rows.forEach(r => {
+      if (!str(r.text) && !(str(r.th) && str(r.cy))) out.push(w + ': vary — в строке нужны th и cy или text');
+      if (r.rec) { rec++; v.th.forEach(s => { if (String(r.th).split(' ').indexOf(s) < 0) out.push(w + ': vary — вариант «как в записи» не совпадает с текстом'); }); }
+    });
+  });
+  if (rec !== 1) out.push(w + ': vary — «как в записи» должен быть один вариант');
 }
 
 function checkSections(p, lang, n, at, out) {

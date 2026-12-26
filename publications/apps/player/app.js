@@ -362,12 +362,25 @@
     return b;
   }
   // Тайский текст: слова (через пробел) не переносятся внутри
-  function thaiNode(text, cls) {
+  // vary — слова, которые меняются от собрания к собранию: подчёркиваем точками
+  function thaiNode(text, cls, vary) {
     var e = h('div', cls);
     String(text || '').split(' ').forEach(function (w, i) {
       if (i) e.appendChild(document.createTextNode(' '));
-      e.appendChild(h('span', 'pl-nb', w));
+      e.appendChild(h('span', 'pl-nb' + (vary && vary.indexOf(w.replace(/[.,;:]+$/, '')) >= 0 ? ' pl-vary' : ''), w));
     });
+    return e;
+  }
+  // То же для перевода: слово ищем внутри строки
+  function varyNode(text, cls, vary) {
+    var e = h('div', cls), rest = String(text || '');
+    (vary || []).forEach(function (w) {
+      var at = rest.indexOf(w); if (!w || at < 0) return;
+      e.appendChild(document.createTextNode(rest.slice(0, at)));
+      e.appendChild(h('span', 'pl-vary', w));
+      rest = rest.slice(at + w.length);
+    });
+    e.appendChild(document.createTextNode(rest));
     return e;
   }
 
@@ -439,7 +452,14 @@
         var f = p.phrases[i - 1];
         var e = (edits()[p.id] || {})[i] || {};
         function pick(k, orig) { return typeof e[k] === 'string' && e[k] ? e[k] : (typeof orig === 'string' ? orig : ''); }
-        return { th: pick('th', f.pali_phonetic_thai), tr: L === 'ru' ? pick('tr', f.pali_phonetic_cyrillic) : '', tl: pick('tl', f[TLK]), audio: f.audio };
+        return { th: pick('th', f.pali_phonetic_thai), tr: L === 'ru' ? pick('tr', f.pali_phonetic_cyrillic) : '', tl: pick('tl', f[TLK]), audio: f.audio, vary: f.vary || null };
+      }
+      // Что меняется в шаге: у предложения и связки; в длинных шагах хватает подчёркивания
+      function varyNote(p, u) {
+        var out = [];
+        if (u.to - u.from > 1) return '';
+        for (var i = u.from; i <= u.to; i++) { var v = phrase(p, i).vary; if (v && out.indexOf(v.note) < 0) out.push(v.note); }
+        return out.join(', ');
       }
       function unitHasText(p, u) { for (var i = u.from; i <= u.to; i++) { var f = phrase(p, i); if (f.th || f.tr) return true; } return false; }
       // Название записи: в русском интерфейсе — русское (у своей записи — как её назвали)
@@ -612,9 +632,9 @@
             box.appendChild(h('div', 'pl-pair-lab', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
           }
           var one = h('div', 'pl-pair'); one.dataset.i = String(i);
-          if (tl && f.tl) one.appendChild(h('div', 'pl-tl', f.tl));
-          if (f.th) one.appendChild(thaiNode(f.th, 'pl-th'));
-          if (f.tr) one.appendChild(thaiNode(f.tr, 'pl-tr'));
+          if (tl && f.tl) one.appendChild(varyNode(f.tl, 'pl-tl', f.vary && f.vary.tl));
+          if (f.th) one.appendChild(thaiNode(f.th, 'pl-th', f.vary && f.vary.th));
+          if (f.tr) one.appendChild(thaiNode(f.tr, 'pl-tr', f.vary && f.vary.cy));
           box.appendChild(one);
         }
         return box;
@@ -945,6 +965,9 @@
             ws.appendChild(wavePath);
             stage.appendChild(ws);
           }
+          // «Число меняется»: в частях с голосом и с текстом; в последней, по памяти, подсказки нет
+          var vn = cy.part < 3 ? varyNote(p, u) : '';
+          if (vn) stage.appendChild(h('div', 'pl-vary-note pl-vary-note--stage', vn));
           if (cy.part >= 1 && cy.part <= 2) { dot = h('div', 'pl-breath'); dot.appendChild(h('span', 'pl-breath-dot')); stage.appendChild(dot); }
           if (cy.part === 2) { var eye = h('div', 'pl-eye'); eye.appendChild(icon('eye', 26)); stage.appendChild(eye); }
           if (cy.part === 3) {
@@ -1491,7 +1514,7 @@
             from = secs[secIdx].from; to = secs[secIdx].to;
             head.appendChild(h('div', 'pl-map-sub', titleOf(p)));
             head.appendChild(h('div', 'pl-map-title pl-title-ru', ctx.num(secIdx + 1) + ' · ' + (secs[secIdx].title || (from + '–' + to))));
-            if (secs[secIdx].about) head.appendChild(moreLink(secs[secIdx].about, secKicker(secs, secIdx), function () { sectionSheet(secs, secIdx); }));
+            if (secs[secIdx].about) head.appendChild(moreLink(secs[secIdx].about, secKicker(secs, secIdx), function () { sectionSheet(p, secs, secIdx); }));
             else head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1)));
           } else {
             head.appendChild(titleNode(p, 'pl-map-title'));
@@ -1541,8 +1564,9 @@
               var f = phrase(p, i);
               if (f.tl) tx.appendChild(h('div', 'pl-row-tl', f.tl));
               if (f.th || f.tr) {
-                if (f.th) tx.appendChild(h('div', 'pl-row-th', f.th));
-                if (f.tr) tx.appendChild(h('div', f.th ? 'pl-row-tr' : 'pl-row-th pl-row-th--plain', f.tr));
+                if (f.th) tx.appendChild(f.vary ? thaiNode(f.th, 'pl-row-th', f.vary.th) : h('div', 'pl-row-th', f.th));
+                if (f.tr) tx.appendChild(f.vary ? thaiNode(f.tr, 'pl-row-tr', f.vary.cy) : h('div', f.th ? 'pl-row-tr' : 'pl-row-th pl-row-th--plain', f.tr));
+                if (f.vary) tx.appendChild(h('div', 'pl-vary-note', f.vary.note));
               } else tx.appendChild(h('div', 'pl-row-th pl-row-th--plain', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
               main.appendChild(tx);
               main.appendChild(icon('chev', 18));
@@ -1710,11 +1734,46 @@
       }
       // О разделе: описание, число правил (если они в разделе есть) и длина с номерами предложений
       function secKicker(secs, k) { return fmt(ui.about.sec_kicker, { a: ctx.num(k + 1), n: ctx.num(secs.length) }); }
-      function sectionSheet(secs, k) {
-        var x = secs[k], facts = h('div', 'pl-about-facts');
+      function sectionSheet(p, secs, k) {
+        var x = secs[k], facts = h('div', 'pl-about-facts'), ch = [];
         factRow(facts, ui.about.rules, x.rules ? ctx.num(x.rules) : '');
+        for (var i = x.from; i <= x.to; i++) if (phrase(p, i).vary) ch.push(ctx.num(i));
+        var last = ch.pop();
+        factRow(facts, ui.vary.fact_k, last ? fmt(ch.length ? ui.vary.fact_many : ui.vary.fact_one, { a: ch.join(', '), b: last }) : '');
         factRow(facts, ui.about.len, phrCount(x.to - x.from + 1) + ', ' + ctx.num(x.from) + '–' + ctx.num(x.to));
         infoSheet(secKicker(secs, k), h('div', 'pl-about-title pl-title-ru', x.title), null, x.about, facts);
+      }
+      // Варианты меняющегося слова: какое слово в каком сезоне и на какой упосатхе
+      function varySheet(i, v) {
+        var box = h('div', 'pl-vary-box'), pane = h('div', 'pl-vary-pane'), btns = [];
+        function open(k) {
+          var t = v.tabs[k];
+          btns.forEach(function (b, j) { b.setAttribute('aria-checked', String(j === k)); });
+          while (pane.firstChild) pane.removeChild(pane.firstChild);
+          if (t.text) t.text.split('\n').forEach(function (x) { pane.appendChild(h('p', 'pl-vary-p', x)); });
+          var list = h('div', 'pl-about-facts' + (t.rows.some(function (r) { return r.k.length > 5; }) ? ' pl-vary-wide' : ''));
+          t.rows.forEach(function (r) {
+            var row = h('div', 'pl-about-fact pl-vary-f' + (r.rec ? ' pl-vary-f--rec' : ''));
+            if (r.k) row.appendChild(h('div', 'pl-about-k pl-vary-k', r.k));
+            var val = h('div', 'pl-about-v');
+            if (r.text) val.appendChild(h('div', 'pl-vary-t', r.text));
+            else { val.appendChild(thaiNode(r.th, 'pl-vary-th')); var cy = thaiNode(r.cy, 'pl-vary-t'); if (r.rec) cy.appendChild(document.createTextNode(' · ' + ui.vary.rec.replace(/ /g, '\u00a0'))); val.appendChild(cy); }
+            if (!r.text && r.th.indexOf(' ') < 0) val.classList.add('pl-vary-v--line');
+            row.appendChild(val);
+            list.appendChild(row);
+          });
+          pane.appendChild(list);
+        }
+        if (v.tabs.length > 1) {
+          var seg = h('div', 'pl-seg pl-vary-seg');
+          seg.setAttribute('role', 'radiogroup');
+          seg.setAttribute('aria-label', ui.vary.season);
+          v.tabs.forEach(function (t, k) { var b = button('pl-seg-b', t.name, function () { open(k); }); b.setAttribute('role', 'radio'); btns.push(b); seg.appendChild(b); });
+          box.appendChild(seg);
+        }
+        box.appendChild(pane);
+        open(0);
+        infoSheet(fmt(ui.vary.kicker, { n: ctx.num(i) }), h('div', 'pl-about-title pl-title-ru', v.title), null, v.lead, box);
       }
       function infoSheet(kicker, title, orig, text, facts) {
         var wrap = h('div', 'pl-modal');
@@ -1822,9 +1881,16 @@
         dragClose(sh, function () { close(); });
         sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap')));
         var ff = phrase(p, i);
-        if (ff.tl) sh.appendChild(h('div', 'pl-sheet-tl', ff.tl));
-        if (ff.th) sh.appendChild(thaiNode(ff.th, 'pl-sheet-th'));
-        if (ff.tr) sh.appendChild(h('div', 'pl-sheet-tr', ff.tr));
+        var vr = ff.vary;
+        if (ff.tl) sh.appendChild(varyNode(ff.tl, 'pl-sheet-tl', vr && vr.tl));
+        if (ff.th) sh.appendChild(thaiNode(ff.th, 'pl-sheet-th', vr && vr.th));
+        if (ff.tr) sh.appendChild(vr ? thaiNode(ff.tr, 'pl-sheet-tr', vr.cy) : h('div', 'pl-sheet-tr', ff.tr));
+        if (vr) {
+          var vb = button('pl-map-about pl-vary-row', null, function () { varySheet(i, vr); });
+          vb.appendChild(h('span', 'pl-map-about-t', vr.line));
+          vb.appendChild(h('span', 'pl-map-about-more', ui.vary.more));
+          sh.appendChild(vb);
+        }
         var fxs = fixOf(p, i);
         if (fxs && !fxs.sent) {
           var bd = h('div', 'pl-fix-badge');
