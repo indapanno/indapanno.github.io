@@ -267,6 +267,10 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// Снимки в публикации: одно изображение — «Рисунок», в галерее — чётное число
+{ const H = fs.readFileSync(path.join(DIR, '../../../_src/publications/html/vyuchit-naizust-starinnyj-metod.html'), 'utf8');
+  const g = (H.match(/<div data-widget="gallery">[\s\S]*?<\/div>/g) || []).map(x => x.split('<figure>').length - 1);
+  check('в галереях чётное число снимков: ' + g.join(', '), g.length > 0 && g.every(n => n % 2 === 0)); }
 // 1.12: данные читателя переживают обновление — имена ключей не меняются никогда, пишем только через keep/drop0
 { const S12 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   check('имена ключей хранилища — те же, что с версии 0.6', S12.indexOf("var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L, fix: 'fix:' + L, ver: 'ver:' + L, mark: 'mark:' + L, who: 'who:' + L, yrs: 'yrs:' + L };") > 0);
