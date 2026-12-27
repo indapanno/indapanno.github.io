@@ -319,14 +319,17 @@ check('check.js: описание не строка — ошибка', checkData
   check('меню паузы: у всех строк одинаковый отступ слева', C6.indexOf('.app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }') > 0); }
 // 0.9.5
 { const S5 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-  check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', ui.cycle.edit") && /function screenInfo\(p, u, back\)/.test(S5));
+  check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', unitHasText(p, u) ? ui.cycle.edit : ui.cycle.add_text") && /function screenInfo\(p, u, back\)/.test(S5));
   const SI = S5.slice(S5.indexOf('function screenInfo('), S5.indexOf('// --- Весь текст:'));
   check('«О записи» (доска 78): полоса без процентов, значок шага, описание и сведения сразу на экране, без второго нажатия', SI.indexOf('pl-info-bar') > 0 && SI.indexOf('pl-info-mark') < 0 && SI.indexOf("u.kind === 'pair' ? 'link2' : 'lines'") > 0 && SI.indexOf("aboutOf(p).split(/\\n+/)") > 0 && SI.indexOf('aboutFacts(p, stepCount(w.m))') > 0 && SI.indexOf('aboutSheet') < 0 && SI.indexOf('ui.info.about_all') < 0);
   check('«О записи»: «Вернуться к занятию» закреплена внизу', SI.indexOf("h('div', 'pl-info-foot')") > 0);
   check('UI 0.9.5: строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.sec_learned.indexOf('{m}') >= 0 && data.ui.info.step_forms.length === 3 && data.ui.info.back); }
 // 0.9.4
 { const S4 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-  check('часть 4: «голос» слева, «текст» справа', S4.indexOf('[[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]]') > 0);
+  check('часть 4: «голос» слева, «текст» справа', S4.indexOf('[[lb, ui.cycle.peek_voice]].concat(noText ? [] : [[eb, ui.cycle.peek_text]])') > 0);
+  check('без текста: «Добавить текст», проверка и сверка на слух; перевод — по предложению', S4.indexOf('if (unitHasTl(p, u))') > 0 && S4.indexOf('ui.check.bare_one') > 0 && S4.indexOf('ui.full.how_bare') > 0);
+  check('своя запись без текста: предупреждаем один раз, сохранить можно', S4.indexOf('bareNow.length > had && !force') > 0);
+  check('волна: число полосок — по ширине', S4.indexOf('Math.round(wf.clientWidth / 6)') > 0);
   check('добор с диктором: длительность передаётся в screenTogether', /function screenTogether\(p, u, back, mins\)/.test(S4) && S4.indexOf('(mins || 5) * 60000') > 0);
   check('UI 0.9.4: проверка компактно и добор', data.ui.today.check_when_today && data.ui.today.check_when_slept && data.ui.cycle.extra_title && data.ui.cycle.extra_min.indexOf('{n}') >= 0);
   const C4 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');

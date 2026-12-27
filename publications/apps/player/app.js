@@ -546,6 +546,11 @@
         return out.join(', ');
       }
       function unitHasText(p, u) { for (var i = u.from; i <= u.to; i++) { var f = phrase(p, i); if (f.th || f.tr) return true; } return false; }
+      // Перевод у шага: переключатель в паузе нужен, только если есть что показать
+      function unitHasTl(p, u) { for (var i = u.from; i <= u.to; i++) if (phrase(p, i).tl) return true; return false; }
+      // Предложение без текста — только звук: сверять и подсматривать нечего
+      function bare(p, i) { return !unitHasText(p, { from: i, to: i }); }
+      function anyText(p) { for (var i = 1; i <= p.phrases.length; i++) if (!bare(p, i)) return true; return false; }
       // Название записи: в русском интерфейсе — русское (у своей записи — как её назвали)
       function titleOf(p) {
         var pr = p.prayer || {};
@@ -704,8 +709,9 @@
         var box = h('div', 'pl-texts ' + (cls || '') + (u.to - u.from >= 2 ? ' pl-texts--many' : u.to > u.from ? ' pl-texts--two' : ''));
         if (!unitHasText(p, u)) {
           box.classList.add('pl-texts--num');
-          box.appendChild(h('div', 'pl-num', u.from === u.to ? ctx.num(u.from) : ctx.num(u.from) + '–' + ctx.num(u.to)));
-          box.appendChild(h('div', 'pl-num-s', u.from === u.to ? ui.unit.num_one : ui.unit.num_many));
+          // На экране занятия — что именно учим; на остальных экранах это уже написано сверху
+          if (!cls || cls === 'pl-texts--bare') box.appendChild(h('div', 'pl-num', unitLabel(ui, u, 'cap')));
+          box.appendChild(h('div', 'pl-num-s', ui.unit.no_text));
           return box;
         }
         for (var i = u.from; i <= u.to; i++) {
@@ -719,6 +725,7 @@
           if (tl && f.tl) one.appendChild(varyNode(f.tl, 'pl-tl', f.vary && f.vary.tl));
           if (f.th) one.appendChild(thaiNode(f.th, 'pl-th', f.vary && f.vary.th));
           if (f.tr) one.appendChild(thaiNode(f.tr, 'pl-tr', f.vary && f.vary.cy));
+          if (!f.th && !f.tr) one.appendChild(h('div', 'pl-num-s', ui.unit.no_text));
           box.appendChild(one);
         }
         return box;
@@ -1052,9 +1059,9 @@
           while (stage.firstChild) stage.removeChild(stage.firstChild);
           stage.className = 'pl-stage pl-stage--p' + (cy.part + 1);
           wavePath = null; dot = null; textBox = null; phaseVoice = true;
-          var m = mode();
-          if (m.text) {
-            textBox = unitTexts(p, u, '', settings().tl);
+          var m = mode(), noText = !unitHasText(p, u);
+          if (m.text || noText) {
+            textBox = unitTexts(p, u, noText ? 'pl-texts--bare' : '', settings().tl);
             stage.appendChild(textBox);
             paintMarks();
           } else if (cy.part === 2) {
@@ -1075,10 +1082,9 @@
           var vn = cy.part < 3 ? varyNote(p, u) : '';
           if (vn) stage.appendChild(h('div', 'pl-vary-note pl-vary-note--stage', vn));
           if (cy.part >= 1 && cy.part <= 2) { dot = h('div', 'pl-breath'); dot.appendChild(h('span', 'pl-breath-dot')); stage.appendChild(dot); }
-          if (cy.part === 2) { var eye = h('div', 'pl-eye'); eye.appendChild(icon('eye', 26)); stage.appendChild(eye); }
+          if (cy.part === 2 && !noText) { var eye = h('div', 'pl-eye'); eye.appendChild(icon('eye', 26)); stage.appendChild(eye); }
           if (cy.part === 3) {
-            textBox = unitTexts(p, u, 'pl-texts--peek');
-            stage.appendChild(textBox);
+            if (!noText) { textBox = unitTexts(p, u, 'pl-texts--peek'); stage.appendChild(textBox); }
             var pr = h('div', 'pl-listen-row');
             var eb = button('pl-listen', null, null);
             eb.setAttribute('aria-label', ui.aria.hold_peek);
@@ -1090,7 +1096,7 @@
             lb.appendChild(icon('ear', 28));
             holdable(lb, function () { transitioning = false; listening = true; lb.classList.add('pl-listen--on'); play(snd.voice, true); },
               function () { lb.classList.remove('pl-listen--on'); if (listening) { listening = false; if (!paused) play(snd.silence, true); } });
-            [[lb, ui.cycle.peek_voice], [eb, ui.cycle.peek_text]].forEach(function (x) {
+            [[lb, ui.cycle.peek_voice]].concat(noText ? [] : [[eb, ui.cycle.peek_text]]).forEach(function (x) {
               var col = h('div', 'pl-listen-col'); col.appendChild(x[0]); col.appendChild(h('span', 'pl-listen-l', x[1])); pr.appendChild(col);
             });
             stage.appendChild(pr);
@@ -1154,7 +1160,7 @@
           infoRow.appendChild(infoT);
           infoRow.appendChild(icon('chev', 18));
           sheet.appendChild(infoRow);
-          sheet.appendChild(button('pl-sheet-row', ui.cycle.edit, function () {
+          sheet.appendChild(button('pl-sheet-row', unitHasText(p, u) ? ui.cycle.edit : ui.cycle.add_text, function () {
             stopTimers(); save(); var back = function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); };
             screenEdit(p, u.from, back, u);
           }));
@@ -1162,7 +1168,7 @@
             stopTimers(); save(); var back = function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); };
             screenHard(p, u, back);
           }));
-          if (hasTl(p)) {
+          if (unitHasTl(p, u)) {
             var tlRow = h('div', 'pl-sheet-row pl-sheet-row--sw');
             var tlLab = h('span', 'pl-grow', ui.cycle.translation); tlLab.id = 'pl-tl-lab';
             var tlSw = button('pl-switch', null, function () { saveSettings({ tl: !settings().tl }); tlSw.setAttribute('aria-checked', String(settings().tl)); paint(); });
@@ -1207,7 +1213,7 @@
             downAt = Date.now();
             var w = cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb, .pl-tl .pl-nb');
             if (w) { clearTimeout(markTimer); markTimer = setTimeout(function () { downAt = 0; toggleMark(w); }, 550); }
-            if (cy.part === 2 && !paused) {
+            if (cy.part === 2 && !paused && unitHasText(p, u)) {
               clearTimeout(peekTimer);
               peekTimer = setTimeout(function () { peeking = true; stage.classList.add('pl-stage--peek'); fitStage(); }, 250);
             }
@@ -1543,6 +1549,11 @@
         b.appendChild(document.createTextNode(ui.full.open));
         return b;
       }
+      // «Весь текст» у предложения без текста: сверяемся на слух
+      function earButton(p, i) {
+        var b = button('pl-ico pl-full-ear', null, function (e) { if (e) e.stopPropagation(); listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+        b.setAttribute('aria-label', ui.prayer.listen); b.appendChild(icon('ear', 20)); return b;
+      }
       function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
       function screenFull(p, back, top0, hs) {
         if (textWait([p], function () { screenFull(p, back, top0, hs); })) return;
@@ -1551,7 +1562,7 @@
           top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.full.title));
           app.appendChild(top);
           var body = h('div', 'pl-body pl-body--full');
-          ui.full.how.forEach(function (t, k) { body.appendChild(richText('p', 'pl-note pl-full-how' + (k ? ' pl-full-how--2' : ''), t)); });
+          (anyText(p) ? ui.full.how : [ui.full.how_bare].concat(ui.full.how.slice(1))).forEach(function (t, k) { body.appendChild(richText('p', 'pl-note pl-full-how' + (k ? ' pl-full-how--2' : ''), t)); });
           var secs = sectionsOf(p, L), list = h('div', 'pl-full'), units = unitsOf(p, L), prog = progOf(p);
           var bar = h('div', 'pl-rep-bar'); bar.setAttribute('role', 'status');
           function paintRep() {
@@ -1590,7 +1601,7 @@
               if (f.tr) tx.appendChild(thaiNode(f.tr, 'pl-full-tr'));
               if (!f.th && !f.tr) tx.appendChild(h('div', 'pl-full-tl', fmt(ui.unit.phrase_cap, { n: ctx.num(i) })));
               tx.appendChild(h('div', 'pl-full-tag', ui.filter.again));
-              it.appendChild(tx); var ic = h('span', 'pl-full-ic'); ic.appendChild(icon('again', 16)); it.appendChild(ic);
+              it.appendChild(tx); if (bare(p, i)) it.appendChild(earButton(p, i)); var ic = h('span', 'pl-full-ic'); ic.appendChild(icon('again', 16)); it.appendChild(ic);
               mark(it, 'p' + i); b.el.appendChild(it);
               if (i < p.phrases.length) {
                 var j = h('div', 'pl-full-j'); j.appendChild(h('span', 'pl-full-jl'));
@@ -1652,7 +1663,7 @@
           body.appendChild(k);
           body.appendChild(h('div', 'pl-h1', ui.check.title));
           var what = u.kind === 'phrase' ? unitLabel(ui, u, 'cap') : fmt(ui.check.what_range, { a: ctx.num(u.from), b: ctx.num(u.to) });
-          body.appendChild(h('p', 'pl-lead', fmt(u.kind === 'phrase' ? ui.check.text_one : ui.check.text, { what: what })));
+          body.appendChild(h('p', 'pl-lead', fmt(u.kind === 'phrase' ? (unitHasText(p, u) ? ui.check.text_one : ui.check.bare_one) : (unitHasText(p, u) ? ui.check.text : ui.check.bare), { what: what })));
           var mid = h('div', 'pl-grow pl-center');
           var b = h('div', 'pl-breath'); b.appendChild(h('span', 'pl-breath-dot')); mid.appendChild(b);
           body.appendChild(mid);
@@ -1735,7 +1746,7 @@
           } else {
             head.appendChild(titleNode(p, 'pl-map-title'));
             if (aboutOf(p)) head.appendChild(aboutLink(p));
-            else head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1) + ' · ' + fmt(ui.prayer.source, { name: p.author.source_audio })));
+            else head.appendChild(h('div', 'pl-map-sub', phrCount(to - from + 1) + ' · ' + fmt(anyText(p) ? ui.prayer.source : ui.prayer.source_voice, { name: p.author.source_audio })));
           }
           body.appendChild(head);
           // Длинный выученный участок в начале раздела сворачивается
@@ -2203,7 +2214,7 @@
         function tile(ic, label, fn) { var b = button('pl-tile', null, fn); b.appendChild(ic); b.appendChild(h('span', '', label)); tiles.appendChild(b); }
         tile(icon('ear', 22), ui.prayer.listen, function () { listenOnce(p, u).catch(function (err) { ctx.reportError(err); }); });
         tile(waveIcon(), ui.prayer.hard, function () { stopAudio(); screenHard(p, u, function () { back(); }); });
-        tile(penIcon(), ui.prayer.edit, function () { stopAudio(); screenEdit(p, i, function () { back(); }); });
+        tile(penIcon(), bare(p, i) ? ui.cycle.add_text : ui.prayer.edit, function () { stopAudio(); screenEdit(p, i, function () { back(); }); });
         sh.appendChild(tiles);
         // «Уже знаю наизусть»: отметить без циклов / вернуть в учёбу
         var list = unitsOf(p, L);
@@ -2357,12 +2368,20 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             a = dur * 0.35; b = dur * 0.6;
             ha.setAttribute('aria-valuemin', '0'); ha.setAttribute('aria-valuemax', dur.toFixed(2));
             hb.setAttribute('aria-valuemin', '0'); hb.setAttribute('aria-valuemax', dur.toFixed(2));
-            var N = 56, step = Math.floor(v.length / N), peaks = [], mx = 0.0001;
+            drawBars();
+          }).catch(function (err) { ctx.reportError(err); });
+          // Полоски одной толщины при любой ширине: экран шире — полосок больше, волна подробнее
+          function drawBars() {
+            if (!voice) return;
+            var v = voice, N = Math.max(40, Math.round(wf.clientWidth / 6)), step = Math.floor(v.length / N), peaks = [], mx = 0.0001;
+            if (bars.children.length === N) return;
+            clear(bars);
             for (var i = 0; i < N; i++) { var m = 0; for (var j = i * step; j < (i + 1) * step; j += 8) { var q = Math.abs(v[j] || 0); if (q > m) m = q; } peaks.push(m); if (m > mx) mx = m; }
             peaks.forEach(function (pk) { var bar = h('span', 'pl-wf-bar'); bar.style.height = Math.max(6, Math.round(pk / mx * 100)) + '%'; bars.appendChild(bar); });
             paintSel();
-          }).catch(function (err) { ctx.reportError(err); });
-          return { cleanup: function () { stopAudio(); } };
+          }
+          window.addEventListener('resize', drawBars);
+          return { cleanup: function () { window.removeEventListener('resize', drawBars); stopAudio(); } };
         });
       }
       function loopIcon() {
@@ -2475,7 +2494,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           }
           function lab(text, id) { var l = h('label', 'pl-label', text); l.htmlFor = id; l.appendChild(h('span', 'pl-opt', ' · ' + ui.edit.optional)); return l; }
           var t1 = h('textarea', 'pl-ta pl-ta--th'); t1.id = 'pl-ed-th'; t1.rows = 2; t1.value = cur.th; t1.lang = 'th';
-          body.appendChild(lab(ui.edit.thai, 'pl-ed-th')); body.appendChild(t1);
+          body.appendChild(lab(isOwn(p) ? ui.edit.own : ui.edit.thai, 'pl-ed-th')); body.appendChild(t1);
           var t2 = null;
           if (L === 'ru') {
             t2 = h('textarea', 'pl-ta'); t2.id = 'pl-ed-tr'; t2.rows = 2; t2.value = cur.tr;
@@ -2695,7 +2714,6 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             body.appendChild(l); body.appendChild(i);
           }
           field(ui.own.name_th, p.prayer.name_pali_phonetic_thai, false, function (v) { p.prayer.name_pali_phonetic_thai = v; });
-          if (L === 'ru') field(ui.own.name_tr, p.prayer.name_pali_phonetic_cyrillic, false, function (v) { p.prayer.name_pali_phonetic_cyrillic = v; });
           (function () {
             var id = 'pl-own-about';
             var l = h('label', 'pl-label', ui.own.about); l.htmlFor = id;
@@ -2705,6 +2723,13 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           })();
           body.appendChild(h('div', 'pl-kicker2 pl-sec', ui.own.phrases));
           body.appendChild(h('p', 'pl-note', ui.own.texts_note));
+          // Чужой язык — редкий случай: один переключатель на всю запись открывает «Как читается» и «Перевод»
+          var foreign = p.phrases.some(function (f) { return f.pali_phonetic_cyrillic || f[TLK]; });
+          var fr = h('div', 'pl-own-foreign'), fl = h('div', 'pl-grow'), ft = h('div', '', ui.own.foreign); ft.id = 'pl-own-foreign';
+          fl.appendChild(ft); fl.appendChild(h('div', 'pl-note0', ui.own.foreign_note));
+          var fs = button('pl-switch', null, function () { foreign = !foreign; fs.setAttribute('aria-checked', String(foreign)); paintList(); });
+          fs.setAttribute('role', 'switch'); fs.setAttribute('aria-labelledby', 'pl-own-foreign'); fs.setAttribute('aria-checked', String(foreign)); fs.appendChild(h('span', 'pl-switch-knob'));
+          fr.appendChild(fl); fr.appendChild(fs); body.appendChild(fr);
           var listBox = h('div', 'pl-own-list');
           body.appendChild(listBox);
           var add = button('pl-btn pl-btn--dashed', ui.own.add_files, function () {
@@ -2761,28 +2786,51 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
               var th = h('input', 'pl-inp pl-inp--th'); th.lang = 'th'; th.value = f.pali_phonetic_thai || ''; th.placeholder = ui.own.ph_th;
               th.setAttribute('aria-label', fmt(ui.own.aria_th, { n: i + 1 }));
               th.addEventListener('input', function () { f.pali_phonetic_thai = th.value; });
+              if (foreign) card.appendChild(h('div', 'pl-own-cap', ui.own.ph_th));
               card.appendChild(th);
+              var more = h('div', 'pl-own-more');
+              function cap(text) { more.appendChild(h('div', 'pl-own-cap', text)); }
+              if (foreign && L === 'ru') cap(ui.own.ph_tr);
               if (L === 'ru') {
-                var tr = h('input', 'pl-inp'); tr.value = f.pali_phonetic_cyrillic || ''; tr.placeholder = ui.own.ph_tr;
+                var tr = h('input', 'pl-inp'); tr.value = f.pali_phonetic_cyrillic || ''; 
                 tr.setAttribute('aria-label', fmt(ui.own.aria_tr, { n: i + 1 }));
                 tr.addEventListener('input', function () { f.pali_phonetic_cyrillic = tr.value; });
-                card.appendChild(tr);
+                more.appendChild(tr);
               }
-              var tl = h('input', 'pl-inp pl-inp--tl'); tl.value = f[TLK] || ''; tl.placeholder = ui.own.ph_tl;
+              cap(ui.own.ph_tl);
+              var tl = h('input', 'pl-inp pl-inp--tl'); tl.value = f[TLK] || ''; 
               tl.setAttribute('aria-label', fmt(ui.own.aria_tl, { n: i + 1 }));
               tl.addEventListener('input', function () { f[TLK] = tl.value; });
-              card.appendChild(tl);
+              more.appendChild(tl);
+              if (foreign) card.appendChild(more);
               listBox.appendChild(card);
             });
           }
           paintList();
 
-          function doSave() {
+          function isBare(f) { return !String(f.pali_phonetic_thai || '').trim() && !String(f.pali_phonetic_cyrillic || '').trim(); }
+          function bareSheet(all) {
+            var wrap = h('div', 'pl-modal'), sc = button('pl-scrim', null, close); sc.setAttribute('aria-label', ui.aria.close); wrap.appendChild(sc);
+            var sh = h('div', 'pl-sheet pl-sheet--line'); sh.setAttribute('role', 'dialog'); sh.appendChild(h('span', 'pl-grab')); dragClose(sh, close);
+            function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+            sh.appendChild(h('div', 'pl-h2', all ? ui.own.bare_t : ui.own.bare_some));
+            sh.appendChild(h('p', 'pl-lead', ui.own.bare));
+            sh.appendChild(button('pl-btn pl-btn--pri', ui.cycle.add_text, function () {
+              close(); var k = p.phrases.findIndex(isBare), c = listBox.children[k]; if (c) { c.scrollIntoView({ block: 'center' }); c.querySelector('input').focus(); }
+            }));
+            sh.appendChild(button('pl-btn', ui.own.bare_save, function () { close(); doSave(true); }));
+            wrap.appendChild(sh); app.appendChild(wrap);
+          }
+          function doSave(force) {
+            force = force === true;
             say(m, '');
             var probs = ownProblems(p);
             if (probs.length) { say(m, probs.slice(0, 3).join(' '), true); return; }
             save.disabled = true;
             if (!ctx.files.available) { say(m, ui.own.err_store, true); save.disabled = false; return; }
+            // Без текста метод слабее: говорим один раз, при сохранении, и не запрещаем
+            var bareNow = p.phrases.filter(isBare), had = orig ? orig.phrases.filter(isBare).length : 0;
+            if (bareNow.length > had && !force) { save.disabled = false; bareSheet(bareNow.length === p.phrases.length); return; }
             // Аудио: каждый файл под ключом <молитва>/<запись>; старые записи, которых больше нет, удаляются
             var keep = {}, jobs = [];
             p.phrases.forEach(function (f, i) {
