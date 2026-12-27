@@ -999,3 +999,13 @@
 }
 .app-player .pl-edit-note .pl-msg .pl-link { display: inline; min-height: 0; padding: 0; font-size: inherit; }
 .app-player [hidden] { display: none !important; }
+
+/* 1.12.1: телефон набок — поля у текста слева и справа разные, а то, что стоит по центру, ровняем по центру экрана */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-player .pl-stage {
+    --pl-side-l: max(80px, calc(env(safe-area-inset-left) + 32px));
+    --pl-side-r: max(40px, calc(env(safe-area-inset-right) + 24px));
+  }
+  .app-player .pl-together .pl-stage { padding-left: var(--pl-side-r); padding-right: var(--pl-side-r); }
+  .app-player .pl-stage .pl-listen-row { margin-left: calc(var(--pl-side-r) - var(--pl-side-l)); }
+}
