@@ -92,7 +92,9 @@ check('экран «Отметки»: вход с «Сегодня» и из «�
   [[false, 10], [true, 9]].forEach(x => { for (let k = 1; k <= x[1]; k++) { if (g(15, x[0], k) !== k - 1) ex = false; if (g(16, x[0], k) !== (k < x[1] ? x[1] - k : x[1])) ex = false; } });
   check('vary: добавочный месяц — 10 упосатх, в дожди 9 и паварана', ex);
 }
-check('плеер загружает records/*.json при запуске и не показывает запись, если файл не загрузился', S10.indexOf('ctx.asset(p.phrases_file)') > 0 && S10.indexOf('function builtIn()') > 0 && S10.indexOf('o.phrases.length === p.phrases_count') > 0);
+check('плеер загружает records/*.json, только когда нужен текст, и проверяет число предложений', S10.split('ctx.asset(p.phrases_file)').length === 2 && S10.indexOf('function loadText(p)') > 0 && S10.indexOf('loadRecords') < 0 && S10.indexOf('o.phrases.length !== p.phrases_count') > 0);
+check('экраны с текстом ждут его: занятие, проверка, запись, весь текст, отметки', S10.split('if (textWait(').length === 7);
+check('«Весь текст» строится частями', S10.indexOf('var PART = 12') > 0);
 check('до загрузки файла число предложений — phrases_count (карточка в статье)', S10.indexOf('function nPhr(p)') > 0 && S10.indexOf('units(nPhr(p), sectionsOf(p, lang))') > 0);
 // мотор держит 3000 предложений с разделами
 { const secs = []; for (let a = 1; a <= 3000; a += 100) secs.push({ from: a, to: a + 99, title_ru: 's' + a });

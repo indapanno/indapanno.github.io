@@ -915,6 +915,9 @@
 .app-player .pl-secrow-rep { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--pl-ink); }
 .app-player .pl-secrow .pl-secrow-rep svg { color: var(--pl-ac); }
 .app-player .pl-link--rep { display: inline-flex; align-items: center; gap: 8px; }
+.app-player .pl-full-part { display: flow-root; flex: none; }
+.app-player .pl-body--full { overflow-anchor: none; }
+.app-player .pl-loading--err { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 22px; text-align: center; }
 .app-player .pl-full-how { margin: 0; font-size: 15px; }
 .app-player .pl-full-how:last-of-type { margin-bottom: 8px; }
 .app-player .pl-full-it { margin: 0 -10px; padding: 10px; border: 1px solid transparent; border-radius: 14px; cursor: pointer; }
