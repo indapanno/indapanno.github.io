@@ -148,10 +148,11 @@
     function layout() {
       W = stage.clientWidth; H = stage.clientHeight;
       var pad = isTouch() ? 8 : 32;
-      fitW = Math.max(40, Math.min(W - pad * 2, (H - pad * 2) * ratio));
-      fitH = fitW / ratio;
+      // Целые пиксели — как в галерее: дробные размеры на iPhone оставляют полоски-следы при увеличении
+      fitW = Math.round(Math.max(40, Math.min(W - pad * 2, (H - pad * 2) * ratio)));
+      fitH = Math.round(fitW / ratio);
       img.style.width = fitW + 'px'; img.style.height = fitH + 'px';
-      img.style.left = (W - fitW) / 2 + 'px'; img.style.top = (H - fitH) / 2 + 'px';
+      img.style.left = Math.round((W - fitW) / 2) + 'px'; img.style.top = Math.round((H - fitH) / 2) + 'px';
       clampPan(); render(false);
     }
     function clampPan() {

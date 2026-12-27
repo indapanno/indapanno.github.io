@@ -86,8 +86,10 @@ html.figzoom-open { overflow: hidden; }
 .fz-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
 .fz-top, .fz-mini, .fz-mini img { user-select: none; -webkit-user-select: none; }
 .figzoom-dlg.fz-zoomed .fz-stage { cursor: grab; }
+.figzoom-dlg.fz-zoomed .fz-img { border-radius: 0; }
 .fz-stage.fz-grabbing { cursor: grabbing !important; }
-.fz-img { position: absolute; max-width: none; border-radius: 8px; transform-origin: 50% 50%; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; pointer-events: none; }
+/* will-change — свой слой для рисунка (как в галерее): на iPhone без него при щипке остаются полоски-следы */
+.fz-img { position: absolute; max-width: none; border-radius: 8px; transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; pointer-events: none; }
 
 .fz-mini {
   position: absolute;

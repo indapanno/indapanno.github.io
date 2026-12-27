@@ -216,12 +216,16 @@ html.lightbox-open { overflow: hidden; }
   border-radius: 10px;
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
   transform-origin: 50% 50%;
+  /* Свой слой для фото: щипок только двигает и масштабирует слой, страница под ним не перерисовывается —
+     на iPhone (Safari, Chrome) иначе под фото оставались полоски-следы его края */
+  will-change: transform;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
 }
-.lightbox.lb-zoomed .lb-img { box-shadow: none; }
+/* Увеличенное фото — без тени и скругления: так Safari показывает его напрямую, и оно остаётся чётким */
+.lightbox.lb-zoomed .lb-img { box-shadow: none; border-radius: 0; }
 
 /* Пока полное фото грузится — фото приглушено, по центру крутится индикатор */
 .lb-stage.is-loading .lb-img { opacity: 0.5; }

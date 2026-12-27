@@ -155,10 +155,12 @@
       var touch = dlg.classList.contains('lb-touch');
       var padX = touch ? 8 : 88, padTop = 8, padBot = bottom.offsetHeight + 8;   // на компьютере по бокам — стрелки
       var aw = Math.max(40, W - padX * 2), ah = Math.max(40, H - padTop - padBot);
-      fitW = Math.min(aw, ah * ratio); fitH = fitW / ratio;
-      bx = W / 2; by = padTop + ah / 2;
+      // Целые пиксели: при дробных размерах Safari (и Chrome на iPhone) неточно перерисовывает место фото
+      // при увеличении щипком — под фото остаются полоски-следы его нижнего края
+      fitW = Math.round(Math.min(aw, ah * ratio)); fitH = Math.round(fitW / ratio);
+      bx = Math.round(W / 2); by = Math.round(padTop + ah / 2);
       img.style.width = fitW + 'px'; img.style.height = fitH + 'px';
-      img.style.left = (bx - fitW / 2) + 'px'; img.style.top = (by - fitH / 2) + 'px';
+      img.style.left = Math.round(bx - fitW / 2) + 'px'; img.style.top = Math.round(by - fitH / 2) + 'px';
       clampPan(); render(false);
     }
     // Фото не уходит за края: меньше сцены — остаётся внутри, больше — край не отрывается от края сцены
