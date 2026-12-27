@@ -267,17 +267,22 @@ check('check.js: описание не строка — ошибка', checkData
   check('все предложения и связки выучены — запись выучена', pl2.done && pl2.learned === 13 && !pl2.next);
   const old = E.cleanProgress({ u: { 'w1-7': { s: 'cycle', c: 0, d: 1, h: [] }, p1: { s: 'learned', c: 1, d: 1, h: [] } } }, l);
   check('старый шаг «вся запись» из прогресса отбрасывается', !old.u['w1-7'] && old.u.p1); }
+// 1.12: данные читателя переживают обновление — имена ключей не меняются никогда, пишем только через keep/drop0
+{ const S12 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  check('имена ключей хранилища — те же, что с версии 0.6', S12.indexOf("var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L, fix: 'fix:' + L, ver: 'ver:' + L, mark: 'mark:' + L, who: 'who:' + L, yrs: 'yrs:' + L };") > 0);
+  check('запись и удаление данных — только через keep/drop0', S12.split('ctx.storage.remove(').length === 2 && S12.split('ctx.storage.set(').length === 3);
+  check('крестик в правке сохраняет, а не выбрасывает', S12.indexOf("icoButton('close', ui.aria.close, leave), done)") > 0); }
 // 1.0: ошибки в записях — исправление, отметки во время занятия, сверка, файл для сообщества
 { const S8 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   const C8 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
   check('хранилище: fix, ver, mark, who', /fix: 'fix:'/.test(S8.replace(/\s+/g, ' ')) || (S8.indexOf("fix:") > 0 && S8.indexOf("mark:") > 0 && S8.indexOf("who:") > 0));
   check('копия плеера включает ошибки, сверку, отметки и «кто вы»', S8.indexOf("var BACKUP_KEYS = ['prog', 'set', 'edit', 'frag', 'cur', 'fix', 'ver', 'mark', 'who', 'yrs'];") > 0);
-  check('роль: шесть, годы — для четырёх, при смене роли сбрасываются', data.ui.contrib.who_list.length === 6 && data.ui.contrib.years.length === 4 && data.ui.contrib.years_list.length === 4 && S8.indexOf('ctx.storage.remove(K.yrs); yp.paint();') > 0);
+  check('роль: шесть, годы — для четырёх, при смене роли сбрасываются', data.ui.contrib.who_list.length === 6 && data.ui.contrib.years.length === 4 && data.ui.contrib.years_list.length === 4 && S8.indexOf('drop0(K.yrs); yp.paint();') > 0);
   check('голос в части 4 — по кругу, пока держим', S8.indexOf('play(snd.voice, true); },') > 0);
   check('блок «Ошибка в записи» не показывается для своих записей', S8.indexOf('var fx = isOwn(p) ? null : fixBlock(') > 0);
   check('исправление хранит исходный текст и версию записи', /base: \{ th:/.test(S8) && S8.indexOf('ver: String(ctx.data.version') > 0);
   check('отметка — долгое нажатие на слово, только в частях 1–2 и не на паузе', S8.indexOf("cy.part <= 1 && !paused && e.target.closest && e.target.closest('.pl-th .pl-nb, .pl-tr .pl-nb, .pl-tl .pl-nb')") > 0 && S8.indexOf('toggleMark(w); }, 550)') > 0);
-  check('отметок не больше 60', S8.indexOf('ctx.storage.set(K.mark, all.slice(-60))') > 0);
+  check('отметок не больше 60', S8.indexOf('keep(K.mark, all.slice(-60))') > 0);
   check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
   check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
   check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn") > 0 && /function screenVerify\(p, from, to, back, skipped\)/.test(S8));
