@@ -272,6 +272,15 @@ check('check.js: описание не строка — ошибка', checkData
   const g = (H.match(/<div data-widget="gallery">[\s\S]*?<\/div>/g) || []).map(x => x.split('<figure>').length - 1);
   check('в галереях чётное число снимков: ' + g.join(', '), g.length > 0 && g.every(n => n % 2 === 0)); }
 // 1.13: «Сегодня» — на плитке полный путь, всё, что ждёт, видно; звук не загрузился — есть выход
+// 1.15: звук идёт, только если его включил открытый экран; «вместе с диктором» — без паузы
+{ const S15 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), T15 = S15.slice(S15.indexOf('function screenTogether('), S15.indexOf('\n      }\n', S15.indexOf('function screenTogether(')));
+  check('«вместе с диктором»: голос по кругу без паузы', T15.split('play(snd.voice, true)').length === 4 && T15.indexOf('snd.pause') < 0);
+  check('звук, который никто не включал, глушится', /if \(!soundOn\) \{ try \{ audio\.pause\(\)/.test(S15) && /function stopAudio\(\) \{\s*soundOn = false;/.test(S15));
+  check('уходя с экрана, гасим звук и кнопки экрана блокировки', /screenCleanup = null; \}\s*stopAudio\(\); mediaSession\('', '', 0, null\);/.test(S15));
+  check('кнопки экрана блокировки после выхода не включают голос', S15.indexOf('if (!snd || gone) return;') > 0 && T15.indexOf('if (gone) return; paused = false;') > 0);
+  check('перевод в частях 3 и 4 — вместе со словами, если включён', S15.split("unitTexts(p, u, 'pl-texts--peek', settings().tl)").length === 3);
+  check('audio.play зовём только через play()', S15.split('audio.play(').length === 2);
+  check('сигнал конца доигрывает: сначала экран, потом звук', T15.indexOf('back(); play(endUrl(), false, null);') > 0 && S15.indexOf('snd.end') < 0); }
 // 1.14: сверенное видно и отменяется; звук не загрузился — приложение не снимаем; классы не повторяются; счёт — в предложениях
 { const S14 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), C14 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
   check('«Сверено»: экран есть, вход из «Ошибок в записях» и из сверки', /function screenChecked\(back, only, openKey\)/.test(S14) && S14.split('screenChecked(').length >= 4);
@@ -378,7 +387,7 @@ check('возврат в плеер: досчитать время и показ
 // 0.9.1: сигнал конца цикла не глушится уходом с экрана цикла
 const SRC = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
 const fin = SRC.slice(SRC.indexOf('function finish()'), SRC.indexOf('function tick()'));
-check('конец цикла: сначала экран «Цикл пройден», потом звук', fin.indexOf('screenDone(') > 0 && fin.indexOf('play(snd.end') > fin.indexOf('screenDone('));
+check('конец цикла: сначала экран «Цикл пройден», потом звук', fin.indexOf('screenDone(') > 0 && fin.indexOf('play(endUrl()') > fin.indexOf('screenDone('));
 check('О записи: перевод встроенной записи — Индапаньо, голос/текст/перевод одной строкой', data.prayers[0].author.source_translation_russian === 'Индапаньо' && data.ui.about.voice_tl);
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);

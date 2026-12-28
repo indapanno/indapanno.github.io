@@ -648,6 +648,9 @@
         return voiceOf(p, u).then(function (v) { if (at !== screenNo || dead) return; freeUrls(); play(blobUrl(v), false, null); }, function () { if (at === screenNo && !dead) noSound(p); });
       }
       // Звук шага: голос, голос с паузой, тишина, колокольчики 1–4 и конец
+      // Сигнал конца — один на всё приложение: freeUrls его не трогает, поэтому он доигрывает и после ухода с экрана
+      var endU = null;
+      function endUrl() { if (!endU) endU = URL.createObjectURL(new Blob([wavBytes(endPcm(rate), rate)], { type: 'audio/wav' })); return endU; }
       function buildSound(p, u) {
         return voiceOf(p, u).then(function (voice) {
           freeUrls();
@@ -656,13 +659,18 @@
             voiceSec: voice.length / rate,
             voice: blobUrl(voice), pause: blobUrl(wp), silence: blobUrl(hush(2, rate)),
             bells: [1, 2, 3, 4].map(function (n) { return blobUrl(bellPcm(n, rate)); }),
-            end: blobUrl(endPcm(rate)),
             env: envelope(voice, rate)
           };
         });
       }
       var playing = { url: null, loop: false };
+      // Звук идёт, только если его включил открытый экран. Телефон умеет включить его и сам — кнопкой на экране
+      // блокировки, в «острове», наушниками, после звонка: тогда сразу глушим
+      var soundOn = false;
+      audio.addEventListener('ended', function () { soundOn = false; });
+      ['play', 'playing'].forEach(function (n) { audio.addEventListener(n, function () { if (!soundOn) { try { audio.pause(); } catch (e) { /* ничего */ } } }); });
       function play(url, loop, onEnded) {
+        soundOn = true;
         playing = { url: url, loop: loop };
         audio.loop = !!loop;
         audio.onended = onEnded || null;
@@ -672,6 +680,7 @@
         if (pr && pr.catch) pr.catch(function () { /* без жеста пользователя звук может не начаться — кнопка «Играть» на паузе */ });
       }
       function stopAudio() {
+        soundOn = false;
         audio.onended = null;
         try { audio.pause(); } catch (e) { /* ничего */ }
       }
@@ -699,7 +708,8 @@
         if (!('mediaSession' in navigator)) return;
         try {
           var art = n ? artwork(n) : null;
-          navigator.mediaSession.metadata = new window.MediaMetadata({ title: title, artist: artist, artwork: art ? [{ src: art, sizes: '256x256', type: 'image/png' }] : [] });
+          navigator.mediaSession.metadata = title ? new window.MediaMetadata({ title: title, artist: artist, artwork: art ? [{ src: art, sizes: '256x256', type: 'image/png' }] : [] }) : null;
+          if (!title) navigator.mediaSession.playbackState = 'none';
           ['play', 'pause', 'previoustrack', 'nexttrack'].forEach(function (a) {
             try { navigator.mediaSession.setActionHandler(a, handlers && handlers[a] ? handlers[a] : null); } catch (e) { /* действие не поддерживается */ }
           });
@@ -724,6 +734,7 @@
       function show(build) {
         screenNo++;
         if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } screenCleanup = null; }
+        stopAudio(); mediaSession('', '', 0, null); // ушли с экрана — ни звука, ни кнопок на экране блокировки
         while (app.firstChild) app.removeChild(app.firstChild);
         var r = build();
         if (r && typeof r.cleanup === 'function') screenCleanup = r.cleanup;
@@ -900,7 +911,7 @@
       // --- 7–11. Цикл ---
       function screenCycle(p, u, cy, fresh) {
         if (textWait([p], function () { screenCycle(p, u, cy, fresh); })) return;
-        var finished = false;
+        var gone = false, finished = false;
         var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, bellEnd = 0, peekTimer = 0, peeking = false, listening = false;
         var dots, stage, barFill, overlay = null, wavePath = null, dot = null, textBox = null, phaseVoice = true;
         var artist = titleOf(p) + ' · ' + unitLabel(ui, u, '');
@@ -944,7 +955,7 @@
           drop0(K.cyc);
           // Сначала экран «Цикл пройден»: уходя с экрана цикла, плеер глушит звук — иначе он оборвал бы и сигнал конца
           if (full) screenDone(p, u); else screenPartial(p, u, cy.lens[0]);
-          play(snd.end, false, null);
+          play(endUrl(), false, null);
           mediaSession(full ? ui.cycle.done_title : ui.cycle.partial_title, artist, 0, null);
         }
         function tick() {
@@ -977,7 +988,7 @@
           if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'paused'; } catch (e) { /* ничего */ }
         }
         function resume() {
-          if (!snd) return;
+          if (!snd || gone) return;
           paused = false;
           last = Date.now();
           hideOverlay();
@@ -986,7 +997,7 @@
         }
         // ⏮/⏭ — из меню паузы, с экрана блокировки и из Dynamic Island
         function jump(d) {
-          if (finished) return;
+          if (finished || gone) return;
           if (jumpPart(cy, d)) { finish(); return; }
           save();
           if (!paused) startPart(true);
@@ -1098,7 +1109,7 @@
             ph.appendChild(h('div', 'pl-ph-bar'));
             ph.appendChild(h('div', 'pl-ph-bar pl-ph-bar--s'));
             stage.appendChild(ph);
-            textBox = unitTexts(p, u, 'pl-texts--peek');
+            textBox = unitTexts(p, u, 'pl-texts--peek', settings().tl); // перевод включён — виден вместе со словами, как в частях 1 и 2
             stage.appendChild(textBox);
           }
           if (cy.part < 2) {
@@ -1113,7 +1124,7 @@
           if (cy.part >= 1 && cy.part <= 2) { dot = h('div', 'pl-breath'); dot.appendChild(h('span', 'pl-breath-dot')); stage.appendChild(dot); }
           if (cy.part === 2 && !noText) { var eye = h('div', 'pl-eye'); eye.appendChild(icon('eye', 26)); stage.appendChild(eye); }
           if (cy.part === 3) {
-            if (!noText) { textBox = unitTexts(p, u, 'pl-texts--peek'); stage.appendChild(textBox); }
+            if (!noText) { textBox = unitTexts(p, u, 'pl-texts--peek', settings().tl); stage.appendChild(textBox); }
             var pr = h('div', 'pl-listen-row');
             var eb = button('pl-listen', null, null);
             eb.setAttribute('aria-label', ui.aria.hold_peek);
@@ -1260,7 +1271,7 @@
           wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
           app.appendChild(wrap);
           paint(); paintBar();
-          var gone = false, loading = h('div', 'pl-loading', '…');
+          var loading = h('div', 'pl-loading', '…');
           stage.appendChild(loading);
           // Пока звук не пришёл, паузы нет — значит, нужен свой выход
           var wx = topBar(icoButton('close', ui.aria.close, screenToday)); wx.classList.add('pl-wait-top'); wrap.appendChild(wx);
@@ -2674,7 +2685,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             var now = Date.now(); var dt = (now - last) * SPEED; last = now;
             if (paused || !snd) return;
             el += dt; fill.style.width = Math.min(100, el / LEN * 100).toFixed(2) + '%';
-            if (el >= LEN) { stop(); play(snd.end, false, null); back(); }
+            if (el >= LEN) { back(); play(endUrl(), false, null); } // сначала экран: уход с него глушит звук
           }
           function frame() {
             raf = requestAnimationFrame(frame);
@@ -2695,7 +2706,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             var mid = h('div', 'pl-over-mid');
             mid.appendChild(h('div', 'pl-over-part', ui.cycle.together_label));
             mid.appendChild(h('div', 'pl-over-left', fmt(ui.cycle.left, { n: ctx.num(Math.max(1, Math.ceil((LEN - el) / 60000))) })));
-            var pb = button('pl-big-play', null, function (e) { e.stopPropagation(); paused = false; last = Date.now(); over.parentNode.removeChild(over); over = null; wrap.classList.remove('pl-cycle--paused'); play(snd.pause, true); });
+            var pb = button('pl-big-play', null, function (e) { e.stopPropagation(); paused = false; last = Date.now(); over.parentNode.removeChild(over); over = null; wrap.classList.remove('pl-cycle--paused'); play(snd.voice, true); });
             pb.setAttribute('aria-label', ui.aria.play); pb.appendChild(icon('play', 34));
             mid.appendChild(pb);
             over.appendChild(mid);
@@ -2707,8 +2718,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             snd = s; last = Date.now();
             timer = setInterval(tick, 1000);
             raf = requestAnimationFrame(frame);
-            mediaSession(ui.cycle.together, titleOf(p) + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { paused = false; last = Date.now(); play(snd.pause, true); } });
-            play(snd.pause, true);
+            mediaSession(ui.cycle.together, titleOf(p) + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { if (gone) return; paused = false; last = Date.now(); play(snd.voice, true); } });
+            play(snd.voice, true);
           }, function () { if (!gone) soundFail(p, back, function () { screenTogether(p, u, back, mins); }); }).catch(function (err) { ctx.reportError(err); });
           return { cleanup: function () { gone = true; stop(); } };
         });
@@ -3274,7 +3285,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           dead = true; document.removeEventListener('visibilitychange', onAway); safeNow();
           if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } }
           stopAudio();
-          freeUrls();
+          freeUrls(); if (endU) URL.revokeObjectURL(endU);
           try { audio.removeAttribute('src'); audio.load(); } catch (e) { /* ничего */ }
           if (actx && actx.close) { try { actx.close(); } catch (e) { /* ничего */ } }
           mediaSession('', '', 0, null);

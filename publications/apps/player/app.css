@@ -1040,3 +1040,6 @@
 .app-player .pl-chk-no { color: var(--pl-ink); font-weight: 600; }
 /* Тесно (рядом «Доучить») — слово «предложений» уходит на скрытую вторую строку, счёт остаётся целым */
 .app-player .pl-filter--v .pl-filter-l { white-space: normal; min-width: 0; line-height: 20px; height: 20px; overflow: hidden; }
+
+/* ---------- 1.15: подсматриваем слова — перевод рядом, обычным цветом ---------- */
+.app-player .pl-stage--peek.pl-stage--turn .pl-texts .pl-tl { color: var(--pl-tx2); }
