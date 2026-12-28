@@ -69,7 +69,7 @@ data.prayers.filter(p => !Array.isArray(p.phrases)).forEach(p => {
   check('check.js: разделы сверяются с phrases_count', checkData.checkPrayer(Object.assign({}, st, { sections: [{ from: 1, to: 2, title_ru: 'a' }] }), 'ru').some(x => x.includes('sections')));
   check('лимит — 10 000 предложений', checkData.MAX_PHRASES === 10000); }
 const S10 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-check('экран «Отметки»: вход с «Сегодня» и из «Ошибок в записях»', S10.indexOf('screenMarks(screenToday)') > 0 && S10.indexOf("screenSettings('contrib')") > 0 && ['title', 'open', 'lead', 'fresh', 'found', 'empty', 'sent', 'unsent', 'was'].every(k => typeof data.ui.marks[k] === 'string') && data.ui.marks.kinds.length === 4);
+check('экран «Отметки»: вход с «Сегодня» и из «Ошибок в записях»', S10.indexOf('screenMarks(screenToday)') > 0 && S10.indexOf("screenSettings('contrib')") > 0 && ['title', 'lead', 'fresh', 'found', 'empty', 'sent', 'unsent', 'was'].every(k => typeof data.ui.marks[k] === 'string') && data.ui.marks.kinds.length === 4);
 { // меняющиеся слова Патимоккхи
   const pt = data.prayers.find(x => x.id === 'patimokkha'), vs = pt.phrases.filter(f => f.vary);
   check('vary: предложения 13, 15, 16, 20, 27, 42, 43', vs.map(f => f.id).join() === '13,15,16,20,27,42,43');
@@ -93,7 +93,7 @@ check('экран «Отметки»: вход с «Сегодня» и из «�
   check('vary: добавочный месяц — 10 упосатх, в дожди 9 и паварана', ex);
 }
 check('плеер загружает records/*.json, только когда нужен текст, и проверяет число предложений', S10.split('ctx.asset(p.phrases_file)').length === 2 && S10.indexOf('function loadText(p)') > 0 && S10.indexOf('loadRecords') < 0 && S10.indexOf('o.phrases.length !== p.phrases_count') > 0);
-check('экраны с текстом ждут его: занятие, проверка, запись, весь текст, отметки', S10.split('if (textWait(').length === 7);
+check('экраны с текстом ждут его: занятие, проверка, запись, весь текст, отметки, сверенное', S10.split('if (textWait(').length === 8);
 check('«Весь текст» строится частями', S10.indexOf('var PART = 12') > 0);
 check('до загрузки файла число предложений — phrases_count (карточка в статье)', S10.indexOf('function nPhr(p)') > 0 && S10.indexOf('units(nPhr(p), sectionsOf(p, lang))') > 0);
 // мотор держит 3000 предложений с разделами
@@ -272,6 +272,21 @@ check('check.js: описание не строка — ошибка', checkData
   const g = (H.match(/<div data-widget="gallery">[\s\S]*?<\/div>/g) || []).map(x => x.split('<figure>').length - 1);
   check('в галереях чётное число снимков: ' + g.join(', '), g.length > 0 && g.every(n => n % 2 === 0)); }
 // 1.13: «Сегодня» — на плитке полный путь, всё, что ждёт, видно; звук не загрузился — есть выход
+// 1.14: сверенное видно и отменяется; звук не загрузился — приложение не снимаем; классы не повторяются; счёт — в предложениях
+{ const S14 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), C14 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
+  check('«Сверено»: экран есть, вход из «Ошибок в записях» и из сверки', /function screenChecked\(back, only, openKey\)/.test(S14) && S14.split('screenChecked(').length >= 4);
+  check('ответ сверки меняется только через setVer', S14.split('keep(K.ver').length === 2);
+  check('звук не загрузился — второй обработчик, до reportError дело не доходит', S14.split(/\}, function \(\) \{ if \(!(?:gone|hardGone)\) soundFail\(p, /).length === 4);
+  check('звук пришёл после ухода с экрана — ничего не делаем (занятие, «вместе с диктором», трудное место, «Прослушать»)', S14.split('if (gone) return;').length >= 3 && S14.indexOf('if (hardGone) return;') > 0 && S14.split('if (at !== screenNo || dead) return;').length === 3);
+  check('«Прослушать» без звука — сообщение, а не reportError', S14.split('noSound(').length >= 3 && !/noSound\([^)]*\);?\s*ctx\.reportError/.test(S14));
+  const base = {}; C14.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').replace(/^\.app-player (\.pl-[a-z0-9-]+) \{/gm, (m, c) => { base[c] = (base[c] || 0) + 1; return m; });
+// Эти повторы — уточнения того же элемента, проверены 28.12.2026. Новый повтор — новое имя: `.pl-radio` с двумя смыслами ломал окно сброса
+  const KNOWN = '.pl-q .pl-next-t .pl-today-prayer .pl-meta-th .pl-cycle .pl-stage .pl-stage--p4 .pl-listen .pl-sheet-row .pl-sheet-row--quiet .pl-map .pl-row .pl-map-foot .pl-map-due .pl-scrim .pl-grab .pl-hint .pl-msg .pl-tog-label .pl-legend .pl-tl .pl-row-tl .pl-sheet-tl .pl-secrow--future .pl-toast .pl-btn--know .pl-body--full .pl-full-it .pl-check-when .pl-info-now .pl-filter .pl-frow .pl-filter--v .pl-filter-l'.split(' ');
+  const fresh = Object.keys(base).filter(c => base[c] > 1 && KNOWN.indexOf(c) < 0);
+  check('имена классов: новых повторов нет ' + fresh.join(' '), fresh.length === 0);
+  check('окно «С чистого листа» — свои классы', S14.indexOf("'pl-choice") > 0 && C14.indexOf('.pl-choice') > 0);
+  check('счёт выученного — в предложениях, одной строкой', data.ui.prayer.learned === 'Выучено {n} из {m} {w}' && S14.split('learnedLine(').length >= 7 && !/pl\.learned/.test(S14) && !JSON.stringify(data.ui).includes('Пройдено'));
+}
 { const S13 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), T = S13.slice(S13.indexOf('function screenToday()'), S13.indexOf('// --- 4. Старт цикла ---'));
   check('плитка дела и плитка проверки начинаются с названия записи и раздела', T.split('path(').length >= 4 && T.indexOf('titleOf(q)') > 0 && T.indexOf('secTitle(q, u)') > 0);
   check('проверка: сколько дней назад и сколько ещё мест', T.indexOf('agoText(c.d)') > 0 && T.indexOf('ui.today.more') > 0 && data.ui.today.day_forms.length === 3 && data.ui.today.place_forms.length === 3);
@@ -295,8 +310,8 @@ check('check.js: описание не строка — ошибка', checkData
   check('отметок не больше 60', S8.indexOf('keep(K.mark, all.slice(-60))') > 0);
   check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
   check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
-  check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn") > 0 && /function screenVerify\(p, from, to, back, skipped\)/.test(S8));
-  check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("mark('no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped); }, null, { fixOn: true })") > 0);
+  check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn") > 0 && /function screenVerify\(p, from, to, back, skipped, last\)/.test(S8));
+  check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("setVer(p, i, 'no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true })") > 0);
   check('файл для сообщества: только исправления и сверка, без прогресса', /function fixFile\(\)/.test(S8) && S8.slice(S8.indexOf('function fixFile()'), S8.indexOf('var BACKUP_KEYS')).indexOf('progOf') < 0 && S8.indexOf("kind: 'fixes'") > 0);
   check('подсказка про отметки — один раз, и строка в «Помощи»', S8.indexOf('saveSettings({ markHint: 1 })') > 0 && S8.indexOf("if (ui.mark && ui.mark.hint) c3.appendChild") > 0);
   check('CSS 1.0: отметка волной, всплывашка, ответы слева', /\.pl-nb\.pl-mark::after \{[^}]*var\(--pl-err\)/.test(C8) && /\.pl-stage--turn \.pl-nb\.pl-mark::after \{ background: var\(--pl-dim\)/.test(C8) && C8.indexOf('.app-player .pl-toast {') > 0 && /\.pl-opt-row \{[^}]*text-align: left/.test(C8));

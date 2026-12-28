@@ -156,6 +156,10 @@
     return { checks: checks, cycle: cycle, next: first || next, rep: rep, learned: learned, total: list.length, done: learned === list.length };
   }
 
+  // Сколько предложений выучено — одно число для всех экранов (связки сюда не входят)
+  function phrDone(prog, list) { return list.filter(function (u) { return u.kind === 'phrase' && kindOf(prog, u.id) === 'learned'; }).length; }
+  function ofWord(m, forms) { return m % 10 === 1 && m % 100 !== 11 ? forms[0] : forms[1]; }
+
   function startCycle(prog, id) {
     var r = prog.u[id] || { c: 0, d: 0, h: [] };
     if (r.s === 'again') r.a = 1;
@@ -435,11 +439,10 @@
       var p = all.filter(function (x) { return x.id === cur; })[0] || all[0];
       var list = unitsOf(p, ctx.lang);
       var prog = cleanProgress((ctx.storage.get('prog:' + ctx.lang) || {})[p.id], list);
-      var pl = plan(list, prog, dayOf(Date.now()));
       var started = Object.keys(prog.u).length > 0;
       if (!started) return { text: '', started: false };
-      var t = fmt(ui.card.line, { n: ctx.num(pl.learned), m: ctx.num(pl.total) });
-      return { text: t, started: true, short: fmt(ui.card.short, { n: ctx.num(pl.learned), m: ctx.num(pl.total) }) };
+      var nd = phrDone(prog, list), np = nPhr(p);
+      return { text: fmt(ui.prayer.learned, { n: ctx.num(nd), m: ctx.num(np), w: ofWord(np, ui.unit.phr_of) }), started: true, short: fmt(ui.card.short, { n: ctx.num(nd), m: ctx.num(np) }) };
     },
 
     mount: function (root, ctx) {
@@ -583,6 +586,7 @@
       function hasTl(p) { for (var i = 1; i <= p.phrases.length; i++) if (phrase(p, i).tl) return true; return false; }
       function unitById(p, id) { var l = unitsOf(p, L); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
       function today() { return dayOf(Date.now()); }
+      function learnedLine(n, m) { return fmt(ui.prayer.learned, { n: ctx.num(n), m: ctx.num(m), w: ofWord(m, ui.unit.phr_of) }); }
       function phrCount(n) { return ctx.num(n) + ' ' + plural(n, ui.unit.phr_forms); }
       function minutesText(n) { return ctx.num(n) + ' ' + plural(n, ui.time.min); }
       function cycleTimeText(len) { return len * 4 >= 50 ? ui.time.hour_approx : fmt(ui.time.approx_min, { n: ctx.num(len * 4) }); }
@@ -638,8 +642,10 @@
         return Promise.all(paths.map(loadPcm)).then(function (list) { return voicePcm(list, rate); });
       }
       // Один раз прослушать шаг
+      function noSound(p) { toast(isOwn(p) ? ui.load.no_file : ui.load.no_sound); }
       function listenOnce(p, u) {
-        return voiceOf(p, u).then(function (v) { freeUrls(); play(blobUrl(v), false, null); }, function (e) { toast(isOwn(p) ? ui.load.no_file : ui.load.no_sound); throw e; });
+        var at = screenNo; // ушли с экрана, пока звук грузился, — он уже не нужен
+        return voiceOf(p, u).then(function (v) { if (at !== screenNo || dead) return; freeUrls(); play(blobUrl(v), false, null); }, function () { if (at === screenNo && !dead) noSound(p); });
       }
       // Звук шага: голос, голос с паузой, тишина, колокольчики 1–4 и конец
       function buildSound(p, u) {
@@ -714,8 +720,9 @@
         window.addEventListener('resize', again); window.addEventListener('orientationchange', again);
         return function () { ts.forEach(clearTimeout); window.removeEventListener('resize', again); window.removeEventListener('orientationchange', again); };
       }
-      var screenCleanup = null;
+      var screenCleanup = null, screenNo = 0;
       function show(build) {
+        screenNo++;
         if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } screenCleanup = null; }
         while (app.firstChild) app.removeChild(app.firstChild);
         var r = build();
@@ -813,9 +820,10 @@
           if (ou && stateOf(progOf(op), ou.id) === 'cycle') tile(op, ou, ui.today.continue, fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }), function () { keep(K.cur, op.id); screenCycle(op, ou, cy); });
           body.appendChild(h('div', 'pl-grow'));
           body.appendChild(h('div', 'pl-kicker2', ui.today.current));
+          var nDone = phrDone(progOf(p), unitsOf(p, L));
           var meta = button('pl-today-prayer', null, function () { screenPrayer(p); }), mt = h('div', 'pl-meta-top'), mtt = h('div', 'pl-grow');
-          mtt.appendChild(titleNode(p, 'pl-meta-th')); mtt.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned_steps, { n: ctx.num(pl.learned), m: ctx.num(pl.total) }))); mt.appendChild(mtt); mt.appendChild(icon('chev', 20)); meta.appendChild(mt);
-          var bar = h('div', 'pl-lib-bar'), fill = h('div', 'pl-lib-fill'); fill.style.width = (100 * pl.learned / Math.max(1, pl.total)).toFixed(1) + '%'; bar.appendChild(fill); meta.appendChild(bar);
+          mtt.appendChild(titleNode(p, 'pl-meta-th')); mtt.appendChild(h('div', 'pl-meta-s', learnedLine(nDone, nPhr(p)))); mt.appendChild(mtt); mt.appendChild(icon('chev', 20)); meta.appendChild(mt);
+          var bar = h('div', 'pl-lib-bar'), fill = h('div', 'pl-lib-fill'); fill.style.width = (100 * nDone / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(fill); meta.appendChild(bar);
           var ml = h('div', 'pl-meta-map'); ml.appendChild(icon('list', 18)); ml.appendChild(document.createTextNode(ui.today.map)); meta.appendChild(ml); body.appendChild(meta);
           var two = h('div', 'pl-today-links'); two.appendChild(button('pl-link pl-link--left', ui.today.all + ' →', screenLibrary));
           var nm = liveMarks().length;
@@ -1257,6 +1265,7 @@
           // Пока звук не пришёл, паузы нет — значит, нужен свой выход
           var wx = topBar(icoButton('close', ui.aria.close, screenToday)); wx.classList.add('pl-wait-top'); wrap.appendChild(wx);
           buildSound(p, u).then(function (s) {
+            if (gone) return; // вышли раньше, чем пришёл звук
             snd = s;
             if (loading.parentNode) loading.parentNode.removeChild(loading);
             if (wx.parentNode) wx.parentNode.removeChild(wx);
@@ -1265,7 +1274,7 @@
             raf = requestAnimationFrame(frame);
             if (fresh) { last = Date.now(); paused = false; startPart(true); }
             else { paused = true; updateMedia(); showOverlay(); }
-          }).catch(function (err) { ctx.reportError(err); if (!gone) soundFail(p, screenToday, function () { screenCycle(p, u, cy, fresh); }); });
+          }, function () { if (!gone) soundFail(p, screenToday, function () { screenCycle(p, u, cy, fresh); }, true); }).catch(function (err) { ctx.reportError(err); });
           // Вернулись в плеер (с экрана блокировки, из другой вкладки): досчитать время и, если цикл на паузе, показать меню паузы
           function onVisible() {
             if (document.visibilityState !== 'visible' || finished || !snd) return;
@@ -1282,11 +1291,11 @@
       }
 
       // Звук не загрузился: говорим почему, даём повторить и выйти. Начатое занятие остаётся
-      function soundFail(p, back, again) {
+      function soundFail(p, back, again, saved) {
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
           var box = h('div', 'pl-loading pl-loading--start pl-loading--err'); box.setAttribute('role', 'status');
-          box.appendChild(h('p', 'pl-lead', isOwn(p) ? ui.load.err_own : ui.load.err_sound));
+          box.appendChild(h('p', 'pl-lead', isOwn(p) ? ui.load.err_own : ui.load.err_sound + (saved ? ' ' + ui.load.saved : '')));
           box.appendChild(button('pl-btn pl-btn--pri', isOwn(p) ? ui.load.open_own : ui.load.retry, isOwn(p) ? function () { screenOwn(p); } : again));
           app.appendChild(box);
         });
@@ -1321,19 +1330,27 @@
         });
       }
       // Проверка записи: послушать предложение, сверить с текстом, «Верно» / «Не так»
-      function screenVerify(p, from, to, back, skipped) {
+      function setVer(p, i, val) { var all = verifs(); all[p.id] = all[p.id] || {}; if (val) all[p.id][i] = val; else delete all[p.id][i]; if (!Object.keys(all[p.id]).length) delete all[p.id]; keep(K.ver, all); }
+      function screenVerify(p, from, to, back, skipped, last) {
         skipped = skipped || {};
         var v = verifs(), mine = v[p.id] || {};
         var m = to - from + 1, done = 0, i = 0;
         for (var k = from; k <= to; k++) { if (mine[k]) done++; else if (!i && !skipped[k]) i = k; }
-        function mark(val) { var all = verifs(); all[p.id] = all[p.id] || {}; all[p.id][i] = val; keep(K.ver, all); }
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
           app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', ui.verify.title));
           var body = h('div', 'pl-body pl-body--edit');
           var bar = h('div', 'pl-bar pl-ver-bar'); var fill = h('div', 'pl-bar-fill'); fill.style.width = (100 * done / m).toFixed(1) + '%'; bar.appendChild(fill);
-          body.appendChild(h('div', 'pl-note0', fmt(ui.verify.count, { k: ctx.num(done), m: ctx.num(m) })));
+          var vh = h('div', 'pl-ver-top'); vh.appendChild(h('span', 'pl-note0 pl-grow', fmt(ui.verify.count, { k: ctx.num(done), m: ctx.num(m) })));
+          if (done) vh.appendChild(button('pl-link', ui.verify.look, function () { screenChecked(function () { screenVerify(p, from, to, back, skipped); }, p); }));
+          body.appendChild(vh);
           body.appendChild(bar);
+          // Промахнулись — отменяем последний ответ и возвращаемся к этому предложению
+          if (last && mine[last]) {
+            var ls = h('div', 'pl-ver-last'); ls.appendChild(h('span', 'pl-grow', fmt(mine[last] === 'ok' ? ui.verify.last_ok : ui.verify.last_no, { n: ctx.num(last) })));
+            ls.appendChild(button('pl-link', ui.prayer.undo, function () { setVer(p, last, ''); delete skipped[last]; screenVerify(p, from, to, back, skipped); }));
+            body.appendChild(ls);
+          }
           if (!i) {
             body.appendChild(h('div', 'pl-h2', done === m ? ui.verify.all_done : ui.verify.rest_skipped));
             body.appendChild(h('p', 'pl-note0', ui.verify.thanks));
@@ -1342,7 +1359,7 @@
             return;
           }
           body.appendChild(h('div', 'pl-label0 pl-q', fmt(ui.verify.phrase, { n: ctx.num(i) })));
-          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }); });
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(ui.verify.listen));
           body.appendChild(lis);
           var f = phrase(p, i);
@@ -1351,12 +1368,69 @@
           if (f.tr) body.appendChild(thaiNode(f.tr, 'pl-sheet-tr'));
           body.appendChild(h('p', 'pl-note0', ui.verify.q));
           var row = h('div', 'pl-ver-row');
-          row.appendChild(button('pl-btn pl-btn--pri', ui.verify.ok, function () { mark('ok'); screenVerify(p, from, to, back, skipped); }));
-          row.appendChild(button('pl-btn', ui.verify.no, function () { mark('no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped); }, null, { fixOn: true }); }));
+          row.appendChild(button('pl-btn pl-btn--pri', ui.verify.ok, function () { setVer(p, i, 'ok'); screenVerify(p, from, to, back, skipped, i); }));
+          row.appendChild(button('pl-btn', ui.verify.no, function () { setVer(p, i, 'no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true }); }));
           body.appendChild(row);
           body.appendChild(button('pl-link', ui.verify.skip, function () { skipped[i] = 1; screenVerify(p, from, to, back, skipped); }));
           app.appendChild(body);
           app.appendChild(foot());
+          return { cleanup: function () { stopAudio(); } };
+        });
+      }
+      // --- Сверенное: по записям, у длинных — по разделам. only — показать одну запись (пришли из её сверки) ---
+      // Длинный список не строим целиком: разделы свёрнуты, пока их не откроют (слабые телефоны)
+      function screenChecked(back, only, openKey) {
+        var all = verifs(), ps = (only ? [only] : Object.keys(all).map(prayerById)).filter(function (p) { return p && all[p.id] && Object.keys(all[p.id]).length; });
+        var again = function (key) { screenChecked(back, only, key || openKey); };
+        if (textWait(ps, again)) return;
+        show(function () {
+          app.appendChild(topBar(icoButton('back', ui.aria.back, back)));
+          var body = h('div', 'pl-body pl-body--marks');
+          body.appendChild(h('h2', 'pl-h1', ui.checked.title));
+          body.appendChild(h('p', ps.length ? 'pl-note0' : 'pl-lead', ps.length ? ui.checked.lead : ui.checked.empty));
+          ps.forEach(function (p) {
+            var mine = all[p.id], nums = Object.keys(mine).map(Number).filter(function (i) { return i >= 1 && i <= nPhr(p); }).sort(function (a, b) { return a - b; });
+            var hd = h('div', 'pl-marks-h'); hd.appendChild(h('span', 'pl-grow', titleOf(p))); hd.appendChild(h('span', '', ctx.num(nums.length))); body.appendChild(hd);
+            var S = sectionsOf(p, L);
+            if (!S || nums.length <= 20) { var few = h('div', 'pl-chk-list'); nums.forEach(function (i) { few.appendChild(row(p, i, mine[i], '')); }); body.appendChild(few); return; }
+            var secs = h('div', 'pl-chk-list'); body.appendChild(secs);
+            S.forEach(function (s, k) {
+              var part = nums.filter(function (i) { return i >= s.from && i <= s.to; }), key = p.id + ':' + k;
+              if (!part.length) return;
+              var bad = part.filter(function (i) { return mine[i] !== 'ok'; }).length;
+              var b = button('pl-chk-sec', null, function () { if (box.firstChild) { clear(box); b.setAttribute('aria-expanded', 'false'); } else fill(); });
+              b.appendChild(h('span', 'pl-grow', s.title)); if (bad) b.appendChild(h('span', 'pl-chk-no', fmt(ui.checked.bad, { n: ctx.num(bad) }))); b.appendChild(h('span', '', ctx.num(part.length))); b.appendChild(icon('chev', 18));
+              var box = h('div', 'pl-chk-list');
+              function fill() { part.forEach(function (i) { box.appendChild(row(p, i, mine[i], key)); }); b.setAttribute('aria-expanded', 'true'); }
+              b.setAttribute('aria-expanded', 'false'); secs.appendChild(b); secs.appendChild(box);
+              if (openKey === key) fill();
+            });
+          });
+          function row(p, i, v, key) {
+            var f = phrase(p, i), b = button('pl-chk-r', null, function () { sheet(p, i, v, key); });
+            b.appendChild(h('span', 'pl-row-n', ctx.num(i)));
+            b.appendChild(f.th ? thaiNode(f.th, 'pl-grow pl-chk-th') : h('span', 'pl-grow pl-chk-tr', f.tr || fmt(ui.unit.phrase_cap, { n: i })));
+            b.appendChild(h('span', v === 'ok' ? 'pl-chk-ok' : 'pl-chk-no', v === 'ok' ? ui.checked.ok : ui.checked.no));
+            b.appendChild(icon('chev', 16)); return b;
+          }
+          // Лист предложения: прослушать, поменять ответ, убрать из сверенных
+          function sheet(p, i, v, key) {
+            var wrap = h('div', 'pl-modal'), sc = button('pl-scrim', null, close); sc.setAttribute('aria-label', ui.aria.close); wrap.appendChild(sc);
+            var sh = h('div', 'pl-sheet pl-sheet--line'); sh.setAttribute('role', 'dialog'); sh.appendChild(h('span', 'pl-grab')); dragClose(sh, close);
+            function close() { stopAudio(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+            function set(nv) { close(); setVer(p, i, nv); again(key); toast(fmt(nv === 'ok' ? ui.verify.last_ok : nv ? ui.verify.last_no : ui.checked.removed, { n: ctx.num(i) }), function () { setVer(p, i, v); again(key); }); }
+            var f = phrase(p, i);
+            sh.appendChild(h('div', 'pl-kicker2', fmt(ui.unit.phrase_cap, { n: ctx.num(i) }) + ' · ' + (v === 'ok' ? ui.checked.ok : ui.checked.no)));
+            if (f.th) sh.appendChild(thaiNode(f.th, 'pl-sheet-th')); if (f.tr) sh.appendChild(thaiNode(f.tr, 'pl-sheet-tr'));
+            var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }); }); lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(ui.verify.listen)); sh.appendChild(lis);
+            // Найденная ошибка записана отдельно — ведём к ней, чтобы ответ «верно» ей не противоречил
+            if (fixOf(p, i)) sh.appendChild(button('pl-btn', ui.checked.open_fix, function () { close(); screenEdit(p, i, function () { again(key); }, null, { fixOn: true }); }));
+            else if (v === 'ok') sh.appendChild(button('pl-btn', ui.checked.to_no, function () { close(); setVer(p, i, 'no'); screenEdit(p, i, function () { again(key); }, null, { fixOn: true }); }));
+            else sh.appendChild(button('pl-btn', ui.checked.to_ok, function () { set('ok'); }));
+            sh.appendChild(button('pl-link pl-link--left', ui.checked.remove, function () { set(''); }));
+            wrap.appendChild(sh); app.appendChild(wrap);
+          }
+          app.appendChild(body); app.appendChild(foot());
           return { cleanup: function () { stopAudio(); } };
         });
       }
@@ -1429,7 +1503,7 @@
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
           app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', list.length > 1 ? fmt(ui.mark.title, { n: ctx.num(idx + 1), m: ctx.num(list.length) }) : titleOf(p) + ' · ' + ctx.num(i)));
           var body = h('div', 'pl-body pl-body--edit');
-          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }); });
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(fmt(ui.mark.listen, { n: ctx.num(i) })));
           body.appendChild(lis);
           var f = phrase(p, i);
@@ -1526,7 +1600,7 @@
           top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.info.title));
           app.appendChild(top);
           var body = h('div', 'pl-body pl-body--info');
-          var w = stepWhere(p, u), prog = progOf(p), pl = plan(w.list, prog, today());
+          var w = stepWhere(p, u), prog = progOf(p), nDone = phrDone(prog, w.list);
           // Название и оригинал
           var head = h('div', 'pl-info-head');
           head.appendChild(titleNode(p, 'pl-info-title'));
@@ -1544,7 +1618,7 @@
           card.appendChild(row);
           var secs = sectionsOf(p, L);
           if (secs && typeof u.sec === 'number' && secs[u.sec]) {
-            var sc = secs[u.sec], sl = w.list.filter(function (x) { return x.sec === u.sec; });
+            var sc = secs[u.sec], sl = w.list.filter(function (x) { return x.sec === u.sec && x.kind === 'phrase'; });
             var sLearned = sl.filter(function (x) { return stateOf(prog, x.id) === 'learned'; }).length;
             var sb = h('div', 'pl-info-sec');
             var sh = h('div', 'pl-info-sec-h');
@@ -1561,9 +1635,9 @@
           body.appendChild(card);
           // Выучено: значок-галочка, полоса без процентов и отметок
           var pr = h('div', 'pl-info-prog');
-          pr.appendChild(icText('pl-info-ic pl-info-ic--ok', 'done', fmt(ui.info.learned, { n: ctx.num(pl.learned), m: ctx.num(w.m) })));
+          pr.appendChild(icText('pl-info-ic pl-info-ic--ok', 'done', learnedLine(nDone, nPhr(p))));
           var bar = h('div', 'pl-info-bar');
-          var fill = h('div', 'pl-info-fill'); fill.style.width = (pl.learned / Math.max(1, w.m) * 100).toFixed(1) + '%'; bar.appendChild(fill);
+          var fill = h('div', 'pl-info-fill'); fill.style.width = (100 * nDone / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(fill);
           pr.appendChild(bar);
           body.appendChild(pr);
           // Описание целиком и сведения — сразу на экране, без второго нажатия
@@ -1586,7 +1660,7 @@
       }
       // «Весь текст» у предложения без текста: сверяемся на слух
       function earButton(p, i) {
-        var b = button('pl-ico pl-full-ear', null, function (e) { if (e) e.stopPropagation(); listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+        var b = button('pl-ico pl-full-ear', null, function (e) { if (e) e.stopPropagation(); listenOnce(p, { from: i, to: i }); });
         b.setAttribute('aria-label', ui.prayer.listen); b.appendChild(icon('ear', 20)); return b;
       }
       function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
@@ -1714,7 +1788,7 @@
           var lis = button('pl-btn pl-btn--inline', null, function () {
             var go = function () { play(snd, false, null); };
             if (snd) go();
-            else buildSound(p, u).then(function (s) { snd = s.voice; go(); }).catch(function (err) { ctx.reportError(err); });
+            else { var at = screenNo; buildSound(p, u).then(function (s) { if (at !== screenNo || dead) return; snd = s.voice; go(); }, function () { if (at === screenNo && !dead) noSound(p); }); }
           });
           lis.appendChild(icon('ear', 20));
           lis.appendChild(document.createTextNode(ui.prayer.listen));
@@ -1829,7 +1903,7 @@
           body.appendChild(map);
           var footRow = h('div', 'pl-map-foot');
           var nl = 0; for (var q = 1; q <= p.phrases.length; q++) if (stateOf(prog, 'p' + q) === 'learned') nl++;
-          if (secs) footRow.appendChild(h('span', '', fmt(ui.prayer.learned_ph, { n: ctx.num(nl), m: ctx.num(p.phrases.length) })));
+          if (secs) footRow.appendChild(h('span', '', learnedLine(nl, p.phrases.length)));
           if (pl.checks.length) footRow.appendChild(button('pl-link pl-map-due', ui.today.check_btn + ' →', function () { screenCheck(p, pl.checks[0].unit); }));
           body.appendChild(footRow);
           body.appendChild(fullLink(p, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx, all: extra.all }); }));
@@ -2051,7 +2125,7 @@
       // Над списком одна строка: сколько выучено, справа «Все ▾» (лист «Что показать») и «Доучить N», если есть что
       function filterBar(p, list, prog, cur, back) {
         var n = { again: 0, check: 0, new: 0, learned: 0 }; list.forEach(function (u) { n[kindOf(prog, u.id)]++; });
-        var box = h('div', 'pl-filter pl-filter--v' + (cur ? ' pl-filter--on' : '')); var nl = list.filter(function (u) { return u.kind === 'phrase' && kindOf(prog, u.id) === 'learned'; }).length; box.appendChild(h('span', 'pl-grow pl-filter-l', fmt(ui.prayer.learned, { n: ctx.num(nl), m: ctx.num(p.phrases.length) })));
+        var box = h('div', 'pl-filter pl-filter--v' + (cur ? ' pl-filter--on' : '')); var nl = list.filter(function (u) { return u.kind === 'phrase' && kindOf(prog, u.id) === 'learned'; }).length; box.appendChild(h('span', 'pl-grow pl-filter-l', learnedLine(nl, p.phrases.length).replace(/ (?=.* )/g, '\u00a0')));
         var many = FILTERS.filter(function (x) { return n[x[0]]; }).length > 1;
         function name(k) { return k ? ui.filter[k] : ui.filter.all; }
         function go(k) { screenPrayer(p, null, k ? { f: k, back: back } : {}); }
@@ -2171,7 +2245,7 @@
         sh.appendChild(unitTexts(p, u, 'pl-texts--left pl-texts--small', true));
         sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start_pair, function () { stopAudio(); screenStart(p, u); }));
         var row = h('div', 'pl-know-row');
-        var lb = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, u).catch(function (err) { ctx.reportError(err); }); });
+        var lb = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, u); });
         lb.appendChild(icon('ear', 18)); lb.appendChild(document.createTextNode(ui.prayer.listen));
         row.appendChild(lb);
         row.appendChild(button('pl-btn pl-btn--inline', st === 'learned' ? ui.prayer.unknow : '✓ ' + ui.prayer.lg_ok, function () { close(); setKnown(p, list, u.id, i, i + 1, st !== 'learned', back); }));
@@ -2218,7 +2292,7 @@
         sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start, function () { stopAudio(); screenStart(p, u); }));
         var tiles = h('div', 'pl-tiles');
         function tile(ic, label, fn) { var b = button('pl-tile', null, fn); b.appendChild(ic); b.appendChild(h('span', '', label)); tiles.appendChild(b); }
-        tile(icon('ear', 22), ui.prayer.listen, function () { listenOnce(p, u).catch(function (err) { ctx.reportError(err); }); });
+        tile(icon('ear', 22), ui.prayer.listen, function () { listenOnce(p, u); });
         tile(waveIcon(), ui.prayer.hard, function () { stopAudio(); screenHard(p, u, function () { back(); }); });
         tile(penIcon(), bare(p, i) ? ui.cycle.add_text : ui.prayer.edit, function () { stopAudio(); screenEdit(p, i, function () { back(); }); });
         sh.appendChild(tiles);
@@ -2270,7 +2344,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       function frags() { var f = ctx.storage.get(K.frag); return f && typeof f === 'object' ? f : {}; }
       function screenHard(p, u, back) {
         show(function () {
-          var voice = null, dur = 1, a = 0.3, b = 0.6, withP = false, looping = false;
+          var voice = null, dur = 1, a = 0.3, b = 0.6, withP = false, looping = false, hardGone = false;
           app.appendChild(topBar(icoButton('back', ui.aria.back, function () { stopAudio(); back(); })));
           var title = h('div', 'pl-hard-title');
           title.appendChild(h('div', 'pl-hard-h', ui.hard.title));
@@ -2371,12 +2445,13 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           ha.setAttribute('aria-label', ui.hard.start_edge); hb.setAttribute('aria-label', ui.hard.end_edge);
           paintSeg(); paintSaved();
           voiceOf(p, u).then(function (v) {
+            if (hardGone) return;
             voice = v; dur = v.length / rate;
             a = dur * 0.35; b = dur * 0.6;
             ha.setAttribute('aria-valuemin', '0'); ha.setAttribute('aria-valuemax', dur.toFixed(2));
             hb.setAttribute('aria-valuemin', '0'); hb.setAttribute('aria-valuemax', dur.toFixed(2));
             drawBars();
-          }).catch(function (err) { ctx.reportError(err); });
+          }, function () { if (!hardGone) soundFail(p, back, function () { screenHard(p, u, back); }); }).catch(function (err) { ctx.reportError(err); });
           // Полоски одной толщины при любой ширине: экран шире — полосок больше, волна подробнее
           function drawBars() {
             if (!voice) return;
@@ -2388,7 +2463,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             paintSel();
           }
           var unwatch = onSize(wf, drawBars);
-          return { cleanup: function () { unwatch(); stopAudio(); } };
+          return { cleanup: function () { hardGone = true; unwatch(); stopAudio(); } };
         });
       }
       function loopIcon() {
@@ -2510,7 +2585,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           }
           var t3 = h('textarea', 'pl-ta pl-ta--tl'); t3.id = 'pl-ed-tl'; t3.rows = 2; t3.value = cur.tl;
           body.appendChild(lab(ui.edit.translation, 'pl-ed-tl')); body.appendChild(t3);
-          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }).catch(function (err) { ctx.reportError(err); }); });
+          var lis = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, { from: i, to: i }); });
           lis.appendChild(icon('ear', 20)); lis.appendChild(document.createTextNode(ui.edit.listen));
           body.appendChild(lis);
           var fx = isOwn(p) ? null : fixBlock(p, i, orig, [[t1, 'pali_phonetic_thai', 'th'], [t2, 'pali_phonetic_cyrillic', 'tr'], [t3, TLK, 'tl']], body, opt);
@@ -2628,12 +2703,13 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             wrap.appendChild(over);
           });
           buildSound(p, u).then(function (s) {
+            if (gone) return;
             snd = s; last = Date.now();
             timer = setInterval(tick, 1000);
             raf = requestAnimationFrame(frame);
             mediaSession(ui.cycle.together, titleOf(p) + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { paused = false; last = Date.now(); play(snd.pause, true); } });
             play(snd.pause, true);
-          }).catch(function (err) { ctx.reportError(err); if (!gone) soundFail(p, back, function () { screenTogether(p, u, back, mins); }); });
+          }, function () { if (!gone) soundFail(p, back, function () { screenTogether(p, u, back, mins); }); }).catch(function (err) { ctx.reportError(err); });
           return { cleanup: function () { gone = true; stop(); } };
         });
       }
@@ -2687,12 +2763,12 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           body.appendChild(h('h2', 'pl-h1', ui.lib.title));
           function item(p) {
             var list = unitsOf(p, L);
-            var pl = plan(list, progOf(p), today());
+            var nd = phrDone(progOf(p), list);
             var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { keep(K.cur, p.id); screenPrayer(p); });
             var t = h('div', 'pl-grow');
             t.appendChild(titleNode(p, 'pl-lib-th'));
-            t.appendChild(h('div', 'pl-lib-s', fmt(ui.lib.line, { n: phrCount(nPhr(p)), l: ctx.num(pl.learned), m: ctx.num(pl.total) })));
-            var bar = h('div', 'pl-lib-bar'); var f = h('div', 'pl-lib-fill'); f.style.width = (100 * pl.learned / pl.total).toFixed(1) + '%'; bar.appendChild(f); t.appendChild(bar);
+            t.appendChild(h('div', 'pl-lib-s', learnedLine(nd, nPhr(p))));
+            var bar = h('div', 'pl-lib-bar'); var f = h('div', 'pl-lib-fill'); f.style.width = (100 * nd / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(f); t.appendChild(bar);
             b.appendChild(t);
             if (p.id === cur.id) b.appendChild(h('span', 'pl-lib-cur', ui.lib.current));
             return b;
@@ -3028,19 +3104,19 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         var scrim = button('pl-scrim', null, function () { close(); });
         scrim.setAttribute('aria-label', ui.aria.close);
         wrap.appendChild(scrim);
-        var sh = h('div', 'pl-sheet');
+        var sh = h('div', 'pl-sheet pl-sheet--line');
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
         dragClose(sh, function () { close(); });
         sh.appendChild(h('div', 'pl-h2', ui.set.reset_q));
-        var opts = h('div', 'pl-radio-list');
+        var opts = h('div', 'pl-choice-list');
         opts.setAttribute('role', 'radiogroup');
         [['prog', ui.set.reset_prog, ui.set.reset_prog_note], ['all', ui.set.reset_all, ui.set.reset_all_note]].forEach(function (o) {
-          var b = button('pl-radio', null, function () { what = o[0]; paint(); });
+          var b = button('pl-choice', null, function () { what = o[0]; paint(); });
           b.setAttribute('role', 'radio');
           b.setAttribute('data-v', o[0]);
-          b.appendChild(h('span', 'pl-radio-c'));
-          var t = h('div', 'pl-grow'); t.appendChild(h('div', 'pl-radio-t', o[1])); t.appendChild(h('div', 'pl-note0', o[2]));
+          b.appendChild(h('span', 'pl-choice-c'));
+          var t = h('div', 'pl-grow'); t.appendChild(h('div', 'pl-choice-t', o[1])); t.appendChild(h('div', 'pl-note0', o[2]));
           b.appendChild(t);
           opts.appendChild(b);
         });
@@ -3084,17 +3160,16 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         var c = h('div', 'pl-card pl-card--set pl-contrib');
         c.appendChild(h('div', 'pl-set-h', ui.contrib.title));
         var s0 = contribStats();
-        var stats = h('div', 'pl-stats');
-        function stat(n, forms, cls) { var d = h('div', 'pl-stat ' + cls); d.appendChild(h('div', 'pl-stat-n', ctx.num(n))); d.appendChild(h('div', 'pl-note0', plural(n, forms))); stats.appendChild(d); }
-        stat(s0.fix, ui.contrib.f_fix, 'pl-stat--fix');
-        stat(s0.ver, ui.contrib.f_ver, 'pl-stat--ver');
-        stat(s0.marks, ui.contrib.f_mark, '');
-        c.appendChild(stats);
-        if (s0.marks || foundFixes().length) {
-          var lk = button('pl-btn pl-btn--marks', null, function () { screenMarks(function () { screenSettings('contrib'); }); });
-          lk.appendChild(flagIcon(18)); lk.appendChild(document.createTextNode(ui.marks.open));
-          c.appendChild(lk);
+        var stats = h('div', 'pl-stats'), here = function () { screenSettings('contrib'); };
+        // Есть что показать — строка ведёт к списку; ноль — просто счёт
+        function stat(n, forms, cls, open) {
+          var d = n ? button('pl-stat ' + cls, null, open) : h('div', 'pl-stat pl-stat--0');
+          d.appendChild(h('span', 'pl-stat-n', ctx.num(n))); d.appendChild(h('span', 'pl-grow', plural(n, forms))); if (n) d.appendChild(icon('chev', 18)); stats.appendChild(d);
         }
+        stat(s0.fix, ui.contrib.f_fix, 'pl-stat--fix', function () { screenMarks(here); });
+        stat(s0.ver, ui.contrib.f_ver, 'pl-stat--ver', function () { screenChecked(here); });
+        stat(s0.marks, ui.contrib.f_mark, '', function () { screenMarks(here); });
+        c.appendChild(stats);
         c.appendChild(h('p', 'pl-note0', ui.contrib.text));
         var lab = h('div', 'pl-label0 pl-who-h', ui.contrib.who); lab.appendChild(h('span', 'pl-opt', ' · ' + ui.contrib.who_opt));
         c.appendChild(lab);

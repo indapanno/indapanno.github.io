@@ -538,17 +538,17 @@
 .app-player .pl-btn--danger-fill { background: var(--pl-red); border-color: var(--pl-red); color: var(--pl-bg); }
 .app-player .pl-warn { font-size: 13px; line-height: 1.5; color: var(--pl-red); margin: 0; }
 .app-player .pl-h2 { font-family: 'Noto Serif', Georgia, serif; font-size: 24px; line-height: 1.3; }
-.app-player .pl-radio-list { display: flex; flex-direction: column; gap: 8px; }
-.app-player .pl-radio {
+.app-player .pl-choice-list { display: flex; flex-direction: column; gap: 8px; }
+.app-player .pl-choice {
   all: unset; box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer;
   border: 1px solid var(--pl-bd); border-radius: 14px; color: var(--pl-tx);
 }
-.app-player .pl-radio[aria-checked="true"] { border-color: var(--pl-ac); background: var(--pl-hl); }
-.app-player .pl-radio-c { flex: none; width: 20px; height: 20px; margin-top: 2px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--pl-faint); display: flex; align-items: center; justify-content: center; }
-.app-player .pl-radio[aria-checked="true"] .pl-radio-c { border-color: var(--pl-ac); }
-.app-player .pl-radio[aria-checked="true"] .pl-radio-c::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--pl-ac); }
-.app-player .pl-radio-t { font-size: 16px; }
-.app-player .pl-radio:focus-visible { outline: 2px solid var(--pl-ac); outline-offset: 2px; }
+.app-player .pl-choice[aria-checked="true"] { border-color: var(--pl-ac); background: var(--pl-hl); }
+.app-player .pl-choice-c { flex: none; width: 20px; height: 20px; margin-top: 2px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--pl-faint); display: flex; align-items: center; justify-content: center; }
+.app-player .pl-choice[aria-checked="true"] .pl-choice-c { border-color: var(--pl-ac); }
+.app-player .pl-choice[aria-checked="true"] .pl-choice-c::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--pl-ac); }
+.app-player .pl-choice-t { font-size: 16px; }
+.app-player .pl-choice:focus-visible { outline: 2px solid var(--pl-ac); outline-offset: 2px; }
 
 /* --- 0.9 --- */
 /* Проверка на «Сегодня»: главное — жирным цветом, название записи — тихо */
@@ -785,11 +785,6 @@
 .app-player .pl-label--ch .pl-opt { display: none; }
 .app-player .pl-label--ch::after { content: ' · изменено'; color: var(--pl-ink); font-weight: 600; }
 .app-player .pl-fix-badge { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 2px; padding: 10px 12px; border-radius: 12px; background: var(--pl-hl); border: 1px solid var(--pl-bd); font-size: 14px; line-height: 1.4; text-align: left; }
-.app-player .pl-stats { display: flex; gap: 10px; margin: 8px 0 6px; }
-.app-player .pl-stat { flex: 1; min-width: 0; }
-.app-player .pl-stat-n { font-size: 26px; font-weight: 600; line-height: 1.2; }
-.app-player .pl-stat--fix .pl-stat-n { color: var(--pl-ink); }
-.app-player .pl-stat--ver .pl-stat-n { color: var(--pl-ok); }
 .app-player .pl-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
 .app-player .pl-who-c { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 auto; min-height: 40px; padding: 0 10px; display: flex; align-items: center; border: 1px solid var(--pl-bd); border-radius: 12px; font-size: 15px; }
 .app-player .pl-who-c[aria-checked="true"] { border-color: var(--pl-ac); color: var(--pl-ink); font-weight: 600; }
@@ -864,7 +859,6 @@
 /* Выбранная вкладка видна и в тёмной теме */
 .app-player .pl-seg-b[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--pl-ac); color: var(--pl-ink); font-weight: 600; }
 /* Узкий экран: длинные подписи счётчиков не налезают друг на друга */
-@media (max-width: 350px) { .app-player .pl-stats { gap: 8px; } .app-player .pl-stats .pl-note0 { font-size: 11px; overflow-wrap: anywhere; } }
 
 /* Отметка «что-то не так»: красная волна поверх букв; когда голос молчит, сереет вместе с текстом */
 .app-player { --pl-err: #FF6A5C; }
@@ -1018,3 +1012,31 @@
   .app-player .pl-check-row { flex-wrap: wrap; }
   .app-player .pl-check-row .pl-check-t, .app-player .pl-check-row .pl-btn { flex: 1 1 100%; }
 }
+
+/* --- 1.14 --- */
+/* Счётчики «Ошибок в записях» — строки, ведут к спискам */
+.app-player .pl-stats { display: flex; flex-direction: column; margin: 0 0 4px; }
+.app-player .pl-stat { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 1px solid var(--pl-bd); background: none; color: var(--pl-tx); font: inherit; font-size: 16px; text-align: left; }
+.app-player button.pl-stat { cursor: pointer; }
+.app-player .pl-stat > svg { flex: none; color: var(--pl-tx2); }
+.app-player .pl-stat-n { min-width: 28px; font-size: 20px; font-weight: 600; }
+.app-player .pl-stat--0 { color: var(--pl-tx2); }
+.app-player .pl-stat--fix .pl-stat-n { color: var(--pl-ink); }
+.app-player .pl-stat--ver .pl-stat-n { color: var(--pl-ok); }
+/* Сверка: последний ответ можно отменить */
+.app-player .pl-ver-top, .app-player .pl-ver-last { display: flex; align-items: center; gap: 12px; }
+.app-player .pl-ver-top .pl-link, .app-player .pl-ver-last .pl-link { flex: none; min-height: 40px; padding: 0; }
+.app-player .pl-ver-last { font-size: 14px; color: var(--pl-tx2); padding: 0 12px; border-radius: 12px; background: var(--pl-hl); }
+/* Список сверенного */
+.app-player .pl-chk-list { display: flex; flex-direction: column; }
+.app-player .pl-chk-r, .app-player .pl-chk-sec { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 6px 0; border: 0; border-bottom: 1px solid var(--pl-bd); background: none; color: var(--pl-tx); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.app-player .pl-chk-r > svg, .app-player .pl-chk-sec > svg { flex: none; color: var(--pl-tx2); }
+.app-player .pl-chk-sec > svg { transition: transform .15s; } .app-player .pl-chk-sec[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.app-player .pl-chk-sec + .pl-chk-list { padding-left: 12px; }
+.app-player .pl-chk-th { min-width: 0; font-family: var(--pl-thai); font-size: 18px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-player .pl-chk-th .pl-nb { white-space: nowrap; }
+.app-player .pl-chk-tr { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-player .pl-chk-ok, .app-player .pl-chk-no { flex: none; font-size: 14px; color: var(--pl-ok); }
+.app-player .pl-chk-no { color: var(--pl-ink); font-weight: 600; }
+/* Тесно (рядом «Доучить») — слово «предложений» уходит на скрытую вторую строку, счёт остаётся целым */
+.app-player .pl-filter--v .pl-filter-l { white-space: normal; min-width: 0; line-height: 20px; height: 20px; overflow: hidden; }
