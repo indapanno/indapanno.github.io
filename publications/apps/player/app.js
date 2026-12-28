@@ -639,7 +639,7 @@
       }
       // Один раз прослушать шаг
       function listenOnce(p, u) {
-        return voiceOf(p, u).then(function (v) { freeUrls(); play(blobUrl(v), false, null); });
+        return voiceOf(p, u).then(function (v) { freeUrls(); play(blobUrl(v), false, null); }, function (e) { toast(isOwn(p) ? ui.load.no_file : ui.load.no_sound); throw e; });
       }
       // Звук шага: голос, голос с паузой, тишина, колокольчики 1–4 и конец
       function buildSound(p, u) {
@@ -767,74 +767,60 @@
       }
 
       // --- 1. Сегодня ---
+      function secTitle(p, u) { var S = sectionsOf(p, L); return S && u.sec !== undefined && S[u.sec] ? S[u.sec].title : ''; }
+      // Когда прошли занятие: сегодня, вчера, N дней назад
+      function agoText(d) { var n = today() - d; return n <= 0 ? ui.today.ago0 : n === 1 ? ui.today.ago1 : fmt(ui.today.ago_n, { n: ctx.num(n), w: plural(n, ui.today.day_forms) }); }
+      // «Сегодня»: сверху плитки дел, на каждой — полный путь (запись · раздел, предложение или связка), внизу — «Учу сейчас».
+      // Порядок: проверка после сна → незаконченное занятие или доучить и новое → сегодняшняя проверка → занятие из другой записи.
+      // Пока занятие не закончено, новое не предлагаем: оно стёрло бы начатое. Всё, что ждёт, видно на экране (docs/apps/player.md)
       function screenToday() {
         show(function () {
-          var p = current();
-          var prog = progOf(p);
-          var pl = plan(unitsOf(p, L), prog, today());
-          var cy = cleanCycle(ctx.storage.get(K.cyc));
+          var p = current(), prog = progOf(p), pl = plan(unitsOf(p, L), prog, today()), cy = cleanCycle(ctx.storage.get(K.cyc));
           app.appendChild(topBar(icoButton('close', ui.aria.close, function () { ctx.close(); }), icoButton('sliders', ui.aria.settings, screenSettings)));
-          var body = h('div', 'pl-body pl-body--today');
-          body.appendChild(h('h2', 'pl-h1', ui.today.title));
-          if (pl.checks.length) {
-            var c = pl.checks[0];
-            var card = h('div', 'pl-card pl-card--check');
-            card.appendChild(h('div', 'pl-kicker', c.slept ? ui.today.check_label : ui.today.check_label_soon));
-            // Компактно: метка, ниже строка «Предложение 5 · сегодня» и кнопка справа
-            var crow = h('div', 'pl-check-row');
-            var ct = h('div', 'pl-check-t', unitLabel(ui, c.unit, 'cap'));
-            ct.appendChild(h('span', 'pl-check-when', (c.slept ? ui.today.check_when_slept : ui.today.check_when_today)));
-            crow.appendChild(ct);
-            crow.appendChild(button('pl-btn pl-btn--pri pl-btn--sm', ui.today.check_btn, function () { screenCheck(p, c.unit); }));
-            card.appendChild(crow);
-            body.appendChild(card);
+          var body = h('div', 'pl-body pl-body--today'); body.appendChild(h('h2', 'pl-h1', ui.today.title));
+          function path(q, u) { var s = secTitle(q, u); return h('div', 'pl-next-p', titleOf(q) + (s ? ' · ' + s : '')); }
+          var own = cy && cy.pid === p.id && unitById(p, cy.uid) && stateOf(prog, cy.uid) === 'cycle' ? unitById(p, cy.uid) : null;
+          var old = pl.checks.filter(function (c) { return c.slept; }), rep = pl.rep.filter(function (u) { return !own || u.id !== own.id; }), nw = null;
+          unitsOf(p, L).some(function (u) { if (kindOf(prog, u.id) === 'new' && (!own || own.id !== u.id)) { nw = u; return true; } return false; });
+          function tile(q, u, head, sub, run) {
+            var row = button('pl-next', null, run);
+            row.appendChild(h('div', 'pl-next-num', u.kind === 'phrase' ? ctx.num(u.from) : ctx.num(u.from) + '–' + ctx.num(u.to)));
+            var tx = h('div', 'pl-grow'); tx.appendChild(path(q, u)); tx.appendChild(h('div', 'pl-next-t', fmt(head, { unit: unitLabel(ui, u, '') }))); if (sub) tx.appendChild(h('div', 'pl-next-s', sub));
+            row.appendChild(tx); row.appendChild(icon('play', 20)); body.appendChild(row);
           }
-          var nextU = cy && cy.pid === p.id && unitById(p, cy.uid) ? unitById(p, cy.uid) : (pl.cycle || pl.next);
-          if (nextU) {
-            var resume = cy && cy.pid === p.id && cy.uid === nextU.id;
-            var row = button('pl-next', null, function () { resume ? screenCycle(p, nextU, cy) : screenStart(p, nextU); });
-            var num = h('div', 'pl-next-num', nextU.kind === 'phrase' ? ctx.num(nextU.from) : nextU.kind === 'pair' ? ctx.num(nextU.from) + '–' + ctx.num(nextU.to) : '∞');
-            var tx = h('div', 'pl-grow');
-            tx.appendChild(h('div', 'pl-next-t', fmt(resume ? ui.today.continue : kindOf(prog, nextU.id) === 'again' ? ui.today.again : ui.today.next, { unit: unitLabel(ui, nextU, '') })));
-            tx.appendChild(h('div', 'pl-next-s', resume ? fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }) : fmt(kindOf(prog, nextU.id) === 'again' ? ui.today.again_sub : ui.today.next_sub, { n: ctx.num(pl.rep.length), t: cycleTimeText(settings().len) })));
-            row.appendChild(num); row.appendChild(tx); row.appendChild(icon('play', 20));
-            body.appendChild(row);
-            if (pl.rep.length > 1) {
-              var ra = button('pl-link pl-link--left pl-link--rep', null, function () { screenPrayer(p, null, { f: 'again', back: screenToday }); });
-              ra.appendChild(icon('again', 17)); ra.appendChild(document.createTextNode(fmt(ui.today.again_all, { n: ctx.num(pl.rep.length) }) + ' →')); body.appendChild(ra);
-            }
-            if (pl.checks.length) body.appendChild(h('p', 'pl-note', ui.today.note));
-          } else if (pl.done) {
-            body.appendChild(doneBlock(p));
+          function checkTile() {
+            var c = (old.length ? old : pl.checks)[0], n = pl.checks.length - 1;
+            var card = h('div', 'pl-card pl-card--check'); card.appendChild(h('div', 'pl-kicker', c.slept ? ui.today.check_label : ui.today.check_label_soon));
+            card.appendChild(path(p, c.unit));
+            var crow = h('div', 'pl-check-row'), ct = h('div', 'pl-check-t', unitLabel(ui, c.unit, 'cap'));
+            ct.appendChild(h('span', 'pl-check-when', [c.slept ? agoText(c.d) : ui.today.soon_short, n ? fmt(ui.today.more, { n: ctx.num(n), w: plural(n, ui.today.place_forms) }) : ''].filter(Boolean).join(' · ')));
+            crow.appendChild(ct); crow.appendChild(button('pl-btn pl-btn--sm' + (c.slept ? ' pl-btn--pri' : ''), ui.today.check_btn, function () { screenCheck(p, c.unit); }));
+            card.appendChild(crow); body.appendChild(card);
           }
+          function repLink() { var ra = button('pl-link pl-link--left pl-link--rep', null, function () { screenPrayer(p, null, { f: 'again', back: screenToday }); }); ra.appendChild(icon('again', 17)); ra.appendChild(document.createTextNode(fmt(ui.today.rep_line, { n: ctx.num(rep.length), w: plural(rep.length, ui.today.place_forms) }) + ' →')); body.appendChild(ra); }
+          if (old.length) checkTile();
+          if (own) { tile(p, own, ui.today.continue, fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }), function () { screenCycle(p, own, cy); }); if (rep.length) repLink(); }
+          else {
+            if (rep.length) { tile(p, rep[0], ui.today.again, '', function () { screenStart(p, rep[0]); }); if (rep.length > 1) repLink(); }
+            if (nw) tile(p, nw, ui.today.next, '', function () { screenStart(p, nw); });
+          }
+          if (!old.length && pl.checks.length) checkTile();
+          if (pl.done) {
+            var dn = h('div', 'pl-card'); dn.appendChild(h('div', 'pl-next-p', titleOf(p))); dn.appendChild(h('div', 'pl-done-t', ui.today.done)); dn.appendChild(h('div', 'pl-done-s', ui.today.done_sub));
+            dn.appendChild(button('pl-btn pl-btn--pri', ui.done.full_btn, function () { screenFull(p, screenToday); })); body.appendChild(dn);
+          }
+          var op = cy && cy.pid !== p.id ? prayerById(cy.pid) : null, ou = op && unitById(op, cy.uid);
+          if (ou && stateOf(progOf(op), ou.id) === 'cycle') tile(op, ou, ui.today.continue, fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }), function () { keep(K.cur, op.id); screenCycle(op, ou, cy); });
           body.appendChild(h('div', 'pl-grow'));
           body.appendChild(h('div', 'pl-kicker2', ui.today.current));
-          var meta = button('pl-today-prayer', null, function () { screenPrayer(p); });
-          var mt = h('div', 'pl-meta-top');
-          var mtt = h('div', 'pl-grow');
-          mtt.appendChild(titleNode(p, 'pl-meta-th'));
-          mtt.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned_steps, { n: ctx.num(pl.learned), m: ctx.num(pl.total) })));
-          mt.appendChild(mtt); mt.appendChild(icon('chev', 20));
-          meta.appendChild(mt);
-          var mbar = h('div', 'pl-lib-bar'); var mf = h('div', 'pl-lib-fill'); mf.style.width = (100 * pl.learned / Math.max(1, pl.total)).toFixed(1) + '%'; mbar.appendChild(mf);
-          meta.appendChild(mbar);
-          var ml = h('div', 'pl-meta-map'); ml.appendChild(icon('list', 18)); ml.appendChild(document.createTextNode(ui.today.map));
-          meta.appendChild(ml);
-          body.appendChild(meta);
-          var allB = button('pl-link pl-link--left', ui.today.all + ' →', screenLibrary);
+          var meta = button('pl-today-prayer', null, function () { screenPrayer(p); }), mt = h('div', 'pl-meta-top'), mtt = h('div', 'pl-grow');
+          mtt.appendChild(titleNode(p, 'pl-meta-th')); mtt.appendChild(h('div', 'pl-meta-s', fmt(ui.prayer.learned_steps, { n: ctx.num(pl.learned), m: ctx.num(pl.total) }))); mt.appendChild(mtt); mt.appendChild(icon('chev', 20)); meta.appendChild(mt);
+          var bar = h('div', 'pl-lib-bar'), fill = h('div', 'pl-lib-fill'); fill.style.width = (100 * pl.learned / Math.max(1, pl.total)).toFixed(1) + '%'; bar.appendChild(fill); meta.appendChild(bar);
+          var ml = h('div', 'pl-meta-map'); ml.appendChild(icon('list', 18)); ml.appendChild(document.createTextNode(ui.today.map)); meta.appendChild(ml); body.appendChild(meta);
+          var two = h('div', 'pl-today-links'); two.appendChild(button('pl-link pl-link--left', ui.today.all + ' →', screenLibrary));
           var nm = liveMarks().length;
-          if (nm) {
-            var two = h('div', 'pl-today-links');
-            two.appendChild(allB);
-            var mk = button('pl-link pl-link--marks', null, function () { screenMarks(screenToday); });
-            mk.appendChild(flagIcon(18)); mk.appendChild(document.createTextNode(ui.marks.title + ' · ' + ctx.num(nm)));
-            two.appendChild(mk);
-            body.appendChild(two);
-          } else body.appendChild(allB);
-          app.appendChild(body);
-          app.appendChild(foot());
-          // Текст записи, которую учим, — тихо и после показа экрана: к нажатию он уже здесь
-          loadText(p).catch(function () { /* не вышло — попробуем, когда откроют запись */ });
+          if (nm) { var mk = button('pl-link pl-link--marks', null, function () { screenMarks(screenToday); }); mk.appendChild(flagIcon(18)); mk.appendChild(document.createTextNode(ui.marks.title + ' · ' + ctx.num(nm))); two.appendChild(mk); }
+          body.appendChild(two); app.appendChild(body); app.appendChild(foot()); loadText(p).catch(function () {});
         });
       }
 
@@ -1266,17 +1252,20 @@
           wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
           app.appendChild(wrap);
           paint(); paintBar();
-          var loading = h('div', 'pl-loading', '…');
+          var gone = false, loading = h('div', 'pl-loading', '…');
           stage.appendChild(loading);
+          // Пока звук не пришёл, паузы нет — значит, нужен свой выход
+          var wx = topBar(icoButton('close', ui.aria.close, screenToday)); wx.classList.add('pl-wait-top'); wrap.appendChild(wx);
           buildSound(p, u).then(function (s) {
             snd = s;
             if (loading.parentNode) loading.parentNode.removeChild(loading);
+            if (wx.parentNode) wx.parentNode.removeChild(wx);
             timer = setInterval(tick, 1000);
             audio.ontimeupdate = tick;
             raf = requestAnimationFrame(frame);
             if (fresh) { last = Date.now(); paused = false; startPart(true); }
             else { paused = true; updateMedia(); showOverlay(); }
-          }).catch(function (err) { ctx.reportError(err); });
+          }).catch(function (err) { ctx.reportError(err); if (!gone) soundFail(p, screenToday, function () { screenCycle(p, u, cy, fresh); }); });
           // Вернулись в плеер (с экрана блокировки, из другой вкладки): досчитать время и, если цикл на паузе, показать меню паузы
           function onVisible() {
             if (document.visibilityState !== 'visible' || finished || !snd) return;
@@ -1287,8 +1276,19 @@
           document.addEventListener('visibilitychange', onVisible);
           window.addEventListener('pageshow', onVisible);
           var unwatch = onSize(wrap, fitStage);
-          return { cleanup: function () { stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay();
+          return { cleanup: function () { gone = true; stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay();
             document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', onVisible); unwatch(); } };
+        });
+      }
+
+      // Звук не загрузился: говорим почему, даём повторить и выйти. Начатое занятие остаётся
+      function soundFail(p, back, again) {
+        show(function () {
+          app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
+          var box = h('div', 'pl-loading pl-loading--start pl-loading--err'); box.setAttribute('role', 'status');
+          box.appendChild(h('p', 'pl-lead', isOwn(p) ? ui.load.err_own : ui.load.err_sound));
+          box.appendChild(button('pl-btn pl-btn--pri', isOwn(p) ? ui.load.open_own : ui.load.retry, isOwn(p) ? function () { screenOwn(p); } : again));
+          app.appendChild(box);
         });
       }
 
@@ -1671,21 +1671,6 @@
         });
       }
       // Запись выучена: вместо шага «вся запись» — как проверить себя целиком
-      function doneBlock(p) {
-        var box = h('div', 'pl-card pl-card--done2');
-        var ok = h('div', 'pl-done-ic'); ok.appendChild(icon('check', 26)); box.appendChild(ok);
-        box.appendChild(h('div', 'pl-done-h', ui.today.done));
-        box.appendChild(h('p', 'pl-done-lead', ui.done.lead));
-        var tips = h('div', 'pl-done-tips');
-        [ui.done.partner, ui.done.alone].forEach(function (t) { tips.appendChild(richText('div', 'pl-done-tip', t)); });
-        tips.appendChild(h('div', 'pl-done-fix', ui.done.fix));
-        box.appendChild(tips);
-        var fb = button('pl-btn pl-btn--pri', null, function () { screenFull(p, screenToday); });
-        fb.appendChild(icon('list', 20)); fb.appendChild(document.createTextNode(ui.done.full_btn));
-        box.appendChild(fb);
-        return box;
-      }
-
       // --- 5–6. Проверка и её итог ---
       function screenCheck(p, u) {
         if (textWait([p], function () { screenCheck(p, u); })) return;
@@ -2590,7 +2575,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       // --- 17. Вместе с диктором: 5 минут, текста нет, голос с паузой; время цикла не идёт ---
       function screenTogether(p, u, back, mins) {
         show(function () {
-          var LEN = (mins || 5) * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null;
+          var LEN = (mins || 5) * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null, gone = false;
           var wrap = h('div', 'pl-cycle pl-together');
           var lab = h('div', 'pl-tog-label', ui.cycle.together_label);
           wrap.appendChild(lab);
@@ -2648,8 +2633,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             raf = requestAnimationFrame(frame);
             mediaSession(ui.cycle.together, titleOf(p) + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { paused = false; last = Date.now(); play(snd.pause, true); } });
             play(snd.pause, true);
-          }).catch(function (err) { ctx.reportError(err); });
-          return { cleanup: stop };
+          }).catch(function (err) { ctx.reportError(err); if (!gone) soundFail(p, back, function () { screenTogether(p, u, back, mins); }); });
+          return { cleanup: function () { gone = true; stop(); } };
         });
       }
 

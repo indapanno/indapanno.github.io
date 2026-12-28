@@ -205,7 +205,7 @@ const us = E.units(7, secs);
 check('разделы: связка на стыке разделов 3–4 есть, относится к разделу 1', us.some(u => u.id === 'j3-4' && u.sec === 0 && u.seam) && us.some(u => u.id === 'j4-5' && u.sec === 1 && !u.seam));
 check('разделы: нет шага «раздел целиком» и «вся запись»', !us.some(u => u.kind === 'section' || u.kind === 'whole'));
 check('разделы: порядок — предложение, затем связка с предыдущим', us.map(u => u.id).join(' ') === 'p1 p2 j1-2 p3 j2-3 p4 j3-4 p5 j4-5 p6 j5-6 p7 j6-7');
-check('UI 0.9.3: стык, весь текст, совет', data.ui.prayer.seam && data.ui.full.open && data.ui.done.partner.indexOf('**') === 0 && data.ui.done.full_btn);
+check('UI 0.9.3: стык, весь текст, совет', data.ui.prayer.seam && data.ui.full.open && data.ui.done.full_btn);
 const pr = JSON.parse(JSON.stringify(data.prayers[0]));
 pr.sections = [{ from: 1, to: 3, title_ru: 'А' }, { from: 4, to: 7, title_ru: 'Б' }];
 check('sectionsOf: верные разделы', E.sectionsOf(pr, 'ru').length === 2);
@@ -271,6 +271,12 @@ check('check.js: описание не строка — ошибка', checkData
 { const H = fs.readFileSync(path.join(DIR, '../../../_src/publications/html/vyuchit-naizust-starinnyj-metod.html'), 'utf8');
   const g = (H.match(/<div data-widget="gallery">[\s\S]*?<\/div>/g) || []).map(x => x.split('<figure>').length - 1);
   check('в галереях чётное число снимков: ' + g.join(', '), g.length > 0 && g.every(n => n % 2 === 0)); }
+// 1.13: «Сегодня» — на плитке полный путь, всё, что ждёт, видно; звук не загрузился — есть выход
+{ const S13 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), T = S13.slice(S13.indexOf('function screenToday()'), S13.indexOf('// --- 4. Старт цикла ---'));
+  check('плитка дела и плитка проверки начинаются с названия записи и раздела', T.split('path(').length >= 4 && T.indexOf('titleOf(q)') > 0 && T.indexOf('secTitle(q, u)') > 0);
+  check('проверка: сколько дней назад и сколько ещё мест', T.indexOf('agoText(c.d)') > 0 && T.indexOf('ui.today.more') > 0 && data.ui.today.day_forms.length === 3 && data.ui.today.place_forms.length === 3);
+  check('занятие из другой записи видно на «Сегодня»', T.indexOf('cy.pid !== p.id') > 0);
+  check('звук не загрузился: занятие и «вместе с диктором» не зависают', S13.split('soundFail(p, ').length >= 4 && data.ui.load.err_sound && data.ui.load.err_own); }
 // 1.12: данные читателя переживают обновление — имена ключей не меняются никогда, пишем только через keep/drop0
 { const S12 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   check('имена ключей хранилища — те же, что с версии 0.6', S12.indexOf("var K = { prog: 'prog:' + L, cyc: 'cyc:' + L, set: 'set:' + L, edit: 'edit:' + L, frag: 'frag:' + L, own: 'own:' + L, cur: 'cur:' + L, fix: 'fix:' + L, ver: 'ver:' + L, mark: 'mark:' + L, who: 'who:' + L, yrs: 'yrs:' + L };") > 0);
@@ -340,7 +346,7 @@ check('check.js: описание не строка — ошибка', checkData
   check('своя запись без текста: предупреждаем один раз, сохранить можно', S4.indexOf('bareNow.length > had && !force') > 0);
   check('волна: число полосок — по ширине', S4.indexOf('Math.round(wf.clientWidth / 6)') > 0);
   check('добор с диктором: длительность передаётся в screenTogether', /function screenTogether\(p, u, back, mins\)/.test(S4) && S4.indexOf('(mins || 5) * 60000') > 0);
-  check('UI 0.9.4: проверка компактно и добор', data.ui.today.check_when_today && data.ui.today.check_when_slept && data.ui.cycle.extra_title && data.ui.cycle.extra_min.indexOf('{n}') >= 0);
+  check('UI 0.9.4: проверка компактно и добор', data.ui.today.ago1 && data.ui.today.soon_short && data.ui.cycle.extra_title && data.ui.cycle.extra_min.indexOf('{n}') >= 0);
   const C4 = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8');
   check('шрифт не растёт после поворота (text-size-adjust)', C4.indexOf('-webkit-text-size-adjust: 100%') > 0);
   check('«Весь текст» без прокрутки вбок', C4.indexOf('.pl-body--full { overflow-x: hidden; }') > 0 && C4.indexOf('.pl-full .pl-nb { white-space: normal') > 0); }
@@ -359,7 +365,6 @@ const SRC = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
 const fin = SRC.slice(SRC.indexOf('function finish()'), SRC.indexOf('function tick()'));
 check('конец цикла: сначала экран «Цикл пройден», потом звук', fin.indexOf('screenDone(') > 0 && fin.indexOf('play(snd.end') > fin.indexOf('screenDone('));
 check('О записи: перевод встроенной записи — Индапаньо, голос/текст/перевод одной строкой', data.prayers[0].author.source_translation_russian === 'Индапаньо' && data.ui.about.voice_tl);
-check('проверка: выделение в тексте карточки', /\*\*[^*]+\*\*/.test(data.ui.today.check_text_soon));
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

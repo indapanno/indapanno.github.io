@@ -681,13 +681,6 @@
 .app-player .pl-full-tr { font-size: 16px; line-height: 1.45; font-weight: 500; color: var(--pl-ink); }
 .app-player .pl-full .pl-nb { overflow-wrap: anywhere; }
 /* Запись выучена: как проверить себя */
-.app-player .pl-card--done2 { gap: 12px; }
-.app-player .pl-done-ic { width: 52px; height: 52px; border-radius: 26px; background: var(--pl-ok); color: var(--pl-oktx); display: flex; align-items: center; justify-content: center; }
-.app-player .pl-done-h { font-family: var(--font-display); font-size: 26px; line-height: 1.2; }
-.app-player .pl-done-lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--pl-tx2); }
-.app-player .pl-done-tips { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; background: var(--pl-bg); }
-.app-player .pl-done-tip .pl-em { color: var(--pl-tx); }
-.app-player .pl-done-fix { color: var(--pl-tx2); }
 
 /* --- 0.9.4 --- */
 /* Проверка на «Сегодня»: компактно — метка, строка «Предложение 5 · сегодня» и кнопка справа */
@@ -1008,4 +1001,20 @@
   }
   .app-player .pl-together .pl-stage { padding-left: var(--pl-side-r); padding-right: var(--pl-side-r); }
   .app-player .pl-stage .pl-listen-row { margin-left: calc(var(--pl-side-r) - var(--pl-side-l)); }
+}
+
+/* --- 1.13 --- */
+/* «Сегодня»: на плитке — полный путь к делу */
+.app-player .pl-next-p { font-size: 13px; color: var(--pl-tx2); line-height: 1.35; }
+.app-player .pl-next-t { overflow-wrap: anywhere; }
+.app-player .pl-done-s { font-size: 14px; color: var(--pl-tx2); line-height: 1.4; }
+/* Пока звук не пришёл, выход уже есть */
+.app-player .pl-wait-top { position: absolute; left: 0; right: 0; top: 0; }
+.app-player .pl-done-t { font-size: 20px; line-height: 1.3; color: var(--pl-ok); }
+.app-player .pl-card--check { gap: 6px; }
+.app-player .pl-card--check .pl-check-row { margin-top: 4px; }
+/* Узкий телефон: кнопка проверки — под текстом, а не поверх него */
+@media (max-width: 377px) {
+  .app-player .pl-check-row { flex-wrap: wrap; }
+  .app-player .pl-check-row .pl-check-t, .app-player .pl-check-row .pl-btn { flex: 1 1 100%; }
 }

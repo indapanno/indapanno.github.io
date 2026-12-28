@@ -17,8 +17,8 @@ const UI = {
   'aria.prev_part': [], 'aria.next_part': [], 'aria.hold_peek': [], 'aria.hold_listen': [], 'aria.less': [], 'aria.more': [],
   'unit.phrase': ['{n}'], 'unit.phrase_cap': ['{n}'], 'unit.pair': ['{a}', '{b}'], 'unit.pair_cap': ['{a}', '{b}'], 'unit.pair_acc': ['{a}', '{b}'],
   'unit.whole': [], 'unit.whole_cap': [], 'unit.whole_acc': [],
-  'today.title': [], 'today.check_label': [], 'today.check_text': ['{unit}'], 'today.check_label_soon': [], 'today.check_text_soon': ['{unit}'], 'today.check_btn': [], 'today.next': ['{unit}'], 'today.next_sub': ['{t}'],
-  'today.continue': ['{unit}'], 'today.continue_sub': ['{n}'], 'today.note': [], 'today.done': [], 'today.all': [],
+  'today.title': [], 'today.check_label': [], 'today.check_label_soon': [], 'today.check_btn': [], 'today.next': ['{unit}'],
+  'today.continue': ['{unit}'], 'today.continue_sub': ['{n}'], 'today.done': [], 'today.all': [],
   'prayer.source': ['{name}'], 'prayer.learned': ['{n}', '{m}'], 'prayer.check_due': ['{unit}'], 'prayer.start': [], 'prayer.listen': [], 'prayer.hard': [],
   'prayer.edit': [], 'prayer.in_cycle': [], 'prayer.learned_mark': [],
   'start.question': [], 'start.custom': [], 'start.summary': ['{n}', '{t}'], 'start.go': [],
@@ -42,7 +42,7 @@ const UI = {
   'prayer.know_aria': ['{u}'], 'prayer.known_t': ['{u}'], 'prayer.unknown_t': ['{u}'], 'prayer.now_t': ['{u}'], 'prayer.start_pair': [], 'prayer.start_note': [],
   'set.reset': [], 'set.reset_note': [], 'set.reset_btn': [], 'set.reset_q': [], 'set.reset_prog': [], 'set.reset_prog_note': [], 'set.reset_all': [], 'set.reset_all_note': [],
   'set.reset_warn': [], 'set.reset_cancel': [], 'set.reset_go': [],
-  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': [], 'prayer.seam': [], 'full.open': [], 'full.title': [], 'full.look': [], 'load.err': [], 'load.retry': [], 'filter.aria': [], 'filter.all': [], 'filter.again': [], 'filter.check': [], 'filter.new': [], 'filter.learned': [], 'today.again': ['{unit}'], 'today.again_sub': ['{t}'], 'today.again_all': ['{n}'], 'done.lead': [], 'done.partner': [], 'done.alone': [], 'done.fix': [], 'done.full_btn': [], 'today.check_when_today': [], 'today.check_when_slept': [], 'cycle.extra_title': [], 'cycle.extra_text': [], 'cycle.extra_min': ['{n}'], 'info.title': [], 'info.step': ['{n}', '{m}'], 'info.now': [], 'info.section': ['{n}', '{m}'], 'info.sec_phr': ['{a}', '{b}'], 'info.sec_learned': ['{n}', '{m}'], 'info.learned': ['{n}', '{m}'], 'info.reads': ['{name}'], 'info.translation': ['{name}'], 'info.about_all': [], 'info.back': [], 'cycle.skip_part': ['{n}'], 'cycle.skip_end': [], 'cycle.partial_title': [], 'cycle.partial_text': ['{unit}'], 'cycle.partial_again': [], 'aria.prev_part': [], 'aria.next_part': [],
+  'own.about': [], 'own.about_ph': [], 'about.kicker': [], 'about.more': [], 'about.len': [], 'about.voice': [], 'about.tl': [], 'about.voice_tl': [], 'prayer.seam': [], 'full.open': [], 'full.title': [], 'full.look': [], 'load.err': [], 'load.err_sound': [], 'load.err_own': [], 'load.open_own': [], 'load.no_sound': [], 'load.no_file': [], 'today.ago0': [], 'today.ago1': [], 'today.ago_n': ['{n}', '{w}'], 'today.more': ['{n}', '{w}'], 'today.done_sub': [], 'today.rep_line': ['{n}', '{w}'], 'today.soon_short': [], 'load.retry': [], 'filter.aria': [], 'filter.all': [], 'filter.again': [], 'filter.check': [], 'filter.new': [], 'filter.learned': [], 'today.again': ['{unit}'], 'done.full_btn': [], 'cycle.extra_title': [], 'cycle.extra_text': [], 'cycle.extra_min': ['{n}'], 'info.title': [], 'info.step': ['{n}', '{m}'], 'info.now': [], 'info.section': ['{n}', '{m}'], 'info.sec_phr': ['{a}', '{b}'], 'info.sec_learned': ['{n}', '{m}'], 'info.learned': ['{n}', '{m}'], 'info.reads': ['{name}'], 'info.translation': ['{name}'], 'info.about_all': [], 'info.back': [], 'cycle.skip_part': ['{n}'], 'cycle.skip_end': [], 'cycle.partial_title': [], 'cycle.partial_text': ['{unit}'], 'cycle.partial_again': [], 'aria.prev_part': [], 'aria.next_part': [],
   'fix.flag': [], 'fix.flag_off': [], 'fix.flag_on': [], 'fix.text_label': [], 'fix.text_none': [], 'fix.text_changed': ['{list}'], 'fix.fields.th': [], 'fix.fields.tr': [], 'fix.fields.tl': [], 'fix.audio_q': [], 'fix.note': [], 'fix.empty': [], 'fix.edit_note_on': [], 'fix.badge_t': [], 'fix.badge': [],
   'contrib.title': [], 'contrib.text': [], 'contrib.who': [], 'contrib.who_opt': [], 'contrib.who_why': [], 'contrib.save': [], 'contrib.saved': [], 'contrib.nothing': [], 'contrib.send': ['{link}'],
   'mark.toast': [], 'mark.undo': [], 'mark.done_text': [], 'mark.look': [], 'mark.later': [], 'mark.title': ['{n}', '{m}'], 'mark.listen': ['{n}'], 'mark.q': [], 'mark.trad_note': [], 'mark.hint': [],
@@ -175,7 +175,7 @@ function check(data, opts) {
     if (!Array.isArray(ps) || ps.length !== 4 || !ps.every(str)) out.push('ui.cycle.part_short: 4 строки — по одной на часть');
     const hs = get(data.ui, 'set.home_steps');
     if (!Array.isArray(hs) || !hs.length || !hs.every(str)) out.push('ui.set.home_steps: список строк');
-    ['unit.phr_forms', 'unit.sec_forms', 'info.step_forms', 'contrib.f_fix', 'contrib.f_ver', 'contrib.f_mark', 'mark.forms', 'fix.audio'].forEach(k => {
+    ['unit.phr_forms', 'today.day_forms', 'today.place_forms', 'unit.sec_forms', 'info.step_forms', 'contrib.f_fix', 'contrib.f_ver', 'contrib.f_mark', 'mark.forms', 'fix.audio'].forEach(k => {
       const v = get(data.ui, k);
       if (!Array.isArray(v) || v.length !== 3 || !v.every(str)) out.push('ui.' + k + ': 3 формы слова');
     });
