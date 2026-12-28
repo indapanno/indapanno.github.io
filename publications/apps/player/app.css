@@ -1043,3 +1043,12 @@
 
 /* ---------- 1.15: подсматриваем слова — перевод рядом, обычным цветом ---------- */
 .app-player .pl-stage--peek.pl-stage--turn .pl-texts .pl-tl { color: var(--pl-tx2); }
+
+/* ---------- 1.16: статус предложения и связки — выбор из трёх ---------- */
+.app-player .pl-status3 { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--pl-bd); border-radius: 14px; overflow: hidden; }
+.app-player .pl-status3-b { all: unset; box-sizing: border-box; min-height: 48px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 14px; color: var(--pl-tx); cursor: pointer; border-left: 1px solid var(--pl-bd); -webkit-tap-highlight-color: transparent; }
+.app-player .pl-status3-b:first-child { border-left: 0; }
+.app-player .pl-status3-b[aria-checked="true"] { background: var(--pl-hl); font-weight: 600; cursor: default; }
+.app-player .pl-status3-b:focus-visible { outline: 2px solid var(--pl-ac); outline-offset: -3px; border-radius: 12px; }
+.app-player .pl-status3 .pl-know-c { width: 18px; height: 18px; flex: none; }
+.app-player .pl-status3 .pl-know-c--ok::after { width: 7px; height: 3.5px; border-width: 0 0 2px 2px; margin-top: -2px; }

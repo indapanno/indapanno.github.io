@@ -73,6 +73,8 @@
     prog.u[id] = r;
     return prog;
   }
+  // Вернуть в начальное состояние, будто ещё не учили: ни проверки, ни «доучить»
+  function markNew(prog, id) { delete prog.u[id]; return prog; }
   function unmarkAgain(prog, id) {
     var r = prog.u[id];
     if (!r) return prog;
@@ -324,7 +326,7 @@
   }
 
   var ENGINE = {
-    units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, markAgain: markAgain, unmarkAgain: unmarkAgain, kindOf: kindOf, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
+    units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, markAgain: markAgain, markNew: markNew, unmarkAgain: unmarkAgain, kindOf: kindOf, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
     cleanProgress: cleanProgress, stateOf: stateOf, plan: plan, startCycle: startCycle, finishCycle: finishCycle, answerCheck: answerCheck,
     newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, jumpPart: jumpPart, cycleFull: cycleFull, setLen: setLen, clampLen: clampLen,
     PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, hush: hush, bellSec: bellSec, wavBytes: wavBytes, envelope: envelope, silence: silence
@@ -1966,6 +1968,7 @@
         });
       }
       // Плашка внизу на 5 с, по желанию с «Отменить»
+      function dropToast() { [].forEach.call(app.querySelectorAll('.pl-toast'), function (t) { t.parentNode.removeChild(t); }); }
       function toast(text, undo) {
         var t = h('div', 'pl-toast');
         t.setAttribute('role', 'status');
@@ -2210,32 +2213,49 @@
       function knowToggle(p, list, id, a, b, st, now, back) {
         var known = st === 'learned';
         var label = id.charAt(0) === 'p' ? fmt(ui.unit.phrase_cap, { n: ctx.num(a) }) : fmt(ui.unit.pair_cap, { a: ctx.num(a), b: ctx.num(b) });
-        var c = button('pl-know-t', null, function () { setKnown(p, list, id, a, b, !known, back); });
+        var c = button('pl-know-t', null, function () { setStatus(p, list, id, a, b, known ? 'again' : 'learned', back); });
         c.setAttribute('role', 'switch');
         c.setAttribute('aria-checked', String(known));
         c.setAttribute('aria-label', fmt(ui.prayer.know_aria, { u: label }));
         c.appendChild(dot(stepClass(st, now)));
         return c;
       }
-      function setKnown(p, list, id, a, b, on, back) {
+      // Статус шага — «впереди», «доучить» или «знаю»: выбирает читатель. Правки текста, отметки и трудные места не трогаем
+      var STATUS = [['new', 'new'], ['again', 'again'], ['learned', 'ok']];
+      function statusBox(p, list, u, close, back) {
+        var k = kindOf(progOf(p), u.id), busy = stateOf(progOf(p), u.id) === 'cycle';
+        var box = h('div', 'pl-status3'); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', ui.prayer.status);
+        STATUS.forEach(function (x) {
+          var on = k === x[0] && !busy;
+          var b = button('pl-status3-b', null, function () { if (on) return; close(); setStatus(p, list, u.id, u.from, u.to, x[0], back); });
+          b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on));
+          b.appendChild(dot(x[1])); b.appendChild(h('span', '', ui.filter[x[0]].toLowerCase()));
+          box.appendChild(b);
+        });
+        return box;
+      }
+      function statusWord(p, u) { var pg = progOf(p), s = stateOf(pg, u.id); return s === 'cycle' ? ui.prayer.in_cycle : s === 'check' ? ui.prayer.st_check : ''; }
+      function setStatus(p, list, id, a, b, to, back) {
         var before = progOf(p);
-        var keep = JSON.parse(JSON.stringify(before));
-        var pg = on ? markKnown(progOf(p), list, a, b, today()) : markAgain(progOf(p), id);
+        var prev = JSON.parse(JSON.stringify(before));
+        var pg = to === 'learned' ? markKnown(progOf(p), list, a, b, today()) : to === 'again' ? markAgain(progOf(p), id) : markNew(progOf(p), id);
         saveProg(p, pg);
-        var cyc = cleanCycle(ctx.storage.get(K.cyc));
-        if (cyc && cyc.pid === p.id && stateOf(pg, cyc.uid) === 'learned') drop0(K.cyc);
+        // Занятие по этому шагу больше не нужно; «Отменить» вернёт и его
+        var cyc0 = ctx.storage.get(K.cyc), cyc = cleanCycle(cyc0), gone = cyc && cyc.pid === p.id && stateOf(pg, cyc.uid) !== 'cycle';
+        if (gone) drop0(K.cyc);
         var label = id.charAt(0) === 'p' ? fmt(ui.unit.phrase_cap, { n: ctx.num(a) }) : fmt(ui.unit.pair_cap, { a: ctx.num(a), b: ctx.num(b) });
         var nx = plan(list, pg, today());
         var t = nx.cycle || nx.next;
-        var msg = fmt(on ? ui.prayer.known_t : ui.prayer.unknown_t, { u: label }) + (t ? ' ' + fmt(ui.prayer.now_t, { u: unitLabel(ui, t, 'one') }) : '');
+        var msg = fmt(to === 'learned' ? ui.prayer.known_t : to === 'again' ? ui.prayer.unknown_t : ui.prayer.new_t, { u: label }) + (t ? ' ' + fmt(ui.prayer.now_t, { u: unitLabel(ui, t, 'one') }) : '');
         var opts = {}; Object.keys(back || {}).forEach(function (k) { opts[k] = back[k]; });
         opts.noSheet = true; opts.toast = msg;
-        opts.undo = function () { saveProg(p, keep); screenPrayer(p, a, { sec: opts.sec, all: opts.all, f: opts.f, back: opts.back, top: opts.top, shown: opts.shown, noSheet: true }); };
+        opts.undo = function () { saveProg(p, prev); if (gone) keep(K.cyc, cyc0); screenPrayer(p, a, { sec: opts.sec, all: opts.all, f: opts.f, back: opts.back, top: opts.top, shown: opts.shown, noSheet: true }); };
         stopAudio();
         screenPrayer(p, a, opts);
       }
       // --- 3б. Касание связки ---
       function pairSheet(p, i, back) {
+        dropToast(); // иначе сообщение закроет собой статус
         var list = unitsOf(p, L);
         var u = null; list.forEach(function (x) { if (x.id === 'j' + i + '-' + (i + 1)) u = x; });
         if (!u) return;
@@ -2251,7 +2271,7 @@
         dragClose(sh, function () { close(); });
         var k = h('div', 'pl-kicker2 pl-kicker2--ic');
         k.appendChild(icon('link', 16));
-        k.appendChild(document.createTextNode(unitLabel(ui, u, 'cap') + ' · ' + (st === 'learned' ? ui.prayer.lg_ok : kindOf(prog0, u.id) === 'again' ? ui.filter.again.toLowerCase() : st === 'check' ? ui.prayer.st_check : ui.prayer.lg_new)));
+        k.appendChild(document.createTextNode(unitLabel(ui, u, 'cap') + (statusWord(p, u) ? ' · ' + statusWord(p, u) : '')));
         sh.appendChild(k);
         sh.appendChild(unitTexts(p, u, 'pl-texts--left pl-texts--small', true));
         sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start_pair, function () { stopAudio(); screenStart(p, u); }));
@@ -2259,8 +2279,8 @@
         var lb = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, u); });
         lb.appendChild(icon('ear', 18)); lb.appendChild(document.createTextNode(ui.prayer.listen));
         row.appendChild(lb);
-        row.appendChild(button('pl-btn pl-btn--inline', st === 'learned' ? ui.prayer.unknow : '✓ ' + ui.prayer.lg_ok, function () { close(); setKnown(p, list, u.id, i, i + 1, st !== 'learned', back); }));
         sh.appendChild(row);
+        sh.appendChild(statusBox(p, list, u, close, back));
         sh.appendChild(h('p', 'pl-note0', ui.prayer.start_note));
         wrap.appendChild(sh);
         app.appendChild(wrap);
@@ -2269,6 +2289,7 @@
       }
       // --- 3. Касание предложения ---
       function lineSheet(p, i, secIdx, bk) {
+        dropToast(); // иначе сообщение закроет собой статус
         var u = unitById(p, 'p' + i) || { id: 'p' + i, kind: 'phrase', from: i, to: i };
         var here = function (x) { x = x || {}; x.sec = typeof secIdx === 'number' ? secIdx : undefined; if (bk) ['f', 'back', 'top', 'shown'].forEach(function (k) { x[k] = bk[k]; }); return x; };
         var back = function (extra) { screenPrayer(p, i, extra || here()); };
@@ -2280,7 +2301,7 @@
         sh.setAttribute('role', 'dialog');
         sh.appendChild(h('span', 'pl-grab'));
         dragClose(sh, function () { close(); });
-        sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap') + (kindOf(progOf(p), u.id) === 'again' ? ' · ' + ui.filter.again.toLowerCase() : '')));
+        sh.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap') + (statusWord(p, u) ? ' · ' + statusWord(p, u) : '')));
         var ff = phrase(p, i);
         var vr = ff.vary;
         if (ff.tl) sh.appendChild(varyNode(ff.tl, 'pl-sheet-tl', vr && vr.tl));
@@ -2321,27 +2342,13 @@
 screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { saveProg(p, before); screenPrayer(p, i, here({ noSheet: true })); } }));
         };
         var kb = h('div', 'pl-know');
-        if (stateOf(prog0, 'p' + i) === 'learned') {
-          kb.appendChild(button('pl-btn pl-btn--inline', ui.prayer.unknow, function () {
-            var before = JSON.parse(JSON.stringify(prog0));
-            saveProg(p, markAgain(progOf(p), 'p' + i));
-            after(fmt(ui.prayer.unknown_done, { n: ctx.num(i) }), before);
-          }));
-        } else {
-          kb.appendChild(h('div', 'pl-kicker2', ui.prayer.know_title));
-          var row = h('div', 'pl-know-row');
-          row.appendChild(button('pl-btn pl-btn--know', '✓ ' + ui.prayer.know_one, function () {
-            var before = JSON.parse(JSON.stringify(prog0));
-            saveProg(p, markKnown(progOf(p), list, i, i, today()));
-            after(fmt(ui.prayer.known_one, { n: ctx.num(i) }), before);
-          }));
-          if (i > sfrom) row.appendChild(button('pl-btn pl-btn--know', '✓ ' + fmt(ui.prayer.know_upto, { a: ctx.num(sfrom), b: ctx.num(i) }), function () {
-            var before = JSON.parse(JSON.stringify(prog0));
-            saveProg(p, markKnown(progOf(p), list, sfrom, i, today()));
-            after(fmt(ui.prayer.known_range, { a: ctx.num(sfrom), b: ctx.num(i) }), before);
-          }));
-          kb.appendChild(row);
-        }
+        kb.appendChild(statusBox(p, list, u, close, here()));
+        // «Уже знаю» сразу до этого места — пока там есть что отмечать
+        if (i > sfrom && list.some(function (x) { return x.from >= sfrom && x.to <= i && stateOf(prog0, x.id) !== 'learned'; })) kb.appendChild(button('pl-btn pl-btn--know', '✓ ' + fmt(ui.prayer.know_upto, { a: ctx.num(sfrom), b: ctx.num(i) }), function () {
+          var before = JSON.parse(JSON.stringify(prog0));
+          saveProg(p, markKnown(progOf(p), list, sfrom, i, today()));
+          after(fmt(ui.prayer.known_range, { a: ctx.num(sfrom), b: ctx.num(i) }), before);
+        }));
         sh.appendChild(kb);
         wrap.appendChild(sh);
         app.appendChild(wrap);

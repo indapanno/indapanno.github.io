@@ -272,6 +272,15 @@ check('check.js: описание не строка — ошибка', checkData
   const g = (H.match(/<div data-widget="gallery">[\s\S]*?<\/div>/g) || []).map(x => x.split('<figure>').length - 1);
   check('в галереях чётное число снимков: ' + g.join(', '), g.length > 0 && g.every(n => n % 2 === 0)); }
 // 1.13: «Сегодня» — на плитке полный путь, всё, что ждёт, видно; звук не загрузился — есть выход
+// 1.16: статус шага — в любую сторону; меняется только статус
+{ const S16 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
+  let okAll = true; const mk = { new: null, learned: { s: 'learned', c: 1, d: 5, h: [1] }, check: { s: 'check', c: 1, d: 5, h: [] }, cycle: { s: 'cycle', c: 0, d: 5, h: [] }, again: { s: 'again', b: 'learned', c: 1, d: 5, h: [] } };
+  ['p1', 'j1-2'].forEach(id => Object.keys(mk).forEach(k => { const pr = { u: { p9: { s: 'learned', c: 1, d: 5, h: [] } } }; if (mk[k]) pr.u[id] = JSON.parse(JSON.stringify(mk[k])); E.markNew(pr, id); if (id in pr.u || E.kindOf(pr, id) !== 'new' || pr.u.p9.s !== 'learned') okAll = false; }));
+  check('из любого статуса — в начало, соседние не меняются', okAll);
+  const F16 = S16.slice(S16.indexOf('function setStatus('), S16.indexOf('\n      }\n', S16.indexOf('function setStatus(')));
+  check('статус трогает только прогресс и занятие', F16.indexOf('K.edit') < 0 && F16.indexOf('K.fix') < 0 && F16.indexOf('K.mark') < 0 && F16.indexOf('K.frag') < 0 && F16.indexOf('K.ver') < 0);
+  check('«Отменить» возвращает и занятие', F16.indexOf('saveProg(p, prev); if (gone) keep(K.cyc, cyc0);') > 0);
+  check('выбор статуса — на листах предложения и связки', S16.split('statusBox(p, list, u, close, ').length === 4); }
 // 1.15: звук идёт, только если его включил открытый экран; «вместе с диктором» — без паузы
 { const S15 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), T15 = S15.slice(S15.indexOf('function screenTogether('), S15.indexOf('\n      }\n', S15.indexOf('function screenTogether(')));
   check('«вместе с диктором»: голос по кругу без паузы', T15.split('play(snd.voice, true)').length === 4 && T15.indexOf('snd.pause') < 0);
