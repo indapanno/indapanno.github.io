@@ -391,28 +391,33 @@ const noWidgetLeft = a => !a.includes('data-widget');
   check('без обогатителей разметка виджетов не появляется', !plain.read('a-one.html').includes('pub-check') && !plain.read('a-one.html').includes('pub-faq') && !plain.read('a-one.html').includes('pub-tile-embed'));
 }
 
-// 12в. История изменений (код 27)
+// 12в. Что нового (код 27): не больше трёх коротких новостей — блок не растёт с годами
 {
-  const CH = '<div data-widget="changes">'
-    + '<details><summary>2026-12-23 10:40 | Плеер 0.9 | Карточка «О записи»</summary><ul><li>Кнопка «ещё»</li></ul></details>'
-    + '<details><summary>2026-12-22 21:14 | Плеер 0.8 | Понятная карта</summary></details>'
-    + '<details><summary>2026-12-22 16:45 | Публикация | Наука о памяти</summary><p>Раздел.</p></details>'
-    + '<details><summary>2026-12-20 18:10 | Плеер 0.5 | Первая версия</summary></details></div>';
-  const r = one(BODY + CH);
+  const N = (attrs, ...li) => '<div data-widget="news"' + attrs + '><ul>' + li.map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
+  const U = ' data-updated="2027-01-05"';
+  const r = one(BODY + N(U, '2027-01-03 | Новая запись', '2026-12-29 | Видно, кто читал запись', '2026-12-29 | Третья &amp; последняя'));
   const a = r.read('a-one.html');
-  check('история: без ошибок', r.errors.length === 0, JSON.stringify(r.errors));
-  check('история: секция с заголовком, обёртки нет', a.includes('<section class="pub-changes" aria-label="История изменений">') && a.includes('<p class="pub-changes-title">История изменений</p>') && noWidgetLeft(a));
-  check('история: дата по-русски и datetime', a.includes('<time datetime="2026-12-23T10:40">23 дек. 2026, 10:40</time>'));
-  check('история: заголовок и метка', a.includes('<span class="pub-change-t">Карточка «О записи»</span><span class="pub-change-tag">Плеер 0.9</span>'));
-  check('история: с подробностями — раскрывается, без — нет', a.includes('<li class="pub-change"><details><summary class="pub-change-head">') && a.includes('<li class="pub-change"><div class="pub-change-head"><time datetime="2026-12-22T21:14">'));
-  check('история: 3 сверху, остальное — «Вся история · 4»', count(a, '<li class="pub-change">') === 4 && a.includes('<details class="pub-changes-more"><summary>Вся история · 4</summary>') && a.indexOf('2026-12-20T18:10') > a.indexOf('pub-changes-more'));
+  check('что нового: без ошибок', r.errors.length === 0, JSON.stringify(r.errors));
+  check('что нового: секция с заголовком, обёртки нет', a.includes('<section class="pub-news" aria-label="Что нового"><p class="pub-news-title">Что нового</p>') && noWidgetLeft(a));
+  check('что нового: дата обновления с годом', a.includes('Обновлено <time datetime="2027-01-05">5\u00a0января 2027</time></p>'));
+  check('что нового: год только у прошлогодних', a.includes('<time datetime="2027-01-03">3\u00a0января</time><span class="pub-new-t">Новая запись</span>') && a.includes('<time datetime="2026-12-29">29\u00a0декабря 2026</time>'));
+  check('что нового: три строки, спецсимволы целы, ничего не раскрывается', count(a, '<li class="pub-new">') === 3 && a.includes('Третья &amp; последняя') && !/pub-news[\s\S]*<details/.test(a.slice(a.indexOf('<section class="pub-news"'), a.indexOf('</section>', a.indexOf('<section class="pub-news"')))));
+  const th = makeEnv({ json: { 'publication_1_thai.json': tileTh() }, html: { 'b-one.html': BODY_TH + N(U, '2027-01-03 | บทสวดใหม่') }, covers: cov() });
+  check('что нового thai: месяц и буддийская эра', th.errors.length === 0 && th.read('b-one.html').includes('<p class="pub-news-title">มีอะไรใหม่</p><p class="pub-news-note">อัปเดตเมื่อ <time datetime="2027-01-05">5\u00a0มกราคม 2570</time>'), JSON.stringify(th.errors));
   const bad27 = (name, w) => { const x = one(BODY + w); check('27 ' + name, x.codes.includes(27) && !x.has('a-one.html'), JSON.stringify(x.codes)); };
-  bad27('пустая обёртка', '<div data-widget="changes"></div>');
-  bad27('без даты', '<div data-widget="changes"><details><summary>Плеер 0.9 | Что-то</summary></details></div>');
-  bad27('не по порядку', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Старое</summary></details><details><summary>2026-12-21 10:00 | B | Новое</summary></details></div>');
-  bad27('теги в заголовке', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | <strong>Б</strong></summary></details></div>');
-  bad27('две истории', '<div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Б</summary></details></div><div data-widget="changes"><details><summary>2026-12-20 10:00 | A | Б</summary></details></div>');
-  bad27('неверная дата', '<div data-widget="changes"><details><summary>2026-13-20 10:00 | A | Б</summary></details></div>');
+  const L = '2026-12-29 | Новость';
+  bad27('четвёртая новость', N(U, L, L, L, L));
+  bad27('новость длиннее 80 знаков', N(U, '2026-12-29 | ' + 'о'.repeat(81)));
+  bad27('пустой список', N(U));
+  bad27('пустая обёртка', '<div data-widget="news"' + U + '></div>');
+  bad27('нет data-updated', N('', L));
+  bad27('неверная data-updated', N(' data-updated="2026-02-30"', L));
+  bad27('новость позже обновления', N(' data-updated="2026-12-28"', L));
+  bad27('без даты', N(U, 'Новость'));
+  bad27('не по порядку', N(U, '2026-12-20 | Старое', '2026-12-21 | Новое'));
+  bad27('теги в новости', N(U, '2026-12-29 | <strong>Б</strong>'));
+  bad27('два блока', N(U, L) + N(U, L));
+  bad27('нет такого приложения', N(U + ' data-app="net-takogo"', L));
 }
 
 // 12б. Благодарности (код 26)

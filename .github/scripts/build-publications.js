@@ -45,7 +45,7 @@ const S = {
     more: 'Читать далее',
     gallery: 'Фото',
     thanks: 'Благодарности',
-    changes: { title: 'История изменений', note: 'Как менялись приложение и эта публикация. Свежее — сверху.', all: 'Вся история', months: ['янв.', 'февр.', 'марта', 'апр.', 'мая', 'июня', 'июля', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'], year: 0 },
+    news: { title: 'Что нового', updated: 'Обновлено', months: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'], year: 0 },
     app: { launch: 'Запустить', nojs: 'Для приложения нужен JavaScript' },
     cta: { q: 'Хотите узнавать о новых публикациях?', note: 'Не чаще раза в день.', btn: 'Подписаться' },
     callout: { key: 'Ключевая мысль', practice: 'Практика', important: 'Важно' }
@@ -59,7 +59,7 @@ const S = {
     more: 'อ่านต่อ',
     gallery: 'ภาพ',
     thanks: 'คำขอบคุณ',
-    changes: { title: 'ประวัติการเปลี่ยนแปลง', note: 'แอปและบทความนี้เปลี่ยนไปอย่างไร ล่าสุดอยู่บนสุด', all: 'ดูประวัติทั้งหมด', months: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], year: 543 },
+    news: { title: 'มีอะไรใหม่', updated: 'อัปเดตเมื่อ', months: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'], year: 543 },
     app: { launch: 'เริ่ม', nojs: 'แอปนี้ต้องเปิด JavaScript' },
     cta: { q: 'อยากรู้เมื่อมีบทความใหม่ไหม?', note: 'แจ้งเตือนไม่เกินวันละครั้ง', btn: 'ติดตาม' },
     callout: { key: 'ประเด็นสำคัญ', practice: 'ลงมือปฏิบัติ', important: 'โปรดทราบ' }
@@ -253,7 +253,7 @@ const plain = s => s.replace(/&[A-Za-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim(
 // --- Обогатители публикаций: <div data-widget="…"> (widgets_TZ.md) ---
 // Обёртка только на верхнем уровне статьи; внутри — проверка структуры своими правилами, затем
 // тот же разбор процессором статьи (ссылки, термины, экранирование), чтобы правила были едиными.
-const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks', 'changes'];
+const WIDGET_KINDS = ['checklist', 'faq', 'publication', 'gallery', 'app', 'thanks', 'news'];
 const APP_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const APP_FILES = ['app.json', 'app.js', 'app.css'];
 const APP_FONTS_RE = /^[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?(?:&family=[A-Z][A-Za-z0-9+]*(?::wght@[0-9;]+)?)*$/;
@@ -424,44 +424,44 @@ function parseFaq(inner) {
 // --- Благодарности: <div data-widget="thanks"> — необязательный <p> (вводная строка) и один список <ol> (с номерами) или <ul>.
 // Пункт: [<small>обращение, статус, должность</small>] Имя [<br>продолжение, например «и её сестра <strong>Имя</strong>»] [<em>за что</em>]
 const THANKS_TAGS = new Set(['small', 'em', 'br', 'strong']);
-// История изменений: <details><summary>ГГГГ-ММ-ДД ЧЧ:ММ | Метка версии | Заголовок</summary>подробности (необязательно)</details>, свежее — сверху
-const CHANGE_HEAD_RE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) \| ([^|<>]{1,40}) \| ([^|<>]{1,120})$/;
-function parseChanges(inner) {
-  const bad = msg => ({ error: { code: 27, msg: 'история изменений: ' + msg } });
-  const T = scanTokens(inner);
+// Что нового: <div data-widget="news" data-updated="ГГГГ-ММ-ДД" data-app="имя (необязательно)"><ul><li>ГГГГ-ММ-ДД | Новость</li>…</ul></div>
+// Всегда не больше трёх коротких новостей: блок не растёт с годами. Четвёртая или длинная — ошибка, и статья не собирается
+const NEWS_MAX = 3, NEWS_LEN = 80;
+const NEWS_RE = /^(\d{4}-\d{2}-\d{2}) \| ([^|<>]+)$/;
+function newsDate(v) { // «ГГГГ-ММ-ДД» → { key, y, mo, d } или null, если такой даты нет
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number), t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? { key: v, y, mo, d } : null;
+}
+function parseNews(inner, updated) {
+  const bad = msg => ({ error: { code: 27, msg: 'что нового: ' + msg } });
+  const upd = newsDate(updated);
+  if (!upd) return bad('нужен атрибут data-updated="ГГГГ-ММ-ДД" — дата последнего обновления');
+  const T = scanTokens(inner).filter(t => !isWs(t));
+  if (T.length < 2 || !isTag(T[0], 'ul', false) || T[0].attrs || !isTag(T[T.length - 1], 'ul', true)) return bad('внутри обёртки — один список <ul> без атрибутов');
   const items = [];
-  let i = 0;
-  while (i < T.length) {
-    if (isWs(T[i])) { i++; continue; }
-    if (!isTag(T[i], 'details', false) || T[i].attrs) return bad('внутри обёртки разрешены только <details> без атрибутов');
-    i++;
-    while (i < T.length && isWs(T[i])) i++;
-    if (!isTag(T[i], 'summary', false)) return bad('<details> должен начинаться с <summary>');
-    const sFrom = T[i].end; i++;
-    while (i < T.length && !isTag(T[i], 'summary', true)) {
-      if (T[i].text === undefined) return bad('в <summary> только текст «ГГГГ-ММ-ДД ЧЧ:ММ | Метка | Заголовок»');
+  for (let i = 1; i < T.length - 1;) {
+    if (!isTag(T[i], 'li', false) || T[i].attrs) return bad('внутри <ul> — только <li> без атрибутов');
+    const from = T[i].end; i++;
+    while (i < T.length - 1 && !isTag(T[i], 'li', true)) {
+      if (T[i].text === undefined) return bad('в новости — только текст «ГГГГ-ММ-ДД | Новость»');
       i++;
     }
-    if (i >= T.length) return bad('не закрыт <summary>');
-    const head = decodeEnt(inner.slice(sFrom, T[i].start)).replace(/\s+/g, ' ').trim();
-    const aFrom = T[i].end; i++;
-    while (i < T.length && !isTag(T[i], 'details', true)) {
-      if (T[i].text === undefined && !FAQ_ANSWER_TAGS.has(T[i].tag)) return bad('в подробностях недопустим <' + T[i].tag + '>');
-      i++;
-    }
-    if (i >= T.length) return bad('не закрыт <details>');
-    const body = inner.slice(aFrom, T[i].start).trim();
+    if (i >= T.length - 1) return bad('не закрыт <li>');
+    const line = decodeEnt(inner.slice(from, T[i].start)).replace(/\s+/g, ' ').trim();
     i++;
-    const m = CHANGE_HEAD_RE.exec(head);
-    if (!m) return bad('заголовок «' + head.slice(0, 60) + '» — нужен вид «2026-12-23 10:40 | Плеер 0.9 | Что сделано»');
-    const [, y, mo, d, hh, mi] = m.map(Number);
-    if (mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mi > 59) return bad('неверная дата или время «' + head.slice(0, 16) + '»');
-    const key = head.slice(0, 16);
-    if (items.length && key > items[items.length - 1].key) return bad('записи идут от свежей к старой: «' + key + '» позже предыдущей');
-    items.push({ key, y, mo, d, time: m[4] + ':' + m[5], tag: m[6].trim(), title: m[7].trim(), body: emptyText(body) ? '' : body });
+    const m = NEWS_RE.exec(line), date = m && newsDate(m[1]);
+    if (!date) return bad('новость «' + line.slice(0, 60) + '» — нужен вид «2026-12-29 | Что появилось»');
+    const title = m[2].trim();
+    if (title.length > NEWS_LEN) return bad('новость длиннее ' + NEWS_LEN + ' знаков: «' + title.slice(0, 60) + '…»');
+    if (date.key > upd.key) return bad('новость от ' + date.key + ' позже data-updated (' + upd.key + ')');
+    if (items.length && date.key > items[items.length - 1].date.key) return bad('новости идут от свежей к старой: «' + date.key + '» позже предыдущей');
+    items.push({ date, title });
   }
-  if (!items.length) return bad('нет ни одной записи <details>');
-  return { items };
+  if (!items.length) return bad('нет ни одной новости');
+  if (items.length > NEWS_MAX) return bad('новостей ' + items.length + ', а можно не больше ' + NEWS_MAX + ': новая вытесняет самую старую');
+  return { items, updated: upd };
 }
 
 function parseThanks(inner) {
@@ -680,30 +680,24 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
     return { soft, text, html: '<div class="pub-faq">' + parts.join('') + '</div>' };
   }
 
-  if (kind === 'changes') {
-    if (wstate.changes) return { error: { code: 27, msg: 'история изменений: в публикации может быть только одна' } };
-    wstate.changes = true;
-    const p = parseChanges(inner);
+  if (kind === 'news') {
+    if (wstate.news) return { error: { code: 27, msg: 'что нового: в публикации может быть только один такой блок' } };
+    wstate.news = true;
+    const p = parseNews(inner, attrs['data-updated']);
     if (p.error) return p;
-    const st = S[lang].changes;
-    const li = it => {
-      const when = it.d + ' ' + st.months[it.mo - 1] + ' ' + (it.y + st.year) + ', ' + it.time;
-      const iso = it.key.replace(' ', 'T');
-      const headHtml = '<time datetime="' + iso + '">' + when + '</time><span class="pub-change-row"><span class="pub-change-t">' + escData(it.title)
-        + '</span><span class="pub-change-tag">' + escData(it.tag) + '</span></span>';
-      text += ' ' + it.title;
-      if (!it.body) return { html: '<li class="pub-change"><div class="pub-change-head">' + headHtml + '</div></li>' };
-      const r = sub(it.body);
-      if (r.errors.length) return { error: subFail(r, 'история изменений').error };
-      return { html: '<li class="pub-change"><details><summary class="pub-change-head">' + headHtml + '</summary><div class="pub-change-body">' + r.html + '</div></details></li>' };
-    };
-    const rows = [];
-    for (const it of p.items) { const x = li(it); if (x.error) return { error: x.error }; rows.push(x.html); }
-    const first = rows.slice(0, 3).join(''), rest = rows.slice(3).join('');
-    return { soft, text, html: '<section class="pub-changes" aria-label="' + st.title + '"><p class="pub-changes-title">' + st.title + '</p>'
-      + '<p class="pub-changes-note">' + st.note + '</p><ol class="pub-changes-list">' + first + '</ol>'
-      + (rest ? '<details class="pub-changes-more"><summary>' + st.all + ' · ' + rows.length + '</summary><ol class="pub-changes-list">' + rest + '</ol></details>' : '')
-      + '</section>' };
+    const st = S[lang].news;
+    // Версия — сама из app.json приложения: «Плеер 1.20» (1.20.0 → 1.20)
+    let ver = '';
+    if ('data-app' in attrs) {
+      const name = attrs['data-app'].trim(), a = APP_NAME_RE.test(name) ? loadApp(ctx, name, lang) : { error: 'неверное имя' };
+      if (a.error) return { error: { code: 27, msg: 'что нового: приложение «' + name.slice(0, 40) + '»: ' + a.error } };
+      ver = ' · ' + ((a.app.short && a.app.short[lang]) || a.app.title[lang]) + '\u00a0' + a.app.version.replace(/^(\d+\.\d+)\.0$/, '$1');
+    }
+    // Год у новости — только если он не тот, что в строке «Обновлено»
+    const day = (d, year) => '<time datetime="' + d.key + '">' + d.d + '\u00a0' + st.months[d.mo - 1] + (year ? ' ' + (d.y + st.year) : '') + '</time>';
+    const rows = p.items.map(it => { text += ' ' + it.title; return '<li class="pub-new">' + day(it.date, it.date.y !== p.updated.y) + '<span class="pub-new-t">' + escData(it.title) + '</span></li>'; });
+    return { soft, text, html: '<section class="pub-news" aria-label="' + st.title + '"><p class="pub-news-title">' + st.title + '</p>'
+      + '<p class="pub-news-note">' + st.updated + ' ' + day(p.updated, true) + escData(ver) + '</p><ul class="pub-news-list">' + rows.join('') + '</ul></section>' };
   }
 
   if (kind === 'thanks') {
@@ -813,7 +807,7 @@ function renderWidget(kind, attrs, inner, lang, ctx, wstate) {
 
 function processArticle(src, lang, ctx, opts) {
   const errors = [], soft = [];
-  const wstate = { check: 0, gallery: false, figures: false, changes: false, apps: new Map(), fonts: new Set() };
+  const wstate = { check: 0, gallery: false, figures: false, news: false, apps: new Map(), fonts: new Set() };
   const fail = msg => errors.push({ code: 11, msg });
   const out = [];
   const stack = [];
@@ -849,7 +843,7 @@ function processArticle(src, lang, ctx, opts) {
       const w16 = msg => errors.push({ code: 16, msg });
       const kind = wa['data-widget'].trim();
       if (!WIDGET_KINDS.includes(kind)) { w16('неизвестное значение data-widget «' + kind + '» (допустимо: ' + WIDGET_KINDS.join(', ') + ')'); break; }
-      const extra = Object.keys(wa).filter(k => k !== 'data-widget' && !(kind === 'publication' && k === 'data-publication') && !(kind === 'app' && k === 'data-app'));
+      const extra = Object.keys(wa).filter(k => k !== 'data-widget' && !(kind === 'publication' && k === 'data-publication') && !(kind === 'app' && k === 'data-app') && !(kind === 'news' && (k === 'data-updated' || k === 'data-app')));
       if (extra.length) { w16('у обёртки «' + kind + '» лишние атрибуты: ' + extra.join(', ')); break; }
       if (stack.length) { w16('обёртка data-widget допустима только на верхнем уровне статьи (найдена внутри <' + stack[stack.length - 1].tag + '>)'); break; }
       const from = TAG_RE.lastIndex;
