@@ -409,5 +409,10 @@ check('О записи: Я-кхе панте — монах Пан, Ратана
 // 1.19: сохранение файлов — общий js/save-file.js
 check('файлы: плеер не скачивает сам, только через SiteFile; «сохранено» — после успеха', SRC.indexOf('createObjectURL(new Blob([text]') < 0 && SRC.split('saveFile(').length === 5 && /SiteFile\.save\(name, t\)/.test(SRC) && data.ui.set.again && data.ui.set.err_save);
 
+// 1.20: уведомления — вверху, одно на экране
+{ const css = fs.readFileSync(path.join(DIR, 'app.css'), 'utf8'), ts = (css.match(/\.app-player \.pl-toast \{[^}]*\}/g) || []).filter(x => x.includes('position'));
+  check('уведомления: одно правило, вверху, не внизу', ts.length === 1 && /top: calc\(max\(8px, env\(safe-area-inset-top\)\) \+ 8px\)/.test(ts[0]) && !/bottom:/.test(ts[0]));
+  check('уведомления: всё через note(), новое заменяет старое, смахивается вверх', SRC.split("h('div', 'pl-toast')").length === 2 && /function note\([^)]*\) \{\s*dropToast\(\);/.test(SRC) && SRC.indexOf('translateY(-160%)') > 0); }
+
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

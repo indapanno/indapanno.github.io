@@ -441,8 +441,6 @@
 .app-player .pl-secrow-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--pl-bd); }
 .app-player .pl-secrow-n { font-size: 12px; color: var(--pl-tx2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app-player .pl-body--map > .pl-btn--pri { margin: 4px 0 6px; min-height: 48px; font-size: 15px; }
-.app-player .pl-toast { position: absolute; left: 16px; right: 16px; bottom: max(44px, calc(env(safe-area-inset-bottom) + 30px)); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--pl-tx); color: var(--pl-bg); font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
-.app-player .pl-toast-b { flex: none; min-height: 40px; padding: 0 6px; border: none; background: transparent; color: var(--pl-ac); font: inherit; font-weight: 700; cursor: pointer; }
 .app-player .pl-know { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .app-player .pl-know-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .app-player .pl-btn--know { min-height: 46px; font-size: 14px; color: var(--pl-ok); border-color: var(--pl-ok); background: transparent; }
@@ -773,10 +771,17 @@
 /* 1.0 — отметки во время занятия и их разбор */
 .app-player .pl-stage .pl-nb { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .app-player .pl-toast {
-  position: absolute; left: 16px; right: 16px; bottom: 28px; z-index: 5; display: flex; align-items: center; gap: 12px;
-  padding: 12px 16px; border-radius: 14px; background: var(--pl-el); border: 1px solid var(--pl-bd); color: var(--pl-tx); font-size: 15px; text-align: left;
+  position: absolute; left: 16px; right: 16px; top: calc(max(8px, env(safe-area-inset-top)) + 8px); z-index: 5; display: flex; align-items: center; gap: 12px;
+  max-width: 520px; margin: 0 auto; padding: 12px 16px; border-radius: 14px; background: var(--pl-el); border: 1px solid var(--pl-bd); color: var(--pl-tx); font-size: 15px; text-align: left;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); touch-action: none; -webkit-user-select: none; user-select: none;
+  transition: transform 0.18s ease; animation: app-player-note 0.22s ease;
 }
+.app-player .pl-toast--drag { transition: none; }
 .app-player .pl-toast span { flex: 1; }
+.app-player .pl-toast-b { flex: none; min-height: 40px; padding: 0 6px; border: none; background: transparent; color: var(--pl-ink); font: inherit; font-weight: 700; cursor: pointer; }
+@keyframes app-player-note { from { transform: translateY(-120%); } }
+@media (orientation: landscape) and (max-height: 520px) { .app-player .pl-toast { top: max(6px, env(safe-area-inset-top)); } }
+@media (prefers-reduced-motion: reduce) { .app-player .pl-toast { animation: none; transition: none; } }
 .app-player .pl-cycle { position: relative; }
 .app-player .pl-marks { text-align: left; width: 100%; box-sizing: border-box; }
 .app-player .pl-marks .pl-extra-row { justify-content: flex-start; }

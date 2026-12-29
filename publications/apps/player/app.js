@@ -1067,7 +1067,6 @@
           wrapMarks(stage);
         }
         // Отметка «что-то не так»: долгое нажатие на слово, занятие не останавливается
-        var toastEl = null, toastT = 0;
         function markKey(m) { return m.pid + '|' + m.i + '|' + m.line + '|' + m.word + '|' + (m.o >= 0 ? m.o : ''); }
         function lineOf(w) { return w.closest('.pl-th, .pl-tr, .pl-tl'); }
         function lineKey(e) { return e.classList.contains('pl-th') ? 'th' : e.classList.contains('pl-tr') ? 'tr' : 'tl'; }
@@ -1088,14 +1087,7 @@
           if (!had) showToast(w, m);
         }
         function showToast(w, m) {
-          if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl);
-          toastEl = h('div', 'pl-toast');
-          toastEl.setAttribute('role', 'status');
-          toastEl.appendChild(h('span', '', ui.mark.toast));
-          toastEl.appendChild(button('pl-link pl-link--strong', ui.mark.undo, function () { toggleMark(w); if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl); }));
-          app.querySelector('.pl-cycle').appendChild(toastEl);
-          clearTimeout(toastT);
-          toastT = setTimeout(function () { if (toastEl && toastEl.parentNode) toastEl.parentNode.removeChild(toastEl); }, 4000);
+          note(app.querySelector('.pl-cycle'), ui.mark.toast, ui.mark.undo, function () { toggleMark(w); }, 4000);
         }
         function paintMarks() {
           if (!textBox) return;
@@ -1904,14 +1896,47 @@
       }
       // Плашка внизу на 5 с, по желанию с «Отменить»
       function dropToast() { [].forEach.call(app.querySelectorAll('.pl-toast'), function (t) { t.parentNode.removeChild(t); }); }
-      function toast(text, undo) {
-        var t = h('div', 'pl-toast');
+      // Всплывающее уведомление — вверху: внизу у нас листы и главные кнопки. Одно на экране: новое заменяет старое.
+      // Смахнули вверх — убралось, не дожидаясь срока
+      function note(box, text, label, act, ms) {
+        dropToast();
+        var t = h('div', 'pl-toast'), timer = setTimeout(gone, ms), y0 = 0, dy = 0, t0 = 0, on = false, live = false;
         t.setAttribute('role', 'status');
         t.appendChild(h('span', 'pl-grow', text));
-        var timer = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 5000);
-        if (undo) t.appendChild(button('pl-toast-b', ui.prayer.undo, function () { clearTimeout(timer); if (t.parentNode) t.parentNode.removeChild(t); undo(); }));
-        app.appendChild(t);
+        if (act) t.appendChild(button('pl-toast-b', label, function () { gone(); act(); }));
+        function gone() { clearTimeout(timer); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', end); if (t.parentNode) t.parentNode.removeChild(t); }
+        function start(y) { on = true; live = false; y0 = y; dy = 0; t0 = Date.now(); }
+        function move(y, ev) {
+          if (!on) return;
+          dy = Math.min(0, y - y0);
+          if (!live && dy > -6) return;
+          live = true; clearTimeout(timer); t.classList.add('pl-toast--drag');
+          if (ev && ev.cancelable) ev.preventDefault();
+          t.style.transform = 'translateY(' + dy + 'px)';
+        }
+        function end() {
+          if (!on) return;
+          on = false;
+          if (!live) return;
+          t.classList.remove('pl-toast--drag');
+          // Палец, отпущенный после смахивания, не нажимает «Отменить» и не ставит занятие на паузу
+          var eat = function (e) { e.stopPropagation(); e.preventDefault(); };
+          t.addEventListener('click', eat, true);
+          setTimeout(function () { t.removeEventListener('click', eat, true); }, 0);
+          if (dy < -24 || (dy < -10 && -dy / Math.max(1, Date.now() - t0) > 0.4)) { t.style.transform = 'translateY(-160%)'; setTimeout(gone, 180); }
+          else { t.style.transform = ''; timer = setTimeout(gone, 2500); }
+        }
+        function mm(e) { move(e.clientY, e); }
+        t.addEventListener('touchstart', function (e) { if (e.touches.length === 1) start(e.touches[0].clientY); }, { passive: true });
+        t.addEventListener('touchmove', function (e) { if (e.touches.length === 1) move(e.touches[0].clientY, e); }, { passive: false });
+        t.addEventListener('touchend', end);
+        t.addEventListener('touchcancel', end);
+        t.addEventListener('mousedown', function (e) { if (e.button === 0) start(e.clientY); });
+        window.addEventListener('mousemove', mm);
+        window.addEventListener('mouseup', end);
+        box.appendChild(t);
       }
+      function toast(text, undo) { note(app, text, ui.prayer.undo, undo, 5000); }
       // Строка с выделением: подстановка {unit} и **слово** — жирным, цветом текста
       function richText(tag, cls, tpl, vars) {
         var el = h(tag, cls);
@@ -2204,7 +2229,7 @@
       }
       // --- 3б. Касание связки ---
       function pairSheet(p, i, back) {
-        dropToast(); // иначе сообщение закроет собой статус
+        dropToast(); // на невысоком экране сообщение закроет верх листа
         var list = unitsOf(p, L);
         var u = null; list.forEach(function (x) { if (x.id === 'j' + i + '-' + (i + 1)) u = x; });
         if (!u) return;
@@ -2238,7 +2263,7 @@
       }
       // --- 3. Касание предложения ---
       function lineSheet(p, i, secIdx, bk) {
-        dropToast(); // иначе сообщение закроет собой статус
+        dropToast(); // на невысоком экране сообщение закроет верх листа
         var u = unitById(p, 'p' + i) || { id: 'p' + i, kind: 'phrase', from: i, to: i };
         var here = function (x) { x = x || {}; x.sec = typeof secIdx === 'number' ? secIdx : undefined; if (bk) ['f', 'back', 'top', 'shown'].forEach(function (k) { x[k] = bk[k]; }); return x; };
         var back = function (extra) { screenPrayer(p, i, extra || here()); };
