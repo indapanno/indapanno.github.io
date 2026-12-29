@@ -1,7 +1,7 @@
 {
  "app": "player",
  "lang": "ru",
- "version": "1.17.0",
+ "version": "1.18.0",
  "ui": {
   "title": "Плеер для заучивания",
   "credit": "Создано монахом {link}",
@@ -306,7 +306,12 @@
    "len": "Длина",
    "voice": "Голос",
    "tl": "Перевод",
-   "voice_tl": "Голос, текст и перевод",
+   "text": "Текст",
+   "voice_text": "Голос и текст",
+   "voice_tl": "Голос и перевод",
+   "text_tl": "Текст и перевод",
+   "voice_text_tl": "Голос, текст и перевод",
+   "place": "Место",
    "sec_kicker": "О разделе {a} из {n}",
    "rules": "Правил"
   },
@@ -540,12 +545,15 @@
     ]
    },
    "author": {
-    "source_audio": "Индапаньо",
+    "source_audio": "монах Пан",
     "source_pali_thai": null,
     "source_pali_phonetic_thai": "Индапаньо",
     "source_pali_phonetic_cyrillic": "Индапаньо",
     "source_translation_russian": "Индапаньо",
-    "source_translation_thai": null
+    "source_translation_thai": null,
+    "place_audio_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_text_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_translation_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок"
    },
    "phrases": [
     {
@@ -617,8 +625,8 @@
    "id": "ratanattaya",
    "prayer": {
     "name_pali_thai": null,
-    "name_pali_phonetic_thai": "มงคลจักรวาฬน้อย (ย่อ)",
-    "name_pali_phonetic_cyrillic": "монг-кхон чак-кра-ван ной",
+    "name_pali_phonetic_thai": "ระตะนัตตะยา",
+    "name_pali_phonetic_cyrillic": "ра-та-нат-та-я",
     "name_russian": "Ратанатая",
     "about_russian": "Короткое благословение силой Будды, Дхаммы и Сангхи. Монахи читают его утром перед трапезой в ответ на подношение: желают здоровья, долгих лет и защиты от бед.",
     "facts_russian": [
@@ -634,7 +642,10 @@
     "source_pali_phonetic_thai": "Индапаньо",
     "source_pali_phonetic_cyrillic": "Индапаньо",
     "source_translation_russian": "Индапаньо",
-    "source_translation_thai": null
+    "source_translation_thai": null,
+    "place_audio_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_text_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_translation_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок"
    },
    "phrases": [
     {

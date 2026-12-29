@@ -574,6 +574,7 @@
 .app-player .pl-about-fact { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--pl-bd); font-size: 14px; line-height: 1.45; }
 .app-player .pl-about-k { flex: 0 0 38%; color: var(--pl-tx2); }
 .app-player .pl-about-v { flex: 1; min-width: 0; }
+.app-player .pl-about-sub { font-size: 13px; line-height: 1.4; color: var(--pl-tx2); margin-top: 2px; }
 /* Своя запись: поле «О записи» */
 .app-player .pl-inp--area { min-height: 84px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
 

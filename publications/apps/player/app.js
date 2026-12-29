@@ -101,6 +101,19 @@
     return form === 'cap' ? U.whole_cap : form === 'acc' ? U.whole_acc : U.whole;
   }
 
+  // Кто читал, чей текст и перевод, откуда: list — [{role, by, place}] → строки [{roles, by, place}].
+  // Один человек из одного места — одна строка; место у всех одно — последней строкой (roles: null), иначе под именем
+  function creditRows(list) {
+    var rows = [];
+    list.forEach(function (x) {
+      if (!x.by) return;
+      var place = x.place || '', same = rows.filter(function (r) { return r.by === x.by && r.place === place; })[0];
+      if (same) same.roles.push(x.role); else rows.push({ roles: [x.role], by: x.by, place: place });
+    });
+    var one = rows.length > 1 && rows[0].place && rows.every(function (r) { return r.place === rows[0].place; }) ? rows[0].place : '';
+    if (one) { rows.forEach(function (r) { r.place = ''; }); rows.push({ roles: null, by: one, place: '' }); }
+    return rows;
+  }
   function plural(n, forms) {
     var a = Math.abs(n) % 100, b = a % 10;
     if (a > 10 && a < 20) return forms[2];
@@ -329,7 +342,7 @@
     units: units, sectionsOf: sectionsOf, unitsOf: unitsOf, markKnown: markKnown, markAgain: markAgain, markNew: markNew, unmarkAgain: unmarkAgain, kindOf: kindOf, unitLabel: unitLabel, fmt: fmt, plural: plural, dayOf: dayOf,
     cleanProgress: cleanProgress, stateOf: stateOf, plan: plan, startCycle: startCycle, finishCycle: finishCycle, answerCheck: answerCheck,
     newCycle: newCycle, cleanCycle: cleanCycle, partLeft: partLeft, cycleLeft: cycleLeft, advance: advance, nextPart: nextPart, jumpPart: jumpPart, cycleFull: cycleFull, setLen: setLen, clampLen: clampLen,
-    PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, hush: hush, bellSec: bellSec, wavBytes: wavBytes, envelope: envelope, silence: silence
+    creditRows: creditRows, PARTS: PARTS, voicePcm: voicePcm, withPause: withPause, bellPcm: bellPcm, endPcm: endPcm, hush: hush, bellSec: bellSec, wavBytes: wavBytes, envelope: envelope, silence: silence
   };
 
   // =====================================================================
@@ -2048,8 +2061,13 @@
         return b;
       }
       function aboutLink(p) { return moreLink(aboutOf(p), ui.about.kicker, function () { aboutSheet(p); }); }
-      function factRow(facts, k, v) { if (!v) return; var r = h('div', 'pl-about-fact'); r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(h('div', 'pl-about-v', v)); facts.appendChild(r); }
-      // Сведения о записи: свои строки записи, длина, голос и перевод (одной строкой, если это один человек)
+      function factRow(facts, k, v, sub) {
+        if (!v) return;
+        var r = h('div', 'pl-about-fact'), val = h('div', 'pl-about-v', v);
+        if (sub) val.appendChild(h('div', 'pl-about-sub', sub));
+        r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(val); facts.appendChild(r);
+      }
+      // Сведения о записи: свои строки записи, длина, кто читал, чей текст и перевод, откуда (creditRows)
       function aboutFacts(p, steps) {
         var facts = h('div', 'pl-about-facts');
         function fact(k, v) { factRow(facts, k, v); }
@@ -2057,9 +2075,12 @@
         own.forEach(function (f) { fact(f.k, f.v); });
         var secs = sectionsOf(p, L);
         fact(ui.about.len, phrCount(p.phrases.length) + (steps ? ' · ' + steps : '') + (secs ? ' · ' + ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) : ''));
-        var voiceBy = p.author && p.author.source_audio, tlBy = hasTl(p) && p.author ? p.author[L === 'ru' ? 'source_translation_russian' : 'source_translation_thai'] : '';
-        if (voiceBy && tlBy && voiceBy === tlBy) fact(ui.about.voice_tl, voiceBy);
-        else { fact(ui.about.voice, voiceBy); fact(ui.about.tl, tlBy); }
+        var a = p.author || {}, ru = L === 'ru', pl = ru ? '_russian' : '_thai';
+        creditRows([
+          { role: 'voice', by: a.source_audio, place: a['place_audio' + pl] },
+          { role: 'text', by: anyText(p) ? a.source_pali_phonetic_thai || a.source_pali_thai : '', place: a['place_text' + pl] },
+          { role: 'tl', by: hasTl(p) ? a['source_translation' + pl] : '', place: a['place_translation' + pl] }
+        ]).forEach(function (r) { factRow(facts, r.roles ? ui.about[r.roles.join('_')] : ui.about.place, r.by, r.place); });
         return facts;
       }
       function aboutSheet(p) {

@@ -397,7 +397,16 @@ check('возврат в плеер: досчитать время и показ
 const SRC = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
 const fin = SRC.slice(SRC.indexOf('function finish()'), SRC.indexOf('function tick()'));
 check('конец цикла: сначала экран «Цикл пройден», потом звук', fin.indexOf('screenDone(') > 0 && fin.indexOf('play(endUrl()') > fin.indexOf('screenDone('));
-check('О записи: перевод встроенной записи — Индапаньо, голос/текст/перевод одной строкой', data.prayers[0].author.source_translation_russian === 'Индапаньо' && data.ui.about.voice_tl);
+// 1.18: кто читал, чей текст и перевод, откуда
+const cr = (...l) => E.creditRows(l.map(x => ({ role: x[0], by: x[1], place: x[2] }))).map(r => (r.roles ? r.roles.join('_') : 'place') + ':' + r.by + (r.place ? '@' + r.place : '')).join('|');
+check('О записи: место одно на всех — отдельной строкой', cr(['voice', 'А', 'М'], ['text', 'Б', 'М'], ['tl', 'Б', 'М']) === 'voice:А|text_tl:Б|place:М');
+check('О записи: места разные — под именами', cr(['voice', 'А', 'М'], ['text', 'Б', 'Н'], ['tl', 'В', 'К']) === 'voice:А@М|text:Б@Н|tl:В@К');
+check('О записи: место знаем у одного — под его именем', cr(['voice', 'А', 'М'], ['text', 'Б'], ['tl', 'Б', null]) === 'voice:А@М|text_tl:Б');
+check('О записи: всё сделал один человек — одна строка', cr(['voice', 'А', 'М'], ['text', 'А', 'М'], ['tl', 'А', 'М']) === 'voice_text_tl:А@М');
+check('О записи: мест не знаем, текста или перевода нет — лишних строк нет', cr(['voice', 'А'], ['text', ''], ['tl', undefined]) === 'voice:А');
+check('О записи: тёзки из разных мест — разные строки', cr(['voice', 'А', 'М'], ['text', 'А', 'Н']) === 'voice:А@М|text:А@Н');
+check('О записи: у каждого сочетания ролей есть подпись', ['voice', 'text', 'tl', 'voice_text', 'voice_tl', 'text_tl', 'voice_text_tl', 'place'].every(k => data.ui.about[k]));
+check('О записи: Я-кхе панте — монах Пан, Ратанатая — монах Бат, место есть', data.prayers[0].author.source_audio === 'монах Пан' && data.prayers[1].author.source_audio === 'монах Бат' && [0, 1].every(i => /Тхавон Нимит/.test(data.prayers[i].author.place_audio_russian)));
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);
