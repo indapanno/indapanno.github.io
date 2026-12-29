@@ -30,11 +30,11 @@
   line-height: 1.35;
 }
 
-.pub-body .app-card-desc { margin-top: 0.25rem; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.45; }
+.pub-body .app-card-body .app-card-desc { margin-top: 0.5rem; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.45; }
 
-.pub-body .app-card-progress { margin-top: 0.35rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.pub-body .app-card-body .app-card-progress { margin-top: 0.75rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 
-.pub-body .app-card-nojs { margin-top: 0.5rem; color: var(--text-secondary); font-size: 0.9rem; font-style: italic; }
+.pub-body .app-card-body .app-card-nojs { margin-top: 0.5rem; color: var(--text-secondary); font-size: 0.9rem; font-style: italic; }
 
 .app-card-btn,
 .app-launcher-btn {
@@ -49,7 +49,7 @@
   cursor: pointer;
 }
 
-.app-card-btn { margin-top: 0.75rem; background: var(--accent-deep); color: #fff; }
+.app-card-btn { margin-top: 1rem; background: var(--accent-deep); color: #fff; }
 
 .app-card-btn:hover,
 .app-launcher-btn:hover { filter: brightness(1.08); }
