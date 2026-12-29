@@ -105,8 +105,8 @@ if (ljs !== null) {
   { // адреса ctx.asset: своя папка и репозитории со звуком audio, audio-2 … audio-999
     let url = null;
     try { url = new Function(assetBlock.replace(/function loadAsset[\s\S]*$/, '') + '; return assetUrl;')(); } catch (e) { url = null; }
-    const U = p => (url ? url('player', '1.18.0', p) : undefined);
-    check('ctx.asset: файл приложения — своя папка и версия', U('records/a_ru.json') === '/publications/apps/player/records/a_ru.json?v=1.18.0', String(U('records/a_ru.json')));
+    const U = p => (url ? url('player', '1.19.0', p) : undefined);
+    check('ctx.asset: файл приложения — своя папка и версия', U('records/a_ru.json') === '/publications/apps/player/records/a_ru.json?v=1.19.0', String(U('records/a_ru.json')));
     check('ctx.asset: @audio и @audio-N — репозитории со звуком на том же домене', U('@audio/x/1.mp3') === '/audio/x/1.mp3' && U('@audio-2/x/1.mp3') === '/audio-2/x/1.mp3' && U('@audio-15/x-y/10.mp3') === '/audio-15/x-y/10.mp3');
     const no = ['@terms/x.mp3', '@audio-0/x.mp3', '@audiox/x.mp3', '@audio/../x.mp3', '@audio//evil.example/x.mp3', '@audio/', '@/x.mp3', '@@audio/x.mp3', '@audio/https://a.b/x.mp3', '@audio/x.mp3?y', '../x.mp3', '//evil.example/x.mp3', null, 5];
     check('ctx.asset: другие репозитории, «..» и чужие адреса — отказ', !!url && no.every(p => U(p) === null), no.filter(p => U(p) !== null).join(', '));
@@ -280,5 +280,34 @@ function rulesWithMedia(css) {
   ['js/app-launcher.js', 'js/theme.js'].forEach(f => check(f + ': синтаксис (node --check)', spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' }).status === 0));
 }
 
-console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
-process.exitCode = failed ? 1 : 0;
+// --- js/save-file.js: на айфоне — «Поделиться» поверх страницы, иначе скачивание ---
+(async () => {
+  const code = fs.readFileSync(path.join(ROOT, 'js', 'save-file.js'), 'utf8');
+  const run = async nav => {
+    const log = [];
+    const w = { navigator: nav(log), File: function (p, n, o) { this.name = n; this.type = o.type; this.text = p[0]; }, Blob: function () {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} } };
+    const doc = { createElement: () => ({ style: {}, click() { log.push('download:' + this.download); } }), body: { appendChild() {} } };
+    new Function('window', 'document', 'setTimeout', code)(w, doc, () => {});
+    const r = await w.SiteFile.save('a.json', '{}');
+    return r + '|' + log.join(',');
+  };
+  const IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)', MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+  const nav = (ua, extra, fail) => log => Object.assign({ userAgent: ua, canShare: () => true, share: d => { log.push('share:' + d.files[0].name); return fail ? Promise.reject({ name: fail }) : Promise.resolve(); } }, extra);
+  const eq = async (name, n, want) => { const got = await run(n); check('save-file.js: ' + name, got === want, got); };
+  await eq('айфон — «Поделиться», без скачивания', nav(IP), 'share|share:a.json');
+  await eq('айфон, окно закрыли — не сохранено', nav(IP, {}, 'AbortError'), '|share:a.json');
+  await eq('айфон забыл о касании — нужно второе', nav(IP, {}, 'NotAllowedError'), 'again|share:a.json');
+  await eq('айфон, другая ошибка — скачивание', nav(IP, {}, 'DataError'), 'download|share:a.json,download:a.json');
+  await eq('айфон не умеет отдавать файлы — скачивание', nav(IP, { canShare: () => false }), 'download|download:a.json');
+  await eq('старый айфон без «Поделиться» — скачивание', nav(IP, { share: undefined, canShare: undefined }), 'download|download:a.json');
+  await eq('айпад представляется Маком — «Поделиться»', nav(MAC, { platform: 'MacIntel', maxTouchPoints: 5 }), 'share|share:a.json');
+  await eq('Мак — скачивание, как раньше', nav(MAC, { platform: 'MacIntel', maxTouchPoints: 0 }), 'download|download:a.json');
+  await eq('Андроид — скачивание, как раньше', nav('Mozilla/5.0 (Linux; Android 15)', { platform: 'Linux', maxTouchPoints: 5 }), 'download|download:a.json');
+  const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const users = ['js/progress.js', 'publications/apps/player/app.js', 'publications/apps/trainer/app.js', 'publications/apps/paticcasamuppada/app.js'];
+  check('save-file.js: все выгрузки сайта идут через него', users.every(f => src(f).includes('window.SiteFile.save(') && !/\.download\s*=/.test(src(f))));
+  check('save-file.js: подключён раньше тех, кто им пользуется', ['ru', 'thai'].every(l => { const h = src('my/progress_' + l + '.html'); return h.includes('/js/save-file.js') && h.indexOf('/js/save-file.js') < h.indexOf('/js/progress.js'); }) && src('.github/scripts/build-publications.js').includes('/js/save-file.js"></script><script src="/js/app-launcher.js"></script>'));
+
+  console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ', пройдено: ' + passed : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
+  process.exitCode = failed ? 1 : 0;
+})();

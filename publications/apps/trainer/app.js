@@ -624,14 +624,9 @@
     var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
     return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + (d.getFullYear() + (lang === 'thai' ? 543 : 0));
   }
-  // Скачать JSON файлом (как выгрузка своих слов в тренажёре 12 звеньев)
-  function download(name, obj) {
-    var blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1000);
+  // Сохранить JSON файлом — js/save-file.js (на айфоне окно «Поделиться»); done — только если файл сохранён, а не окно закрыто
+  function download(name, obj, done) {
+    window.SiteFile.save(name, JSON.stringify(obj, null, 2)).then(function (r) { if (done && r && r !== 'again') done(); });
   }
   // Выбрать и прочитать файл: cb(err, text, file); err — 'big' | 'read'
   function pickFile(cb, max) {
@@ -2856,8 +2851,7 @@
     function exportOwn(msg) {
       var M = U.my;
       if (!Object.keys(own).length) return;
-      download(M.own_file, { app: 'trainer', kind: 'own-words', lang: lang, v: 1, cards: own });
-      msg.say(M.own_exported, false);
+      download(M.own_file, { app: 'trainer', kind: 'own-words', lang: lang, v: 1, cards: own }, function () { msg.say(M.own_exported, false); });
     }
     function importOwn(msg) {
       var M = U.my;
@@ -2884,8 +2878,7 @@
     function exportBackup(msg) {
       var M = U.my, now = Date.now();
       saveAll();
-      download(fill(M.backup_file, { date: ymd(now) }), { app: 'trainer', kind: 'backup', lang: lang, v: 1, created: now, data: db.dump() });
-      msg.say(M.backup_saved, false);
+      download(fill(M.backup_file, { date: ymd(now) }), { app: 'trainer', kind: 'backup', lang: lang, v: 1, created: now, data: db.dump() }, function () { msg.say(M.backup_saved, false); });
     }
     function importBackup(msg) {
       var M = U.my;

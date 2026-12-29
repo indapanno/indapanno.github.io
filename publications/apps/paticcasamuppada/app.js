@@ -847,12 +847,9 @@
       ex.addEventListener('click', function () {
         var data = { app: 'paticcasamuppada', kind: 'own-words', lang: ctx.lang, v: 1, links: own };
         try {
-          var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-          var a = document.createElement('a');
-          a.href = url; a.download = 'paticcasamuppada-own-words-' + ctx.lang + '.json';
-          document.body.appendChild(a); a.click(); document.body.removeChild(a);
-          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-          say(O.exported, false);
+          // js/save-file.js: на айфоне окно «Поделиться»; закрыли его — ничего не пишем
+          window.SiteFile.save('paticcasamuppada-own-words-' + ctx.lang + '.json', JSON.stringify(data, null, 2))
+            .then(function (r) { if (r && r !== 'again') say(O.exported, false); });
         } catch (e) { say(O.err_file, true); }
       });
       im.addEventListener('click', function () { file.value = ''; file.click(); });

@@ -1107,7 +1107,7 @@ function articlePage(lang, pub, art, layout, dates) {
     + (art.gallery ? '<script src="/js/gallery.js"></script>' : '')
     + (art.figures ? '<script src="/js/figure-zoom.js"></script>' : '')
     // Приложения: общий запуск и файлы каждого приложения — только в статьях, где они есть
-    + (art.apps && art.apps.size ? '<script src="/js/app-launcher.js"></script>'
+    + (art.apps && art.apps.size ? '<script src="/js/save-file.js"></script><script src="/js/app-launcher.js"></script>'
       + Array.from(art.apps).map(([n, v]) => '<script src="' + escAttr(cfg.appPath(n, 'app.js')) + '?v=' + encodeURIComponent(v) + '"></script>').join('') : '')
     // Подписка на уведомления: карточку показывает js/push.js (если браузер умеет веб-пуш и читатель не подписан)
     + '<aside class="push-cta" data-push-cta hidden><p>' + st.cta.q + '<small>' + st.cta.note + '</small></p>'

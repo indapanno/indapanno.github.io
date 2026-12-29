@@ -303,7 +303,7 @@ check('check.js: описание не строка — ошибка', checkData
   const fresh = Object.keys(base).filter(c => base[c] > 1 && KNOWN.indexOf(c) < 0);
   check('имена классов: новых повторов нет ' + fresh.join(' '), fresh.length === 0);
   check('окно «С чистого листа» — свои классы', S14.indexOf("'pl-choice") > 0 && C14.indexOf('.pl-choice') > 0);
-  check('счёт выученного — в предложениях, одной строкой', data.ui.prayer.learned === 'Выучено {n} из {m} {w}' && S14.split('learnedLine(').length >= 7 && !/pl\.learned/.test(S14) && !JSON.stringify(data.ui).includes('Пройдено'));
+  check('счёт выученного — в предложениях, одной строкой', data.ui.prayer.learned === 'Выучено {n} из {m} {w}' && S14.split('learnedLine(').length >= 6 && !/pl\.learned/.test(S14) && !JSON.stringify(data.ui).includes('Пройдено'));
 }
 { const S13 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8'), T = S13.slice(S13.indexOf('function screenToday()'), S13.indexOf('// --- 4. Старт цикла ---'));
   check('плитка дела и плитка проверки начинаются с названия записи и раздела', T.split('path(').length >= 4 && T.indexOf('titleOf(q)') > 0 && T.indexOf('secTitle(q, u)') > 0);
@@ -367,11 +367,9 @@ check('check.js: описание не строка — ошибка', checkData
   check('меню паузы: у всех строк одинаковый отступ слева', C6.indexOf('.app-player .pl-sheet-row { padding-left: 6px; padding-right: 6px; }') > 0); }
 // 0.9.5
 { const S5 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
-  check('пауза: пункт «О записи» первым в меню и экран screenInfo', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', unitHasText(p, u) ? ui.cycle.edit : ui.cycle.add_text") && /function screenInfo\(p, u, back\)/.test(S5));
-  const SI = S5.slice(S5.indexOf('function screenInfo('), S5.indexOf('// --- Весь текст:'));
-  check('«О записи» (доска 78): полоса без процентов, значок шага, описание и сведения сразу на экране, без второго нажатия', SI.indexOf('pl-info-bar') > 0 && SI.indexOf('pl-info-mark') < 0 && SI.indexOf("u.kind === 'pair' ? 'link2' : 'lines'") > 0 && SI.indexOf("aboutOf(p).split(/\\n+/)") > 0 && SI.indexOf('aboutFacts(p, stepCount(w.m))') > 0 && SI.indexOf('aboutSheet') < 0 && SI.indexOf('ui.info.about_all') < 0);
-  check('«О записи»: «Вернуться к занятию» закреплена внизу', SI.indexOf("h('div', 'pl-info-foot')") > 0);
-  check('UI 0.9.5: строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.sec_learned.indexOf('{m}') >= 0 && data.ui.info.step_forms.length === 3 && data.ui.info.back); }
+  check('пауза: пункт «О записи» первым в меню и открывает карточку aboutSheet с шагом', S5.indexOf("pl-sheet-row pl-sheet-row--info") > 0 && S5.indexOf('sheet.appendChild(infoRow);') < S5.indexOf("sheet.appendChild(button('pl-sheet-row', unitHasText") && S5.indexOf('aboutSheet(p, u);') > 0 && S5.indexOf('screenInfo') < 0);
+  check('«О записи» из занятия: первая строка «Сейчас», шаг и раздел', S5.indexOf("factRow(facts, ui.info.now") > 0 && S5.indexOf("pl-about-fact--now") > 0);
+  check('строки «О записи»', data.ui.info && data.ui.info.step.indexOf('{n}') >= 0 && data.ui.info.now && data.ui.info.title); }
 // 0.9.4
 { const S4 = fs.readFileSync(path.join(DIR, 'app.js'), 'utf8');
   check('часть 4: «голос» слева, «текст» справа', S4.indexOf('[[lb, ui.cycle.peek_voice]].concat(noText ? [] : [[eb, ui.cycle.peek_text]])') > 0);
@@ -407,6 +405,9 @@ check('О записи: мест не знаем, текста или перев
 check('О записи: тёзки из разных мест — разные строки', cr(['voice', 'А', 'М'], ['text', 'А', 'Н']) === 'voice:А@М|text:А@Н');
 check('О записи: у каждого сочетания ролей есть подпись', ['voice', 'text', 'tl', 'voice_text', 'voice_tl', 'text_tl', 'voice_text_tl', 'place'].every(k => data.ui.about[k]));
 check('О записи: Я-кхе панте — монах Пан, Ратанатая — монах Бат, место есть', data.prayers[0].author.source_audio === 'монах Пан' && data.prayers[1].author.source_audio === 'монах Бат' && [0, 1].every(i => /Тхавон Нимит/.test(data.prayers[i].author.place_audio_russian)));
+
+// 1.19: сохранение файлов — общий js/save-file.js
+check('файлы: плеер не скачивает сам, только через SiteFile; «сохранено» — после успеха', SRC.indexOf('createObjectURL(new Blob([text]') < 0 && SRC.split('saveFile(').length === 5 && /SiteFile\.save\(name, t\)/.test(SRC) && data.ui.set.again && data.ui.set.err_save);
 
 console.log(failed ? 'ПРОВАЛЕНО: ' + failed + ' из ' + (passed + failed) : 'ВСЕ ТЕСТЫ ПРОЙДЕНЫ: ' + passed);
 process.exit(failed ? 1 : 0);

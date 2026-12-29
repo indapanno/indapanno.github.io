@@ -1202,11 +1202,10 @@
           mid.appendChild(h('div', 'pl-over-note', ui.cycle.paused));
           overlay.appendChild(mid);
           var sheet = h('div', 'pl-sheet');
-          // О записи: где я сейчас — название, номер шага из всех; подробности на отдельном экране
+          // О записи: название и номер шага из всех; касание — та же карточка, что в списке предложений (aboutSheet)
           var where = stepWhere(p, u);
           var infoRow = button('pl-sheet-row pl-sheet-row--info', null, function () {
-            stopTimers(); save();
-            screenInfo(p, u, function () { screenCycle(p, u, cleanCycle(ctx.storage.get(K.cyc)) || cy, false); });
+            save(); aboutSheet(p, u);
           });
           infoRow.appendChild(icon('info', 20));
           var infoT = h('span', 'pl-grow');
@@ -1600,83 +1599,6 @@
           app.appendChild(foot());
         });
       }
-      // Значки экрана «О записи» — как на согласованных досках 73d/73e
-      var IC = {
-        lines: ['M4 7h16M4 12h16M4 17h10'],
-        steps: ['M4 20h5v-5h5v-5h5V5'],
-        link2: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
-        layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
-        done: ['M8 12.5l2.5 2.5L16 9.5'],
-        mic: ['M5 11a7 7 0 0 0 14 0M12 18v3'],
-        tl: ['M3 5h9M7.5 3v2M5 5c.5 3.5 3 6.5 6 8M10 5c-.5 3.5-3 6.5-6 8', 'M13 21l4-9 4 9M14.3 18h5.4'],
-        info: ['M12 11v5M12 8h.01']
-      };
-      function ic(name, size) {
-        var e = svg('svg', { width: size || 18, height: size || 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-        if (name === 'done' || name === 'info') e.appendChild(svg('circle', { cx: 12, cy: 12, r: 9 }));
-        if (name === 'mic') e.appendChild(svg('rect', { x: 9, y: 3, width: 6, height: 11, rx: 3 }));
-        IC[name].forEach(function (d) { e.appendChild(svg('path', { d: d })); });
-        return e;
-      }
-      function icText(cls, name, text) { var sp = h('span', cls); sp.appendChild(ic(name)); sp.appendChild(document.createTextNode(text)); return sp; }
-      function stepCount(n) { return ctx.num(n) + ' ' + plural(n, ui.info.step_forms); }
-      function screenInfo(p, u, back) {
-        show(function () {
-          var top = topBar(icoButton('back', ui.aria.back, back));
-          top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.info.title));
-          app.appendChild(top);
-          var body = h('div', 'pl-body pl-body--info');
-          var w = stepWhere(p, u), prog = progOf(p), nDone = phrDone(prog, w.list);
-          // Название и оригинал
-          var head = h('div', 'pl-info-head');
-          head.appendChild(titleNode(p, 'pl-info-title'));
-          var orig = p.prayer.name_pali_phonetic_thai;
-          if (orig && orig !== titleOf(p)) head.appendChild(thaiNode(orig, 'pl-about-orig pl-info-orig'));
-          body.appendChild(head);
-          // Сейчас: значок шага, «Сейчас · шаг N из M», крупно — что учим
-          var card = h('div', 'pl-info-now');
-          var row = h('div', 'pl-info-now-row');
-          var badge = h('span', 'pl-info-badge'); badge.appendChild(ic(u.kind === 'pair' ? 'link2' : 'lines', 20)); row.appendChild(badge);
-          var tx = h('div', 'pl-grow');
-          tx.appendChild(h('div', 'pl-info-now-s', ui.info.now + ' · ' + fmt(ui.info.step, { n: ctx.num(w.n), m: ctx.num(w.m) })));
-          tx.appendChild(h('div', 'pl-info-step', unitLabel(ui, u, 'cap')));
-          row.appendChild(tx);
-          card.appendChild(row);
-          var secs = sectionsOf(p, L);
-          if (secs && typeof u.sec === 'number' && secs[u.sec]) {
-            var sc = secs[u.sec], sl = w.list.filter(function (x) { return x.sec === u.sec && x.kind === 'phrase'; });
-            var sLearned = sl.filter(function (x) { return stateOf(prog, x.id) === 'learned'; }).length;
-            var sb = h('div', 'pl-info-sec');
-            var sh = h('div', 'pl-info-sec-h');
-            sh.appendChild(ic('layers'));
-            sh.appendChild(document.createTextNode(sc.title || fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) })));
-            sh.appendChild(h('span', 'pl-info-sec-n', fmt(ui.info.section, { n: ctx.num(u.sec + 1), m: ctx.num(secs.length) }).toLowerCase()));
-            sb.appendChild(sh);
-            var ss = h('div', 'pl-info-sec-s');
-            ss.appendChild(icText('pl-info-ic', 'lines', fmt(ui.info.sec_phr, { a: ctx.num(sc.from), b: ctx.num(sc.to) })));
-            ss.appendChild(icText('pl-info-ic', 'done', fmt(ui.info.sec_learned, { n: ctx.num(sLearned), m: ctx.num(sl.length) })));
-            sb.appendChild(ss);
-            card.appendChild(sb);
-          }
-          body.appendChild(card);
-          // Выучено: значок-галочка, полоса без процентов и отметок
-          var pr = h('div', 'pl-info-prog');
-          pr.appendChild(icText('pl-info-ic pl-info-ic--ok', 'done', learnedLine(nDone, nPhr(p))));
-          var bar = h('div', 'pl-info-bar');
-          var fill = h('div', 'pl-info-fill'); fill.style.width = (100 * nDone / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(fill);
-          pr.appendChild(bar);
-          body.appendChild(pr);
-          // Описание целиком и сведения — сразу на экране, без второго нажатия
-          if (aboutOf(p)) aboutOf(p).split(/\n+/).forEach(function (para) { body.appendChild(h('p', 'pl-about-p', para)); });
-          var facts = aboutFacts(p, stepCount(w.m));
-          body.appendChild(facts);
-          var rb = button('pl-btn pl-btn--pri', null, back);
-          rb.appendChild(icon('play', 20)); rb.appendChild(document.createTextNode(ui.info.back));
-          app.appendChild(body);
-          var bar2 = h('div', 'pl-info-foot'); bar2.appendChild(rb); app.appendChild(bar2);
-        });
-      }
-
       // --- Весь текст: все предложения подряд, без звука — сверять, пока слушаешь запись себя ---
       function fullLink(p, back) {
         var b = button('pl-link pl-link--full', null, function () { screenFull(p, back); });
@@ -2068,13 +1990,19 @@
         r.appendChild(h('div', 'pl-about-k', k)); r.appendChild(val); facts.appendChild(r);
       }
       // Сведения о записи: свои строки записи, длина, кто читал, чей текст и перевод, откуда (creditRows)
-      function aboutFacts(p, steps) {
+      function aboutFacts(p, u) {
         var facts = h('div', 'pl-about-facts');
+        // Из занятия: первой строкой — где мы сейчас (и раздел у длинной записи)
+        if (u) {
+          var w = stepWhere(p, u), ss = sectionsOf(p, L), sc = ss && typeof u.sec === 'number' ? ss[u.sec] : null;
+          factRow(facts, ui.info.now, unitLabel(ui, u, '') + ', ' + fmt(ui.info.step, { n: ctx.num(w.n), m: ctx.num(w.m) }).replace(/ /g, '\u00a0'), sc && sc.title);
+          facts.lastChild.classList.add('pl-about-fact--now');
+        }
         function fact(k, v) { factRow(facts, k, v); }
         var own = isOwn(p) ? [] : (p.prayer[L === 'ru' ? 'facts_russian' : 'facts_thai'] || []);
         own.forEach(function (f) { fact(f.k, f.v); });
         var secs = sectionsOf(p, L);
-        fact(ui.about.len, phrCount(p.phrases.length) + (steps ? ' · ' + steps : '') + (secs ? ' · ' + ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) : ''));
+        fact(ui.about.len, phrCount(p.phrases.length) + (secs ? ' · ' + ctx.num(secs.length) + ' ' + plural(secs.length, ui.unit.sec_forms) : ''));
         var a = p.author || {}, ru = L === 'ru', pl = ru ? '_russian' : '_thai';
         creditRows([
           { role: 'voice', by: a.source_audio, place: a['place_audio' + pl] },
@@ -2083,9 +2011,9 @@
         ]).forEach(function (r) { factRow(facts, r.roles ? ui.about[r.roles.join('_')] : ui.about.place, r.by, r.place); });
         return facts;
       }
-      function aboutSheet(p) {
+      function aboutSheet(p, u) {
         var orig = p.prayer.name_pali_phonetic_thai;
-        infoSheet(ui.about.kicker, titleNode(p, 'pl-about-title'), orig && orig !== titleOf(p) ? thaiNode(orig, 'pl-about-orig') : null, aboutOf(p), aboutFacts(p));
+        infoSheet(ui.about.kicker, titleNode(p, 'pl-about-title'), orig && orig !== titleOf(p) ? thaiNode(orig, 'pl-about-orig') : null, aboutOf(p), aboutFacts(p, u));
       }
       // О разделе: описание, число правил (если они в разделе есть) и длина с номерами предложений
       function secKicker(secs, k) { return fmt(ui.about.sec_kicker, { a: ctx.num(k + 1), n: ctx.num(secs.length) }); }
@@ -2758,11 +2686,19 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       // Часть 5: все записи, своя запись, настройки и данные
       // =====================================================================
 
-      function download(name, text) {
-        var url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-        var a = h('a'); a.href = url; a.download = name; a.style.display = 'none';
-        document.body.appendChild(a); a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      // Сохранить файл — js/save-file.js: на айфоне окно «Поделиться» поверх плеера, иначе обычное скачивание.
+      // make() → текст (или Promise): пока он готовится, айфон может забыть о касании — тогда держим файл до второго касания.
+      // done() — только если файл действительно сохранён или отправлен, а не когда окно закрыли
+      var fileWait = null;
+      function saveFile(name, make, m, done) {
+        var text = fileWait && fileWait.name === name ? fileWait.text : null; fileWait = null;
+        function put(t) {
+          return window.SiteFile.save(name, t).then(function (r) {
+            if (r === 'again') { fileWait = { name: name, text: t }; say(m, ui.set.again); } else if (r) done(); else say(m, '');
+          });
+        }
+        if (text !== null) return put(text);
+        var t = make(); return typeof t === 'string' ? put(t) : t.then(put);
       }
       function pickFile(accept, multiple, onFiles) {
         var inp = h('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = !!multiple; inp.style.display = 'none';
@@ -3038,7 +2974,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         });
       }
       function exportOwn(p, m) {
-        ownToJson(p).then(function (o) { download('player-' + p.id + '.json', JSON.stringify(o)); say(m, ui.own.exported); })
+        saveFile('player-' + p.id + '.json', function () { return ownToJson(p).then(function (o) { return JSON.stringify(o); }); }, m, function () { say(m, ui.own.exported); })
           .catch(function () { say(m, ui.own.err_store, true); });
       }
       function ownFromJson(o) {
@@ -3234,11 +3170,12 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         var sb = button('pl-btn pl-btn--pri', null, function () {
           var st = contribStats();
           if (!st.fix && !st.ver) { say(m, ui.contrib.nothing, true); return; }
-          download('player-oshibki-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(fixFile()));
-          var all = fixes(); Object.keys(all).forEach(function (pid) { Object.keys(all[pid]).forEach(function (i) { all[pid][i].sent = true; }); });
-          keep(K.fix, all);
-          ctx.track('fixes-export');
-          say(m, fmt(ui.contrib.saved, { n: ctx.num(st.fix) }));
+          saveFile('player-oshibki-' + new Date().toISOString().slice(0, 10) + '.json', function () { return JSON.stringify(fixFile()); }, m, function () {
+            var all = fixes(); Object.keys(all).forEach(function (pid) { Object.keys(all[pid]).forEach(function (i) { all[pid][i].sent = true; }); });
+            keep(K.fix, all);
+            ctx.track('fixes-export');
+            say(m, fmt(ui.contrib.saved, { n: ctx.num(st.fix) }));
+          }).catch(function () { say(m, ui.set.err_save, true); });
         });
         sb.appendChild(icon('file', 20)); sb.appendChild(document.createTextNode(ui.contrib.save));
         c.appendChild(sb);
@@ -3272,11 +3209,14 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       function exportAll(m) {
         var o = { app: 'player', kind: 'backup', version: 1, lang: L, date: new Date().toISOString().slice(0, 10), data: {}, own: [] };
         BACKUP_KEYS.forEach(function (k) { var v = ctx.storage.get(K[k]); if (v !== null && v !== undefined) o.data[k] = v; });
-        Promise.all(ownList().map(ownToJson)).then(function (list) {
-          o.own = list.map(function (x, i) { x.id = ownList()[i].id; return x; });
-          download('player-backup-' + o.date + '.json', JSON.stringify(o));
-          say(m, ui.set.exported);
-        }).catch(function () { say(m, ui.set.err_file, true); });
+        saveFile('player-backup-' + o.date + '.json', function () {
+          var own = ownList();
+          if (!own.length) return JSON.stringify(o);
+          return Promise.all(own.map(ownToJson)).then(function (list) {
+            o.own = list.map(function (x, i) { x.id = own[i].id; return x; });
+            return JSON.stringify(o);
+          });
+        }, m, function () { say(m, ui.set.exported); }).catch(function () { say(m, ui.set.err_save, true); });
       }
       function importAll(o, m) {
         var parsed = (Array.isArray(o.own) ? o.own : []).map(function (x) { var r = ownFromJson(x); if (r && typeof x.id === 'string' && OWN_ID_RE.test(x.id)) r.p.id = x.id; return r; });

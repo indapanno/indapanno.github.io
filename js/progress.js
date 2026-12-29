@@ -15,6 +15,7 @@
       count: function (x, y) { return 'Изучено ' + x + ' из ' + y; },
       exportEmpty: 'Пока нет изученных терминов — сохранять нечего.',
       exportDone: function (n) { return 'Файл сохранён (терминов: ' + n + '). Он лежит в папке загрузок браузера.'; },
+      exportShared: function (n) { return 'Файл сохранён (терминов: ' + n + ').'; },
       importBad: 'Не удалось прочитать файл. Нужен файл, скачанный на этой странице.',
       importBig: 'Файл слишком большой для файла прогресса.',
       importDone: function (added, total) { return 'Загружено. Новых отметок: ' + added + '. Всего изучено: ' + total + '.'; },
@@ -34,6 +35,7 @@
       count: function (x, y) { return 'เรียนแล้ว ' + x + ' จาก ' + y + ' คำ'; },
       exportEmpty: 'ยังไม่มีคำศัพท์ที่เรียนแล้ว — ไม่มีอะไรให้บันทึก',
       exportDone: function (n) { return 'บันทึกไฟล์แล้ว (จำนวนคำศัพท์: ' + n + ') ไฟล์อยู่ในโฟลเดอร์ดาวน์โหลดของเบราว์เซอร์'; },
+      exportShared: function (n) { return 'บันทึกไฟล์แล้ว (จำนวนคำศัพท์: ' + n + ')'; },
       importBad: 'อ่านไฟล์ไม่ได้ ต้องใช้ไฟล์ที่ดาวน์โหลดจากหน้านี้',
       importBig: 'ไฟล์ใหญ่เกินไปสำหรับไฟล์ความคืบหน้า',
       importDone: function (added, total) { return 'โหลดแล้ว เครื่องหมายใหม่: ' + added + ' เรียนแล้วทั้งหมด: ' + total; },
@@ -330,16 +332,11 @@
       var ids = window.Learned.all().sort();
       if (ids.length === 0) { say(statusEls.exp, s.exportEmpty, true); return; }
       var payload = { format: FORMAT, version: 1, exported: new Date().toISOString(), learned: ids };
-      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'pali-terms-progress-' + todayStamp() + '.json';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say(statusEls.exp, s.exportDone(num(ids.length)), false);
+      // js/save-file.js: на айфоне — окно «Поделиться» поверх страницы, иначе обычное скачивание
+      window.SiteFile.save('pali-terms-progress-' + todayStamp() + '.json', JSON.stringify(payload, null, 2)).then(function (r) {
+        if (r === 'download') say(statusEls.exp, s.exportDone(num(ids.length)), false);
+        else if (r === 'share') say(statusEls.exp, s.exportShared(num(ids.length)), false);
+      });
     });
 
     // --- Загрузить ---
