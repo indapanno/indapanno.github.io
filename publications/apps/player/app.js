@@ -3115,6 +3115,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
 
           var c3 = h('div', 'pl-card pl-card--set');
           c3.appendChild(h('div', 'pl-set-h', ui.set.help));
+          c3.appendChild(h('p', 'pl-note0', ui.set.help_about));
           var hp = h('p', 'pl-note0');
           var parts = String(ui.set.help_text).split('{link}');
           hp.appendChild(document.createTextNode(parts[0] || ''));
@@ -3122,7 +3123,6 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           hp.appendChild(a);
           hp.appendChild(document.createTextNode(parts[1] || ''));
           c3.appendChild(hp);
-          if (ui.mark && ui.mark.hint) c3.appendChild(h('p', 'pl-note0', ui.mark.hint));
           body.appendChild(c3);
 
           var c4 = h('div', 'pl-card pl-card--set');
