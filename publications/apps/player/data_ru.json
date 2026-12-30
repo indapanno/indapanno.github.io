@@ -1,7 +1,7 @@
 {
  "app": "player",
  "lang": "ru",
- "version": "1.20.0",
+ "version": "1.21.0",
  "ui": {
   "title": "Плеер для заучивания",
   "credit": "Создано монахом {link}",
@@ -762,6 +762,134 @@
      "pali_phonetic_thai": "สะทา โสตถี ภะวันตุ เต",
      "pali_phonetic_cyrillic": "са-тха сот-тхи пха-ван-ту те",
      "translation_russian": "пусть всегда будет у тебя благополучие.",
+     "translation_thai": null
+    }
+   ]
+  },
+  {
+   "id": "atasime",
+   "prayer": {
+    "name_pali_thai": null,
+    "name_pali_phonetic_thai": "อะทาสิเม",
+    "name_pali_phonetic_cyrillic": "а-тха-си-ме",
+    "name_russian": "Атасиме",
+    "about_russian": "Окончание Тирокудда-сутты, где Будда говорит о дарах ради умерших родных. Монахи читают его утром перед трапезой, когда миряне делают подношение Сангхе и посвящают заслугу ушедшим.",
+    "facts_russian": [
+     {
+      "k": "Язык",
+      "v": "пали"
+     }
+    ]
+   },
+   "author": {
+    "source_audio": "монах Бат",
+    "source_pali_thai": null,
+    "source_pali_phonetic_thai": "Индапаньо",
+    "source_pali_phonetic_cyrillic": "Индапаньо",
+    "source_translation_russian": "Индапаньо",
+    "source_translation_thai": null,
+    "place_audio_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_text_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок",
+    "place_translation_russian": "Лесной монастырь Тхавон Нимит, провинция Накхон Найок"
+   },
+   "phrases": [
+    {
+     "id": 1,
+     "audio": "@audio/atasime/1.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "อะทาสิเม อะกาสิเม",
+     "pali_phonetic_cyrillic": "а-тха-си-ме а-ка-си-ме",
+     "translation_russian": "«Он давал мне, он делал для меня,",
+     "translation_thai": null
+    },
+    {
+     "id": 2,
+     "audio": "@audio/atasime/2.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "ญาติมิตตาสะขาจะเม",
+     "pali_phonetic_cyrillic": "я-ти-мит-та са-кха ча ме",
+     "translation_russian": "он мой родич, друг и товарищ» —",
+     "translation_thai": null
+    },
+    {
+     "id": 3,
+     "audio": "@audio/atasime/3.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "เปตานังทักขิณังทัชชา ปุพเพกะตะมะนุสสะรัง",
+     "pali_phonetic_cyrillic": "пе-та-нанг тхак-кхи-нанг тхат-чха пуп-пхе ка-та-ма-нут-са-ранг",
+     "translation_russian": "помня, что они делали прежде, пусть подносят дары ради умерших.",
+     "translation_thai": null
+    },
+    {
+     "id": 4,
+     "audio": "@audio/atasime/4.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "นะหิรุณณังวาโสโกวา ยาวัญญาปะริเทวะนา",
+     "pali_phonetic_cyrillic": "на хи рун-нанг ва со-ко ва я-ван-я па-ри-тхе-ва-на",
+     "translation_russian": "Ни плач, ни скорбь, ни другие причитания",
+     "translation_thai": null
+    },
+    {
+     "id": 5,
+     "audio": "@audio/atasime/5.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "นะตังเปตานะมัตถายะ เอวังติฏฐันติญาตะโย",
+     "pali_phonetic_cyrillic": "на танг пе-та-на-мат-тха-я э-ванг тит-тхан-ти я-та-йо",
+     "translation_russian": "умершим не помогают: для них всё остаётся по-прежнему.",
+     "translation_thai": null
+    },
+    {
+     "id": 6,
+     "audio": "@audio/atasime/6.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "อะยัญจะโขทักขิณาทินนา สังฆัมหิสุปะติฏฐิตา",
+     "pali_phonetic_cyrillic": "а-ян-ча кхо тхак-кхи-на тхин-на санг-кхам-хи су-па-тит-тхи-та",
+     "translation_russian": "А этот дар, поднесённый Сангхе и прочно в ней утверждённый,",
+     "translation_thai": null
+    },
+    {
+     "id": 7,
+     "audio": "@audio/atasime/7.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "ทีฆะรัตตังหิตายัสสะ ฐานะโสอุปะกัปปะติ",
+     "pali_phonetic_cyrillic": "тхи-кха-рат-танг хи-та-ят-са тха-на-со у-па-кап-па-ти",
+     "translation_russian": "сразу идёт им на пользу, и надолго.",
+     "translation_thai": null
+    },
+    {
+     "id": 8,
+     "audio": "@audio/atasime/8.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "โสญาติธัมโมจะอะยังนิทัสสิโต",
+     "pali_phonetic_cyrillic": "со я-ти-тхам-мо ча а-янг ни-тхат-си-то",
+     "translation_russian": "Так исполнен долг перед родными,",
+     "translation_thai": null
+    },
+    {
+     "id": 9,
+     "audio": "@audio/atasime/9.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "เปตานะปูชาจะกะตาอุฬารา",
+     "pali_phonetic_cyrillic": "пе-та-на пу-чха ча ка-та у-ла-ра",
+     "translation_russian": "умершим оказано высокое почтение,",
+     "translation_thai": null
+    },
+    {
+     "id": 10,
+     "audio": "@audio/atasime/10.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "พะลัญจะภิกขูนะมะนุปปะทินนัง",
+     "pali_phonetic_cyrillic": "пха-лан-ча пхик-кху-на-ма-нуп-па-тхин-нанг",
+     "translation_russian": "монахам придано сил,",
+     "translation_thai": null
+    },
+    {
+     "id": 11,
+     "audio": "@audio/atasime/11.mp3",
+     "pali_thai": null,
+     "pali_phonetic_thai": "ตุมเหหิปุญญัง ปะสุตัง อะนัปปะกันติฯ",
+     "pali_phonetic_cyrillic": "тум-хе-хи пун-янг па-су-танг а-нап-па-кан-ти",
+     "translation_russian": "и вы обрели немалую заслугу.",
      "translation_thai": null
     }
    ]
