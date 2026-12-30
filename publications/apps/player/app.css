@@ -1047,3 +1047,14 @@
 .app-player .pl-lib-head .pl-lib-cur { font-size: 13px; font-weight: 600; }
 .app-player .pl-link--ver { display: inline-flex; align-items: center; gap: 6px; }
 .app-player .pl-ver-th { font-size: 28px; }
+
+/* --- 1.24: строка о сверке в списке записей (только тем, кто уже сверял) --- */
+.app-player .pl-lib-ver { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
+.app-player .pl-lib-ver svg { flex: none; stroke-width: 2.2; }
+.app-player .pl-lib-ver b { font-weight: 600; color: var(--pl-ink); }
+.app-player .pl-lib-ver--part svg { color: var(--pl-ac); }
+.app-player .pl-lib-ver--part path:last-child { fill: currentColor; }
+.app-player .pl-lib-ver--all svg { color: var(--pl-ok); }
+.app-player .pl-lib-ver--all path:first-child { fill: currentColor; }
+.app-player .pl-lib-ver--all path:last-child { stroke: var(--pl-el); }
+.app-player .pl-lib-ver--bad svg { color: var(--pl-ink); }

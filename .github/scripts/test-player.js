@@ -252,6 +252,8 @@ check('UI 0.8: легенда и сброс', ['lg_ok', 'lg_now', 'lg_new'].ever
 check('закреплена только «Патимоккха»; стартовая у новичка — «Я-кхе панте»', data.prayers.filter(p => p.pinned).map(p => p.id).join() === 'patimokkha' && data.prayers[0].id === 'yakkhe-bhante');
 { const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
   check('присланная запись и копия: отказ хранения — не «файл повреждён»', (A.match(/e && e\.store \? ui\.own\.err_store/g) || []).length === 2 && A.indexOf('x.store = true') > 0); }
+{ const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
+  check('строка о сверке — только после первого ответа и только у встроенных', A.indexOf('var verOn = builtIn().some(function (p) { return verSum(p).k > 0; });') > 0 && A.indexOf('if (verOn && !isOwn(p)) t.appendChild(verLine(p));') > 0); }
 check('просьба о записи — без обещания: решает сообщество', /проголосует/.test(data.ui.lib.request_text) && /Если большинство за/.test(data.ui.lib.request_text));
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 

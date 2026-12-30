@@ -370,6 +370,10 @@
       eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'],
       sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8'],
       verify: ['M4 6h16', 'M4 12h8', 'M4 18h6', 'M13.5 16l3 3 5-6'],
+      ver_none: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z'],
+      ver_part: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M12 3a9 9 0 0 1 0 18z'],
+      ver_all: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M8 12.3l2.8 2.8 5.2-5.8'],
+      ver_bad: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M12 7.5v5.5', 'M12 16.5v.1'],
       pin: ['M9 3h6', 'M10 3v6l-3 4v2h10v-2l-3-4V3', 'M12 15v6'],
       chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], check: ['M5 12.5l4.5 4.5L19 7.5'], info: ['M12 11v5', 'M12 7.5v.01'], again: ['M4 12a8 8 0 0 1 13.7-5.6L20 8.7', 'M20 4v4.7h-4.7', 'M20 12a8 8 0 0 1-13.7 5.6L4 15.3', 'M4 20v-4.7h4.7'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
     }[name] || [];
@@ -1351,6 +1355,11 @@
         });
       }
       // Проверка записи: послушать предложение, сверить с текстом, «Верно» / «Не так»
+      // Итог сверки записи: сколько предложений сверено и у скольких ответ «Не так»
+      function verSum(p) {
+        var mine = verifs()[p.id] || {}, nums = Object.keys(mine).filter(function (k) { return +k >= 1 && +k <= nPhr(p); });
+        return { k: nums.length, bad: nums.filter(function (k) { return mine[k] !== 'ok'; }).length };
+      }
       function setVer(p, i, val) { var all = verifs(); all[p.id] = all[p.id] || {}; if (val) all[p.id][i] = val; else delete all[p.id][i]; if (!Object.keys(all[p.id]).length) delete all[p.id]; keep(K.ver, all); }
       function screenVerify(p, from, to, back, skipped, last) {
         skipped = skipped || {};
@@ -2770,6 +2779,17 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
           var body = h('div', 'pl-body');
           body.appendChild(h('h2', 'pl-h1', ui.lib.title));
+          // Строка о сверке — только тем, кто уже сверял: есть хоть один ответ. Остальным экран прежний. У своих записей сверки нет
+          var verOn = builtIn().some(function (p) { return verSum(p).k > 0; });
+          function verLine(p) {
+            var s = verSum(p), m = nPhr(p), st = s.bad ? 'bad' : !s.k ? 'none' : s.k < m ? 'part' : 'all';
+            var r = h('div', 'pl-lib-s pl-lib-ver pl-lib-ver--' + st);
+            r.appendChild(icon('ver_' + st, 16));
+            var x = h('span', '', !s.k ? ui.lib.ver_none : s.k < m ? fmt(ui.lib.ver_part, { k: ctx.num(s.k), m: ctx.num(m) }) : ui.lib.ver_all);
+            if (s.bad) { x.appendChild(document.createTextNode(' · ')); x.appendChild(h('b', '', fmt(ui.lib.ver_bad, { n: ctx.num(s.bad) }))); }
+            r.appendChild(x);
+            return r;
+          }
           function item(p) {
             var list = unitsOf(p, L);
             var nd = phrDone(progOf(p), list);
@@ -2782,6 +2802,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             t.appendChild(tr);
             t.appendChild(h('div', 'pl-lib-s', learnedLine(nd, nPhr(p))));
             var bar = h('div', 'pl-lib-bar'); var f = h('div', 'pl-lib-fill'); f.style.width = (100 * nd / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(f); t.appendChild(bar);
+            if (verOn && !isOwn(p)) t.appendChild(verLine(p));
             b.appendChild(t);
             return b;
           }
