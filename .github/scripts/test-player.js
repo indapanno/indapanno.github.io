@@ -249,6 +249,8 @@ check('после «не знаю» связке — следующий шаг �
 E.markKnown(pk, l7, 3, 4, 100);
 check('карта: «знаю» связке 3–4', E.stateOf(pk, 'j3-4') === 'learned');
 check('UI 0.8: легенда и сброс', ['lg_ok', 'lg_now', 'lg_new'].every(k => data.ui.prayer[k]) && data.ui.set.reset_go && data.ui.cycle.peek_text);
+check('закреплена только «Патимоккха»; стартовая у новичка — «Я-кхе панте»', data.prayers.filter(p => p.pinned).map(p => p.id).join() === 'patimokkha' && data.prayers[0].id === 'yakkhe-bhante');
+check('просьба о записи — без обещания: решает сообщество', /проголосует/.test(data.ui.lib.request_text) && /Если большинство за/.test(data.ui.lib.request_text));
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 
 // 0.9
