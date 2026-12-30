@@ -250,6 +250,8 @@ E.markKnown(pk, l7, 3, 4, 100);
 check('карта: «знаю» связке 3–4', E.stateOf(pk, 'j3-4') === 'learned');
 check('UI 0.8: легенда и сброс', ['lg_ok', 'lg_now', 'lg_new'].every(k => data.ui.prayer[k]) && data.ui.set.reset_go && data.ui.cycle.peek_text);
 check('закреплена только «Патимоккха»; стартовая у новичка — «Я-кхе панте»', data.prayers.filter(p => p.pinned).map(p => p.id).join() === 'patimokkha' && data.prayers[0].id === 'yakkhe-bhante');
+{ const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
+  check('присланная запись и копия: отказ хранения — не «файл повреждён»', (A.match(/e && e\.store \? ui\.own\.err_store/g) || []).length === 2 && A.indexOf('x.store = true') > 0); }
 check('просьба о записи — без обещания: решает сообщество', /проголосует/.test(data.ui.lib.request_text) && /Если большинство за/.test(data.ui.lib.request_text));
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 
@@ -330,7 +332,7 @@ check('check.js: описание не строка — ошибка', checkData
   check('отметок не больше 60', S8.indexOf('keep(K.mark, all.slice(-60))') > 0);
   check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
   check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
-  check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn") > 0 && /function screenVerify\(p, from, to, back, skipped, last\)/.test(S8));
+  check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong pl-link--ver'") > 0 && /function screenVerify\(p, from, to, back, skipped, last\)/.test(S8));
   check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("setVer(p, i, 'no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true })") > 0);
   check('файл для сообщества: только исправления и сверка, без прогресса', /function fixFile\(\)/.test(S8) && S8.slice(S8.indexOf('function fixFile()'), S8.indexOf('var BACKUP_KEYS')).indexOf('progOf') < 0 && S8.indexOf("kind: 'fixes'") > 0);
   check('подсказка про отметки — один раз, и строка в «Помощи»', S8.indexOf('saveSettings({ markHint: 1 })') > 0 && S8.indexOf("if (ui.mark && ui.mark.hint) c3.appendChild") > 0);

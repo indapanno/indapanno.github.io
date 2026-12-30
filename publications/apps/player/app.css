@@ -885,8 +885,6 @@
 .app-player .pl-full-part { display: flow-root; flex: none; }
 .app-player .pl-body--full { overflow-anchor: none; }
 .app-player .pl-loading--err { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 22px; text-align: center; }
-.app-player .pl-full-how { margin: 0; font-size: 15px; }
-.app-player .pl-full-how:last-of-type { margin-bottom: 8px; }
 .app-player .pl-full-it { margin: 0 -10px; padding: 10px; border: 1px solid transparent; border-radius: 14px; cursor: pointer; }
 .app-player .pl-full-it:last-child { border-bottom: 1px solid transparent; }
 .app-player .pl-full-ic { flex: none; width: 28px; height: 28px; margin-top: 2px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--pl-faint); }
@@ -1038,3 +1036,14 @@
 .app-player .pl-card--set > .pl-details:last-child:not([open]) { margin-bottom: -12px; }
 .app-player .pl-imp { display: flex; flex-direction: column; }
 .app-player .pl-imp .pl-note { margin-top: -8px; }
+
+/* --- 1.23: пояснение «Весь текст» со значками, «сейчас» в строке названия, значок «Сверить», тайский на сверке крупнее --- */
+.app-player .pl-full-how { margin: -4px 0 -6px; font-size: 15px; line-height: 1.45; color: var(--pl-tx2); }
+.app-player .pl-full-how-r { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 4px; }
+.app-player .pl-full-how-i { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.app-player .pl-full-how-i svg { flex: none; color: var(--pl-ink); }
+.app-player .pl-lib-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.app-player .pl-lib-head .pl-lib-th { min-width: 0; overflow-wrap: anywhere; }
+.app-player .pl-lib-head .pl-lib-cur { font-size: 13px; font-weight: 600; }
+.app-player .pl-link--ver { display: inline-flex; align-items: center; gap: 6px; }
+.app-player .pl-ver-th { font-size: 28px; }

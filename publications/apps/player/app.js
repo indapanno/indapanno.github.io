@@ -369,6 +369,7 @@
       file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M12 11v6', 'M9 14l3 3 3-3'],
       eye: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'],
       sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8'],
+      verify: ['M4 6h16', 'M4 12h8', 'M4 18h6', 'M13.5 16l3 3 5-6'],
       pin: ['M9 3h6', 'M10 3v6l-3 4v2h10v-2l-3-4V3', 'M12 15v6'],
       chev: ['M9 6l6 6-6 6'], link: ['M9 7H7a5 5 0 0 0 0 10h2', 'M15 7h2a5 5 0 0 1 0 10h-2', 'M8 12h8'], link_open: ['M7.5 7H6.5a5 5 0 0 0 0 10h1', 'M16.5 7h1a5 5 0 0 1 0 10h-1'], check: ['M5 12.5l4.5 4.5L19 7.5'], info: ['M12 11v5', 'M12 7.5v.01'], again: ['M4 12a8 8 0 0 1 13.7-5.6L20 8.7', 'M20 4v4.7h-4.7', 'M20 12a8 8 0 0 1-13.7 5.6L4 15.3', 'M4 20v-4.7h4.7'], list: ['M8 6h12', 'M8 12h12', 'M8 18h12', 'M4 6h.01', 'M4 12h.01', 'M4 18h.01']
     }[name] || [];
@@ -1384,7 +1385,7 @@
           body.appendChild(lis);
           var f = phrase(p, i);
           if (f.tl) body.appendChild(h('div', 'pl-sheet-tl', f.tl));
-          if (f.th) body.appendChild(thaiNode(f.th, 'pl-sheet-th'));
+          if (f.th) body.appendChild(thaiNode(f.th, 'pl-sheet-th pl-ver-th'));
           if (f.tr) body.appendChild(thaiNode(f.tr, 'pl-sheet-tr'));
           body.appendChild(h('p', 'pl-note0', ui.verify.q));
           var row = h('div', 'pl-ver-row');
@@ -1614,7 +1615,11 @@
           top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.full.title));
           app.appendChild(top);
           var body = h('div', 'pl-body pl-body--full');
-          (anyText(p) ? ui.full.how : [ui.full.how_bare].concat(ui.full.how.slice(1))).forEach(function (t, k) { body.appendChild(richText('p', 'pl-note pl-full-how' + (k ? ' pl-full-how--2' : ''), t)); });
+          // Пояснение: значки — те же, что у предложения и у стрелки в списке
+          var how = h('div', 'pl-full-how'), hr = h('div', 'pl-full-how-r');
+          how.appendChild(h('div', '', anyText(p) ? ui.full.how[0] : ui.full.how_bare));
+          [['again', ui.full.how[1]], ['link', ui.full.how[2]]].forEach(function (x) { var s = h('span', 'pl-full-how-i'); s.appendChild(icon(x[0], 16)); s.appendChild(document.createTextNode(x[1])); hr.appendChild(s); });
+          how.appendChild(hr); body.appendChild(how);
           var secs = sectionsOf(p, L), list = h('div', 'pl-full'), units = unitsOf(p, L), prog = progOf(p);
           var bar = h('div', 'pl-rep-bar'); bar.setAttribute('role', 'status');
           function paintRep() {
@@ -1769,7 +1774,8 @@
           var prog = progOf(p);
           var pl = plan(list, prog, today());
           var target = pl.cycle || pl.next;
-          var vb = isOwn(p) ? null : button('pl-link pl-link--strong', ui.verify.btn, function () { screenVerify(p, from, to, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx }); }); });
+          var vb = isOwn(p) ? null : button('pl-link pl-link--strong pl-link--ver', null, function () { screenVerify(p, from, to, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx }); }); });
+          if (vb) { vb.appendChild(icon('verify', 18)); vb.appendChild(document.createTextNode(ui.verify.btn)); }
           app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (secs) screenSections(p); else screenToday(); }), vb));
           var body = h('div', 'pl-body pl-body--map');
           var head = h('div', 'pl-map-head');
@@ -2771,11 +2777,12 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             var t = h('div', 'pl-grow');
             var tn = titleNode(p, 'pl-lib-th');
             if (p.pinned) { var pi = icon('pin', 17), pw = h('span', 'pl-lib-pin'); pi.setAttribute('stroke-width', '1.8'); pw.setAttribute('role', 'img'); pw.setAttribute('aria-label', ui.lib.pinned); pw.appendChild(pi); tn.appendChild(pw); }
-            t.appendChild(tn);
+            var tr = h('div', 'pl-lib-head'); tr.appendChild(tn);
+            if (p.id === cur.id) tr.appendChild(h('span', 'pl-lib-cur', ui.lib.current));
+            t.appendChild(tr);
             t.appendChild(h('div', 'pl-lib-s', learnedLine(nd, nPhr(p))));
             var bar = h('div', 'pl-lib-bar'); var f = h('div', 'pl-lib-fill'); f.style.width = (100 * nd / Math.max(1, nPhr(p))).toFixed(1) + '%'; bar.appendChild(f); t.appendChild(bar);
             b.appendChild(t);
-            if (p.id === cur.id) b.appendChild(h('span', 'pl-lib-cur', ui.lib.current));
             return b;
           }
           libOrder().forEach(function (p) { body.appendChild(item(p)); });
@@ -3027,7 +3034,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       }
       function storeOwn(r) {
         return Promise.all(r.blobs.map(function (b, i) { var key = r.p.id + '/k' + i + '-' + Date.now().toString(36); r.p.phrases[i].audio = 'file:' + key; return ctx.files.set(key, b); }))
-          .then(function () { if (!saveOwnList(ownList().concat([r.p]))) throw new Error('storage'); ctx.files.persist(); return r.p; });
+          .then(function () { if (!saveOwnList(ownList().concat([r.p]))) throw new Error('storage'); ctx.files.persist(); return r.p; })
+          .catch(function () { var x = new Error('store'); x.store = true; throw x; });
       }
       function importOwn(file, m) {
         if (file.size > 60 * 1024 * 1024) { say(m, ui.own.err_file, true); return; }
@@ -3035,7 +3043,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           var r = ownFromJson(JSON.parse(t));
           if (!r) { say(m, ui.own.err_file, true); return; }
           return storeOwn(r).then(function (p) { keep(K.cur, p.id); ctx.track('own-import'); screenToday(); });
-        }).catch(function () { say(m, ui.own.err_file, true); });
+        }).catch(function (e) { say(m, e && e.store ? ui.own.err_store : ui.own.err_file, true); });
       }
 
       // --- Настройки и данные ---
@@ -3266,7 +3274,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           pcmCache = {};
           ctx.track('backup-import');
           screenToday();
-        }).catch(function () { say(m, ui.set.err_file, true); });
+        }).catch(function (e) { say(m, e && e.store ? ui.own.err_store : ui.set.err_file, true); });
       }
 
       var dead = false;
