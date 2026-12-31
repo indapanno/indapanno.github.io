@@ -117,7 +117,9 @@ const l = ljs || '';
 check('app-launcher.js: реестр window.PubApps.register', /window\.PubApps\s*=/.test(l) && /register\s*:/.test(l));
 check('app-launcher.js: тема сайта для стилей приложения (data-app-theme)', l.includes('data-app-theme'));
 check('app-launcher.js: окно — <dialog> через showModal, вставляется в body', /createElement|el\(\s*'dialog'/.test(l) && l.includes("'dialog'") && l.includes('showModal') && l.includes('document.body.appendChild'));
-check('app-launcher.js: «Назад» телефона — шаг внутри приложения, если оно умеет', l.includes("typeof inst.back === 'function'") && l.includes('history.go(-steps)') && l.includes('e.isTrusted'));
+check('app-launcher.js: одна запись истории — один экран приложения (ctx.depth, go), «Вперёд» возвращает в закрытое окно', l.includes("typeof inst.go === 'function'") && l.includes('ctx.depth = function') && l.includes('function reopen(') && l.includes('travel(-steps)'));
+check('app-launcher.js: запись в истории — раньше, чем окно (снимок Safari)', l.indexOf('    sync();\n    showDialog(current, back);') > 0);
+check('app-launcher.js: кнопка запуска не прячется под открытым окном — не мигает при возврате', !/var on = [^;]*!current/.test(l));
 check('app-launcher.js: «Назад» закрывает окно (pushState и popstate)', l.includes('pushState') && l.includes('popstate'));
 check('app-launcher.js: хранилище с приставкой terms-app: и try/catch', l.includes("'terms-app:'") && /try\s*\{[\s\S]*localStorage[\s\S]*\}\s*catch/.test(l));
 check('app-launcher.js: контекст приложения (lang, data, storage, close, track, reportError, reducedMotion, rereadArticle)',

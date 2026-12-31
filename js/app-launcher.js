@@ -326,12 +326,12 @@
   }
 
   function fabUpdate() {
-    if (!fab) return;
+    if (!fab || current) return; // окно закрывает кнопку целиком: не прячем её, чтобы при возврате она не мигала
     var vh = window.innerHeight || document.documentElement.clientHeight;
     var top = (fab.sec || fab.card).getBoundingClientRect().top, bottom = fab.card.getBoundingClientRect().bottom;
     var cardSeen = top < vh && bottom > 0;
     var past = (window.pageYOffset || document.documentElement.scrollTop) > vh * 0.9;
-    var on = past && !cardSeen && !current && !fabDismissed();
+    var on = past && !cardSeen && !fabDismissed();
     if (on !== fab.on) {
       fab.on = on;
       fab.box.classList.toggle('app-fab--on', on);
@@ -429,7 +429,7 @@
   }
 
   // --- Окно приложения ---
-  var current = null; // { dlg, root, card, instance, name, pushed, after }
+  var current = null; // { dlg, root, card, instance, name, depth, after }
 
   // Клавиатура или касание/мышь: после закрытия фокус на кнопку карточки — только работающим с клавиатуры
   // (на iPhone иначе вокруг кнопки «Запустить» / «Продолжить» остаётся рамка)
@@ -493,6 +493,7 @@
   function close(after) {
     if (!current) return;
     if (typeof after === 'function') current.after = after;
+    if (current.instance && typeof current.instance.keep === 'function') { try { current.instance.keep(); } catch (e) { /* ничего */ } }
     if (current.dlg.open) current.dlg.close();
     else finish();
   }
@@ -502,7 +503,10 @@
     if (!c) return;
     current = null;
     window.removeEventListener('error', onWindowError);
-    if (c.instance && typeof c.instance.unmount === 'function') {
+    // Приложение, которое помнит экраны, не выключаем до конца: «Вперёд» вернёт в него
+    if (c.instance && typeof c.instance.go === 'function' && typeof c.instance.hide === 'function' && !c.failed) {
+      try { c.instance.hide(); parked = c; } catch (e) { /* ничего */ }
+    } else if (c.instance && typeof c.instance.unmount === 'function') {
       try { c.instance.unmount(); } catch (e) { /* ничего */ }
     }
     lockPage(false);
@@ -516,44 +520,101 @@
       else if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) {
         try { document.activeElement.blur(); } catch (e) { /* ничего */ }
       }
-      if (c.after) { try { c.after(); } catch (e) { /* ничего */ } }
+      if (c.after) { var af = c.after; c.after = null; try { af(); } catch (e) { /* ничего */ } }
     };
-    // Своя запись в истории: убрать её («Назад» уже не нужен), действие — после возврата
-    if (c.pushed) {
-      var steps = c.pushed;
-      c.pushed = 0;
+    // Закрыли кнопкой, а не «Назад»: вернуть историю к статье, действие — после возврата
+    if (pos > base) {
+      var steps = pos - base;
       var ran = false;
       var once = function () { if (ran) return; ran = true; window.removeEventListener('popstate', once); done(); };
       window.addEventListener('popstate', once);
       setTimeout(once, 400);
-      history.go(-steps);
+      travel(-steps);
     } else done();
   }
 
-  // Записи истории для «Назад» телефона: одна при запуске и ещё по одной на касание, но не больше STEPS.
-  // Запас нужен потому, что Chrome на Андроиде пропускает записи, добавленные без касания человека
-  var STEPS = 8;
-  function pushStep() {
-    if (!current) return;
-    try { history.pushState({ pubApp: current.name, n: current.pushed + 1 }, ''); current.pushed++; } catch (e) { /* ничего */ }
+  // --- История браузера: «Назад» и «Вперёд», свайпы от краёв экрана ---
+  // Одна запись истории — один экран приложения. Приложение сообщает глубину (ctx.depth(n): 1 — первый экран) и умеет
+  // показать экран по номеру (go(n) → true). Без go у приложения одна запись: «Назад» закрывает окно.
+  // Свайп в Safari показывает снимок экрана, сделанный, когда с него ушли, — после свайпа должен стоять он же.
+  var pos = 0;        // на какой записи истории мы стоим: 0 — статья, 1, 2… — экраны приложения
+  var base = 0;       // запись статьи: 0, а после обновления страницы на экране приложения — его номер
+  var busy = 0;       // ждём свой переход history.go: это не действие человека
+  var parked = null;  // закрытое окно, в которое можно вернуться «Вперёд»
+  function stateN(st) { return st && st.pubApp && st.n ? st.n : 0; }
+  try { pos = base = stateN(history.state); } catch (e) { /* ничего */ }
+  var goal = 0, tries = 0;
+  function travel(d) {
+    if (!d) return;
+    clearTimeout(busy);
+    goal = pos + d;
+    busy = setTimeout(function () { // переход не случился — сверяемся с браузером
+      busy = 0;
+      pos = stateN(history.state);
+      if (++tries < 3) sync(); else { tries = 0; if (current) base = pos - current.depth; }
+    }, 700);
+    history.go(d);
+  }
+  // Подвинуть историю туда, где стоит приложение
+  function sync() {
+    if (!current || busy) return;
+    var c = current, want = base + c.depth;
+    if (c.fresh && pos >= base + c.fresh) { travel(base + c.fresh - 1 - pos); return; }
+    if (pos > want) { travel(want - pos); return; }
+    c.fresh = 0;
+    while (pos < want) {
+      try { history.pushState({ pubApp: c.name, n: pos + 1 }, ''); pos++; } catch (e) { return; }
+      // Свои записи — без восстановления прокрутки: переход на них не двигает страницу
+      try { if (pos === base + 1 && 'scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ничего */ }
+    }
+  }
+  function dropParked() {
+    var c = parked;
+    parked = null;
+    if (c && c.instance && typeof c.instance.unmount === 'function') { try { c.instance.unmount(); } catch (e) { /* ничего */ } }
+  }
+  // «Вперёд» на приложение, которое закрыли: открываем снова на том же экране
+  function reopen(n, name) {
+    var c = parked;
+    if (c && c.name === name) {
+      parked = null;
+      current = c;
+      document.body.appendChild(c.dlg);
+      showDialog(c, true);
+      c.depth = n - base; c.fresh = 0;
+      try { if (!c.instance.go(c.depth)) { c.depth = 1; c.instance.go(1); sync(); } } catch (err) { showError(err); }
+      return;
+    }
+    var card = document.querySelector('.app-card[data-app="' + name + '"]');
+    if (!card || card.getAttribute('data-app-ready') !== '1') return;
+    base = n - 1;
+    open(card, '', true);
   }
 
   window.addEventListener('popstate', function (e) {
     // Переход по прямой ссылке #app-… (уведомление при открытой странице) — это не «Назад»: его разберёт hashchange
     if (LINK_RE.test(window.location.hash || '')) return;
-    if (current && current.pushed) {
-      var n = e.state && e.state.pubApp && e.state.n ? e.state.n : 0;
-      if (n > current.pushed) { current.pushed = n; return; } // «Вперёд» внутри окна приложения
-      current.pushed = Math.min(n, current.pushed - 1);
-      // Приложение умеет шаг назад (back() → true) — остаёмся в окне; иначе «Назад» закрывает окно
-      var inst = current.instance, stay = false;
-      if (inst && typeof inst.back === 'function') { try { stay = inst.back() === true; } catch (err) { showError(err); } }
-      if (!stay) { close(); return; }
-      if (current && !current.pushed) pushStep();
+    var was = pos, n = stateN(e.state);
+    pos = n;
+    if (busy) { clearTimeout(busy); busy = 0; tries = 0; if (!current && n > 0 && n < base) { travel(-n); return; } if (!current && !n) base = 0; sync(); return; }
+    if (current) {
+      var c = current, inst = c.instance, had = c.depth, ok = false;
+      if (n <= base) {
+        if (inst && typeof inst.hold === 'function' && inst.hold()) travel(was - n); else close();
+        return;
+      }
+      if (inst && typeof inst.go === 'function') {
+        c.depth = n - base;
+        try { ok = inst.go(n - base) === true; } catch (err) { showError(err); return; }
+        if (ok) return;
+        c.depth = had;
+      } else if (n - base === c.depth) return;
+      travel(was - n); // экран не отпустил (несохранённая правка) или показать уже нечего
       return;
     }
-    // «Вперёд» на запись уже закрытого приложения (свайп от края экрана): сразу назад, страница остаётся на месте
-    if (!current && e.state && e.state.pubApp) history.back();
+    if (!n) { base = 0; return; }
+    if (n > was) reopen(n, e.state.pubApp);
+    else travel(-n); // «Назад» со статьи на старые записи приложения (страницу обновляли): сразу к началу
   });
 
   // Окно приложения закрылось, а событие close не пришло (так бывает в Safari при сворачивании и
@@ -593,9 +654,20 @@
     new MutationObserver(syncAppTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  function open(card, route) {
+  function showDialog(c, still) {
+    c.dlg.classList.toggle('app-dialog--still', !!still); // «Вперёд»: снимок экрана уже показан, появляться нечему
+    window.addEventListener('error', onWindowError);
+    syncAppTheme();
+    lockPage(true);
+    try { c.dlg.showModal(); } catch (e) { c.dlg.setAttribute('open', ''); }
+    if (document.activeElement !== c.dlg) { try { c.dlg.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
+  }
+
+  function open(card, route, back) {
     if (current) reconcile();
     if (current) return;
+    dropParked();
+    if (!back) base = busy ? goal : pos;
     var ctx0 = baseCtx(card);
     ctx0.route = route || '';
     var name = ctx0.name;
@@ -615,21 +687,13 @@
     dlg.addEventListener('gesturestart', noGesture, { passive: false });
     dlg.addEventListener('gesturechange', noGesture, { passive: false });
 
-    current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, pushed: 0, after: null, failed: false };
+    current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, depth: 1, fresh: 0, after: null, failed: false };
     fabToastClose();
     fabUpdate();
     dlg.addEventListener('close', finish);
-    window.addEventListener('error', onWindowError);
-
-    lockPage(true);
-    try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
-    if (document.activeElement !== dlg) { try { dlg.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
-    pushStep();
-    dlg.addEventListener('click', function (e) {
-      if (e.isTrusted && current && current.pushed && current.pushed < STEPS && current.instance && typeof current.instance.back === 'function') pushStep();
-    }, true);
-    // Своя запись — без восстановления прокрутки: переход на неё («Вперёд», свайп от края в Safari) не двигает страницу
-    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ничего */ }
+    // Сначала запись в истории, потом окно: Safari снимает экран, с которого уходим, — на снимок должна попасть статья
+    sync();
+    showDialog(current, back);
 
     track(name, 'launch');
 
@@ -637,7 +701,15 @@
     if (!def) { showError(new Error('приложение «' + name + '» не загрузилось')); return; }
     if (!ctx0.data) { showError(new Error('нет данных приложения «' + name + '»')); return; }
     var ctx = ctx0;
+    var self = current;
     ctx.close = function () { close(); };
+    // fresh — экран новый: его запись в истории должна появиться раньше, чем он нарисуется
+    ctx.depth = function (n, fresh) {
+      self.depth = n;
+      self.fresh = fresh ? n : self.fresh > n ? 0 : self.fresh;
+      if (current !== self) return;
+      if (fresh && !busy && pos === base + n - 1) sync(); else Promise.resolve().then(sync);
+    };
     ctx.track = function (event) { track(name, event); };
     ctx.reportError = function (err) { showError(err); };
     ctx.rereadArticle = function () {

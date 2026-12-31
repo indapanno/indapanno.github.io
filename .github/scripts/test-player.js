@@ -255,7 +255,13 @@ check('закреплена только «Патимоккха»; старто�
 { const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
   check('строка о сверке — только после первого ответа и только у встроенных', A.indexOf('var verOn = builtIn().some(function (p) { return verSum(p).k > 0; });') > 0 && A.indexOf('if (verOn && !isOwn(p)) t.appendChild(verLine(p));') > 0); }
 { const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
-  check('назад — откуда пришли; «Учу сейчас» меняется с занятием, а не с открытием записи', A.indexOf('function wayBack() { if (fromLib) screenLibrary(true); else screenToday(); }') > 0 && A.indexOf('back: stepBack,') > 0 && A.indexOf('if (!auto) keep(K.cur, p.id);') > 0 && A.indexOf('function () { keep(K.cur, p.id); screenPrayer(p); }') < 0); }
+  check('назад — откуда пришли; «Учу сейчас» меняется с занятием, а не с открытием записи', A.indexOf("function wayBack() { if (inPath('lib') >= 0) screenLibrary(); else screenToday(); }") > 0 && A.indexOf('        go: go,') > 0 && A.indexOf('if (!auto) keep(K.cur, p.id);') > 0 && A.indexOf('function () { keep(K.cur, p.id); screenPrayer(p); }') < 0); }
+{ const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
+  const names = (A.match(/function (screen[A-Z][A-Za-z]*)\(/g) || []).map(function (x) { return x.slice(9, -1); });
+  const bare = names.filter(function (n) { const i = A.indexOf('function ' + n + '('); return !/\bstep\('/.test(A.slice(i, i + 1400)); });
+  check('1.27: каждый экран назвал себя шагом (step) — «Назад» и «Вперёд» его помнят: ' + bare.join(', '), names.length > 15 && !bare.length);
+  check('1.27: каждый лист — шаг истории (openSheet), кроме двух окон несохранённой своей записи', (A.match(/app\.appendChild\(wrap\);/g) || []).length === 5 && (A.match(/openSheet\(wrap, /g) || []).length === 7);
+  check('1.27: несохранённое не теряем при свайпе', (A.match(/ hold = function \(\)/g) || []).length === 2); }
 check('просьба о записи — без обещания: решает сообщество', /проголосует/.test(data.ui.lib.request_text) && /Если большинство за/.test(data.ui.lib.request_text));
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 
@@ -337,7 +343,7 @@ check('check.js: описание не строка — ошибка', checkData
   check('блок отметок — на экране «пройдено» и «не до конца»', (S8.match(/var mb = marksBlock\(p,/g) || []).length === 2);
   check('разбор отметки: 4 ответа, «традиция» не правит текст', /function screenTriage\(list, idx, back\)/.test(S8) && S8.indexOf('prev.tradition = true') > 0 && (S8.match(/ opt\([0-3], /g) || []).length === 4);
   check('сверка записи: кнопка на карте только у встроенных записей', S8.indexOf("var vb = isOwn(p) ? null : button('pl-link pl-link--strong pl-link--ver'") > 0 && /function screenVerify\(p, from, to, back, skipped, last\)/.test(S8));
-  check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("setVer(p, i, 'no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true })") > 0);
+  check('«Не так» в сверке открывает исправление с включённым флагом', S8.indexOf("setVer(p, i, 'no'); steps[at].fn = self(i); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true })") > 0);
   check('файл для сообщества: только исправления и сверка, без прогресса', /function fixFile\(\)/.test(S8) && S8.slice(S8.indexOf('function fixFile()'), S8.indexOf('var BACKUP_KEYS')).indexOf('progOf') < 0 && S8.indexOf("kind: 'fixes'") > 0);
   check('подсказка про отметки — один раз после занятия, в «Помощи» её нет', S8.indexOf('saveSettings({ markHint: 1 })') > 0 && S8.indexOf('c3.appendChild(h(\'p\', \'pl-note0\', ui.mark.hint))') < 0);
   check('CSS 1.0: отметка волной, всплывашка, ответы слева', /\.pl-nb\.pl-mark::after \{[^}]*var\(--pl-err\)/.test(C8) && /\.pl-stage--turn \.pl-nb\.pl-mark::after \{ background: var\(--pl-dim\)/.test(C8) && C8.indexOf('.app-player .pl-toast {') > 0 && /\.pl-opt-row \{[^}]*text-align: left/.test(C8));

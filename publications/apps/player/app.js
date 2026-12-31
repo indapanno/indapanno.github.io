@@ -526,19 +526,19 @@
       function textWait(ps, open) {
         var need = ps.filter(function (p) { return !hasText(p); });
         if (!need.length) return false;
-        var live = true;
+        var on = true;
         show(function () {
           app.appendChild(topBar(icoButton('back', ui.aria.back, wayBack)));
           var box = h('div', 'pl-loading pl-loading--start', '…'); box.setAttribute('role', 'status');
           app.appendChild(box);
-          Promise.all(need.map(loadText)).then(function () { if (live) open(); }, function () {
-            if (!live) return;
+          Promise.all(need.map(loadText)).then(function () { if (on) open(); }, function () {
+            if (!on) return;
             clear(box); box.classList.add('pl-loading--err');
             box.appendChild(h('p', 'pl-lead', ui.load.err));
             box.appendChild(button('pl-btn pl-btn--pri', ui.load.retry, open));
           });
-          return { cleanup: function () { live = false; } };
-        });
+          return { cleanup: function () { on = false; } };
+        }, true);
         return true;
       }
       // Порядок показа: закреплённые, затем новые сверху (в данных новые — в конце). Стартовая запись новичка — по-прежнему первая в данных
@@ -754,27 +754,101 @@
         return function () { ts.forEach(clearTimeout); window.removeEventListener('resize', again); window.removeEventListener('orientationchange', again); };
       }
       var screenCleanup = null, screenNo = 0;
-      // Назад — туда, откуда пришли: запись открыли со «Все записи» — вернёмся в список, на то же место; с «Сегодня» — на «Сегодня»
-      var fromLib = false, libTop = 0;
-      function wayBack() { if (fromLib) screenLibrary(true); else screenToday(); }
-      // «Назад» телефона — то же, что касание стрелки или крестика вверху. false — мы на «Сегодня», окно плеера можно закрывать
-      var lessonPause = null;
-      function stepBack() {
-        var ms = app.querySelectorAll('.pl-modal'), ts = app.querySelectorAll('.pl-top'), b;
-        if (ms.length) { b = ms[ms.length - 1].querySelector('.pl-scrim'); if (b) { b.click(); return true; } }
-        if (ts.length) { b = ts[ts.length - 1].querySelector('button'); if (!b || b.getAttribute('data-root')) return false; b.click(); return true; }
-        if (lessonPause) { lessonPause(); return true; }
-        return false;
+      // --- Шаги: один экран (и один открытый лист) — один шаг истории браузера ---
+      // Стрелка, «Назад» телефона и свайп возвращают на прежний шаг: тот же экран на том же месте; «Вперёд» — обратно.
+      // Экран перед show() называет себя: step(ключ, как показать снова). Ключ прежний — экран обновился; ключ есть
+      // раньше в цепочке — вернулись на него; нового ключа нет — новый шаг. Всё занятие (выбор времени, цикл, итог) — один шаг
+      var steps = [], at = -1, pend = null, upward = false, replay = false, shown = null, hold = null;
+      function step(key, fn, o) { pend = { key: key, fn: fn, ok: o && o.ok, focus: o && o.focus }; }
+      function baseOf(k) { while (k > 0 && steps[k].sheet) k--; return k; }
+      function inPath(key) { for (var k = at; k >= 0; k--) if (!steps[k].sheet && steps[k].key === key) return k; return -1; }
+      function tell(fresh) { if (ctx.depth) ctx.depth(at + 1, !!fresh); }
+      function live(p) { return prayerById(p.id) || p; }
+      function alive(p) { return function () { return !!prayerById(p.id); }; }
+      function bodyEl() { var a = app.querySelectorAll('.pl-body'); return a[a.length - 1] || null; }
+      function keepTop() { var b = shown && bodyEl(); if (!b) return; steps[at].top = b.scrollTop; if (shown.measure) shown.hs = shown.measure(); }
+      function wayBack() { if (inPath('lib') >= 0) screenLibrary(); else screenToday(); }
+      // Лист поверх экрана — тоже шаг: «Назад» закрывает только его
+      function openSheet(wrap, key, reopen) {
+        if (replay) steps[at].wrap = wrap;
+        else {
+          keepTop();
+          var nx = steps[at + 1], same = nx && nx.sheet && nx.key === key;
+          if (!same) { steps.length = at + 1; steps.push({ sheet: true }); }
+          at++;
+          steps[at].key = key; steps[at].reopen = reopen; steps[at].wrap = wrap;
+          tell(!same);
+        }
+        app.appendChild(wrap);
       }
-      function show(build) {
+      function closeSheet(wrap) {
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        steps.forEach(function (x) { if (x.wrap === wrap) x.wrap = null; });
+        // Кнопка листа сразу открыла другой экран — лист остаётся шагом, «Назад» вернёт к нему; просто закрыли — шаг убираем
+        Promise.resolve().then(function () { var was = at; while (at > 0 && steps[at].sheet && !steps[at].wrap) at--; if (at !== was) tell(); });
+      }
+      // Показать шаг n (1 — первый). false — нельзя: правка не сохранена или показывать уже нечего
+      function go(n) {
+        var i = n - 1, k, after = null;
+        if (!steps[i]) return false;
+        var b = baseOf(i), S = steps[b];
+        if (S.ok && !S.ok()) return false;
+        if (hold && shown && S !== shown) { after = hold(); if (after === true) return false; }
+        keepTop();
+        replay = true;
+        try {
+          at = b;
+          if (shown !== S) { S.ret = true; S.fn(); }
+          else {
+            stopAudio();
+            for (k = i + 1; k < steps.length; k++) if (steps[k].wrap) { if (steps[k].wrap.parentNode) steps[k].wrap.parentNode.removeChild(steps[k].wrap); steps[k].wrap = null; }
+          }
+          if (i > b && shown === S && S.calm) S.calm();
+          for (k = b + 1; k <= i && shown === S; k++) { at = k; if (!steps[k].wrap) steps[k].reopen(); }
+          at = i;
+          var y = bodyEl();
+          if (y && shown === S && steps[i].top !== undefined) y.scrollTop = steps[i].top;
+        } finally { replay = false; }
+        if (typeof after === 'function') after();
+        return true;
+      }
+      function show(build, loading) {
+        var q = pend, up = upward, S, j;
+        // Экран встал на место другого. Экраны впереди остаются, а лист прежнего экрана без него не показать
+        function swap(k) { at = k; steps[k] = S; if (steps[k + 1] && steps[k + 1].sheet) steps.length = k + 1; tell(); }
+        pend = null; upward = false;
+        if (!replay) keepTop(); // go() уже запомнил
+        if (q) {
+          j = replay ? at : inPath(q.key);
+          if (j >= 0) {
+            if (j < baseOf(at) || q.focus) steps[j].ret = true;
+            at = j; S = steps[j]; S.key = q.key; S.fn = q.fn; S.ok = q.ok;
+            if (!replay) tell();
+          } else {
+            S = { key: q.key, fn: q.fn, ok: q.ok };
+            if (at < 0 || q.key === 'today') { at = Math.max(at, 0); swap(0); }
+            else if (up || steps[baseOf(at)].gone) swap(baseOf(at));
+            else { steps.length = at + 1; steps.push(S); at++; tell(true); } // запись в истории — раньше, чем сменится экран: на снимке Safari останется прежний
+          }
+        } else S = steps[at];
+        steps.forEach(function (x) { x.wrap = null; });
         screenNo++;
-        lessonPause = null;
+        hold = null; shown = null;
         if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } screenCleanup = null; }
         stopAudio(); mediaSession('', '', 0, null); // ушли с экрана — ни звука, ни кнопок на экране блокировки
         while (app.firstChild) app.removeChild(app.firstChild);
-        var r = build();
+        S.measure = S.calm = null;
+        var no = screenNo, r = build(S);
+        if (no !== screenNo) return; // экран по ходу дела открыл другой
         if (r && typeof r.cleanup === 'function') screenCleanup = r.cleanup;
         app.scrollTop = 0;
+        if (loading) return; // текст ещё грузится: место вернём, когда экран построится
+        shown = S;
+        var body = bodyEl();
+        if (body && S.ret && S.top !== undefined && !S.measure) body.scrollTop = S.top;
+        S.ret = false;
+        var row = q && q.focus && body && body.querySelector('[data-n="' + q.focus + '"]');
+        if (row) { var a = row.getBoundingClientRect(), z = body.getBoundingClientRect(); if (a.bottom < z.top + 8 || a.top > z.bottom - 8) row.scrollIntoView({ block: 'center' }); }
       }
       function foot() {
         var f = h('div', 'pl-foot');
@@ -791,6 +865,9 @@
         t.appendChild(left || h('div', 'pl-sp'));
         t.appendChild(h('div', 'pl-grow'));
         t.appendChild(right || h('div', 'pl-sp'));
+        // Стрелка и крестик ведут назад: если того экрана в цепочке нет, он встаёт на место этого
+        t.addEventListener('click', function (e) { if (left && left.contains(e.target)) upward = true; }, true);
+        t.addEventListener('click', function () { upward = false; });
         return t;
       }
       // Тексты шага: тайский, транскрипция и (если tl) перевод; без текста — крупный номер предложения
@@ -828,7 +905,7 @@
       // Порядок: проверка после сна → незаконченное занятие или доучить и новое → сегодняшняя проверка → занятие из другой записи.
       // Пока занятие не закончено, новое не предлагаем: оно стёрло бы начатое. Всё, что ждёт, видно на экране (docs/apps/player.md)
       function screenToday() {
-        fromLib = false;
+        step('today', screenToday);
         show(function () {
           var p = current(), prog = progOf(p), pl = plan(unitsOf(p, L), prog, today()), cy = cleanCycle(ctx.storage.get(K.cyc));
           var cx = icoButton('close', ui.aria.close, function () { ctx.close(); }); cx.setAttribute('data-root', '1');
@@ -883,6 +960,7 @@
 
       // --- 4. Старт цикла ---
       function screenStart(p, u, back) {
+        step('flow', function () { screenStart(live(p), u, back); }, { ok: alive(p) });
         if (textWait([p], function () { screenStart(p, u, back); })) return;
         show(function () {
           var len = settings().len;
@@ -948,10 +1026,11 @@
 
       // --- 7–11. Цикл ---
       function screenCycle(p, u, cy, fresh, auto) {
+        function begun() { var c = cleanCycle(ctx.storage.get(K.cyc)); return c && c.pid === p.id && c.uid === u.id && prayerById(p.id) ? c : null; }
+        step('flow', function () { screenCycle(live(p), u, begun() || cy, false, true); }, { ok: function () { return !!begun(); } });
         if (textWait([p], function () { screenCycle(p, u, cy, fresh, auto); })) return;
         // «Учу сейчас» — запись, по которой идёт занятие: открыть её посмотреть или сверить — ещё не выбор
         if (!auto) keep(K.cur, p.id); // занятие, открытое само при запуске, выбор не меняет
-        fromLib = false;
         var gone = false, finished = false;
         var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, bellEnd = 0, peekTimer = 0, peeking = false, listening = false;
         var dots, stage, barFill, overlay = null, wavePath = null, dot = null, textBox = null, phaseVoice = true;
@@ -1267,8 +1346,8 @@
           overlay = null;
         }
 
-        show(function () {
-          lessonPause = function () { if (!finished) pause(); };
+        show(function (S) {
+          S.calm = function () { if (snd && !paused && !finished) pause(); }; // лист поверх занятия — занятие на паузе
           var wrap = h('div', 'pl-cycle');
           dots = h('div', 'pl-dots');
           for (var i = 0; i < 4; i++) dots.appendChild(h('span', 'pl-dot'));
@@ -1347,6 +1426,7 @@
 
       // --- Цикл пройден ---
       function screenDone(p, u) {
+        step('flow', function () { screenDone(live(p), u); }, { ok: alive(p) });
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
           var body = h('div', 'pl-body pl-body--center');
@@ -1367,7 +1447,7 @@
           ex.appendChild(exr);
           body.appendChild(ex);
           body.appendChild(button('pl-btn pl-btn--pri', ui.cycle.done_btn, screenToday));
-          body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
+          body.appendChild(button('pl-link', ui.today.map_btn, function () { steps[at].gone = true; screenPrayer(p); }));
           if (!mb && !settings().markHint) { body.appendChild(h('p', 'pl-note0 pl-hint', ui.mark.hint)); saveSettings({ markHint: 1 }); }
           app.appendChild(body);
           app.appendChild(foot());
@@ -1381,6 +1461,8 @@
       }
       function setVer(p, i, val) { var all = verifs(); all[p.id] = all[p.id] || {}; if (val) all[p.id][i] = val; else delete all[p.id][i]; if (!Object.keys(all[p.id]).length) delete all[p.id]; keep(K.ver, all); }
       function screenVerify(p, from, to, back, skipped, last) {
+        var self = function (l) { return function () { screenVerify(p, from, to, back, skipped, l); }; };
+        step('ver:' + p.id + ':' + from, self(last), { ok: alive(p) });
         skipped = skipped || {};
         var v = verifs(), mine = v[p.id] || {};
         var m = to - from + 1, done = 0, i = 0;
@@ -1418,7 +1500,7 @@
           body.appendChild(h('p', 'pl-note0', ui.verify.q));
           var row = h('div', 'pl-ver-row');
           row.appendChild(button('pl-btn pl-btn--pri', ui.verify.ok, function () { setVer(p, i, 'ok'); screenVerify(p, from, to, back, skipped, i); }));
-          row.appendChild(button('pl-btn', ui.verify.no, function () { setVer(p, i, 'no'); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true }); }));
+          row.appendChild(button('pl-btn', ui.verify.no, function () { setVer(p, i, 'no'); steps[at].fn = self(i); screenEdit(p, i, function () { screenVerify(p, from, to, back, skipped, i); }, null, { fixOn: true }); }));
           body.appendChild(row);
           body.appendChild(button('pl-link', ui.verify.skip, function () { skipped[i] = 1; screenVerify(p, from, to, back, skipped); }));
           app.appendChild(body);
@@ -1431,8 +1513,10 @@
       function screenChecked(back, only, openKey) {
         var all = verifs(), ps = (only ? [only] : Object.keys(all).map(prayerById)).filter(function (p) { return p && all[p.id] && Object.keys(all[p.id]).length; });
         var again = function (key) { screenChecked(back, only, key || openKey); };
+        step('chk:' + (only ? only.id : ''), function () { screenChecked(back, only); });
         if (textWait(ps, again)) return;
-        show(function () {
+        show(function (me) {
+          var opened = me.open = me.open || {};
           app.appendChild(topBar(icoButton('back', ui.aria.back, back)));
           var body = h('div', 'pl-body pl-body--marks');
           body.appendChild(h('h2', 'pl-h1', ui.checked.title));
@@ -1447,12 +1531,12 @@
               var part = nums.filter(function (i) { return i >= s.from && i <= s.to; }), key = p.id + ':' + k;
               if (!part.length) return;
               var bad = part.filter(function (i) { return mine[i] !== 'ok'; }).length;
-              var b = button('pl-chk-sec', null, function () { if (box.firstChild) { clear(box); b.setAttribute('aria-expanded', 'false'); } else fill(); });
+              var b = button('pl-chk-sec', null, function () { if (box.firstChild) { clear(box); b.setAttribute('aria-expanded', 'false'); opened[key] = 0; } else fill(); });
               b.appendChild(h('span', 'pl-grow', s.title)); if (bad) b.appendChild(h('span', 'pl-chk-no', fmt(ui.checked.bad, { n: ctx.num(bad) }))); b.appendChild(h('span', '', ctx.num(part.length))); b.appendChild(icon('chev', 18));
               var box = h('div', 'pl-chk-list');
-              function fill() { part.forEach(function (i) { box.appendChild(row(p, i, mine[i], key)); }); b.setAttribute('aria-expanded', 'true'); }
+              function fill() { opened[key] = 1; part.forEach(function (i) { box.appendChild(row(p, i, mine[i], key)); }); b.setAttribute('aria-expanded', 'true'); }
               b.setAttribute('aria-expanded', 'false'); secs.appendChild(b); secs.appendChild(box);
-              if (openKey === key) fill();
+              if (openKey === key || opened[key]) fill();
             });
           });
           function row(p, i, v, key) {
@@ -1466,7 +1550,7 @@
           function sheet(p, i, v, key) {
             var wrap = h('div', 'pl-modal'), sc = button('pl-scrim', null, close); sc.setAttribute('aria-label', ui.aria.close); wrap.appendChild(sc);
             var sh = h('div', 'pl-sheet pl-sheet--line'); sh.setAttribute('role', 'dialog'); sh.appendChild(h('span', 'pl-grab')); dragClose(sh, close);
-            function close() { stopAudio(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+            function close() { stopAudio(); closeSheet(wrap); }
             function set(nv) { close(); setVer(p, i, nv); again(key); toast(fmt(nv === 'ok' ? ui.verify.last_ok : nv ? ui.verify.last_no : ui.checked.removed, { n: ctx.num(i) }), function () { setVer(p, i, v); again(key); }); }
             var f = phrase(p, i);
             sh.appendChild(h('div', 'pl-kicker2', fmt(ui.unit.phrase_cap, { n: ctx.num(i) }) + ' · ' + (v === 'ok' ? ui.checked.ok : ui.checked.no)));
@@ -1477,7 +1561,7 @@
             else if (v === 'ok') sh.appendChild(button('pl-btn', ui.checked.to_no, function () { close(); setVer(p, i, 'no'); screenEdit(p, i, function () { again(key); }, null, { fixOn: true }); }));
             else sh.appendChild(button('pl-btn', ui.checked.to_ok, function () { set('ok'); }));
             sh.appendChild(button('pl-link pl-link--left', ui.checked.remove, function () { set(''); }));
-            wrap.appendChild(sh); app.appendChild(wrap);
+            wrap.appendChild(sh); openSheet(wrap, 'chk:' + p.id + i, function () { sheet(p, i, (verifs()[p.id] || {})[i] || v, key); });
           }
           app.appendChild(body); app.appendChild(foot());
           return { cleanup: function () { stopAudio(); } };
@@ -1485,6 +1569,7 @@
       }
       // --- Все отметки: непросмотренные и найденные ошибки, из любой записи ---
       function screenMarks(back) {
+        step('marks', function () { screenMarks(back); });
         var again = function () { screenMarks(back); };
         var used = {}; liveMarks().forEach(function (m) { used[m.pid] = 1; }); foundFixes().forEach(function (x) { used[x.p.id] = 1; });
         if (textWait(Object.keys(used).map(prayerById), again)) return;
@@ -1546,6 +1631,7 @@
         list = list.filter(function (m) { var q = prayerById(m.pid); return q && m.i <= nPhr(q); });
         if (idx >= list.length) { back(); return; }
         var m = list[idx], p = prayerById(m.pid), i = m.i;
+        step('tri', function () { screenTriage(list, idx, back); }, { ok: function () { return marks().some(function (x) { return x.pid === m.pid && x.i === m.i && x.line === m.line && x.word === m.word && x.o === m.o; }); } });
         function drop() { keep(K.mark, marks().filter(function (x) { return !(x.pid === m.pid && x.i === m.i && x.line === m.line && x.word === m.word && x.o === m.o); })); }
         function next() { drop(); screenTriage(list, idx + 1, back); }
         show(function () {
@@ -1570,7 +1656,7 @@
           // Отметка уходит, только если исправление сохранено; закрыли без изменений — вернёмся к ней же
           function toEdit(audioFocus) {
             var state = function () { return JSON.stringify([fixOf(p, i), (edits()[p.id] || {})[i] || null]); }, before = state();
-            screenEdit(p, i, function () { if (state() !== before) next(); else screenTriage(list, idx, back); }, null, { fixOn: true, audioFocus: audioFocus });
+            screenEdit(p, i, function () { if (state() !== before) next(); else screenTriage(list, idx, back); }, null, { fixOn: true, audioFocus: audioFocus, left: function () { if (state() !== before) next(); } });
           }
           opt(0, function () { toEdit(false); });
           opt(1, function () { toEdit(true); });
@@ -1603,6 +1689,7 @@
       }
       // Цикл закончен, но части пропускали кнопкой ⏭ — не засчитан, шаг остаётся в учёбе
       function screenPartial(p, u, len) {
+        step('flow', function () { screenPartial(live(p), u, len); }, { ok: alive(p) });
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
           var body = h('div', 'pl-body pl-body--center');
@@ -1618,7 +1705,7 @@
             keep(K.cyc, cy2);
             screenCycle(p, u, cy2, true);
           }));
-          body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
+          body.appendChild(button('pl-link', ui.today.map_btn, function () { steps[at].gone = true; screenPrayer(p); }));
           app.appendChild(body);
           app.appendChild(foot());
         });
@@ -1636,9 +1723,12 @@
         b.setAttribute('aria-label', ui.prayer.listen); b.appendChild(icon('ear', 20)); return b;
       }
       function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
-      function screenFull(p, back, top0, hs) {
-        if (textWait([p], function () { screenFull(p, back, top0, hs); })) return;
-        show(function () {
+      function screenFull(p, back) {
+        var top0 = 0, hs = null;
+        step('full:' + p.id, function () { screenFull(live(p), back); }, { ok: alive(p) });
+        if (textWait([p], function () { screenFull(p, back); })) return;
+        show(function (S) {
+          if (S.ret && S.top) { top0 = S.top; hs = S.hs; }
           var top = topBar(icoButton('back', ui.aria.back, back));
           top.querySelector('.pl-grow').appendChild(h('div', 'pl-top-title', ui.full.title));
           app.appendChild(top);
@@ -1653,7 +1743,7 @@
           function paintRep() {
             var n = plan(units, prog, today()).rep.length; bar.hidden = !n; clear(bar); if (!n) return;
             var t = h('span', 'pl-rep-t'); t.appendChild(icon('again', 18)); t.appendChild(document.createTextNode(ui.filter.again + ': ' + ctx.num(n))); bar.appendChild(t);
-            bar.appendChild(button('pl-btn pl-btn--pri pl-btn--sm', ui.full.look, function () { var at = body.scrollTop, hh = parts.map(function (b) { return b.el.offsetHeight; }); screenPrayer(p, null, { f: 'again', back: function () { screenFull(p, back, at, hh); } }); }));
+            bar.appendChild(button('pl-btn pl-btn--pri pl-btn--sm', ui.full.look, function () { screenPrayer(p, null, { f: 'again', back: function () { screenFull(p, back); } }); }));
           }
           function mark(el, id) {
             el.setAttribute('role', 'button'); el.tabIndex = 0;
@@ -1716,6 +1806,7 @@
           app.appendChild(body);
           paintRep(); app.appendChild(bar);
           app.appendChild(foot());
+          S.measure = function () { return parts.map(function (b) { return b.el.offsetHeight; }); };
           if (top0) body.scrollTop = top0;
           fill();
         });
@@ -1723,6 +1814,7 @@
       // Запись выучена: вместо шага «вся запись» — как проверить себя целиком
       // --- 5–6. Проверка и её итог ---
       function screenCheck(p, u, back) {
+        step('flow', function () { screenCheck(live(p), u, back); }, { ok: function () { return !!prayerById(p.id) && kindOf(progOf(p), u.id) === 'check'; } });
         if (textWait([p], function () { screenCheck(p, u, back); })) return;
         show(function () {
           app.appendChild(topBar(icoButton('close', ui.aria.close, back || screenToday)));
@@ -1744,12 +1836,13 @@
           function answer(ok) {
             saveProg(p, answerCheck(progOf(p), u.id, ok, today()));
             ctx.track(ok ? 'check-yes' : 'check-no');
-            keep(K.cur, p.id); fromLib = false;
+            keep(K.cur, p.id);
             screenCheckDone(p, u, ok);
           }
         });
       }
       function screenCheckDone(p, u, ok) {
+        step('flow', function () { screenCheckDone(live(p), u, ok); }, { ok: alive(p) });
         show(function () {
           var snd = null;
           app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
@@ -1778,7 +1871,7 @@
             body.appendChild(button('pl-btn pl-btn--pri pl-btn--big', ui.check.now, function () { screenStart(p, nextU); }));
           }
           body.appendChild(button('pl-btn pl-btn--ghost', ui.check.later, screenToday));
-          body.appendChild(button('pl-link', ui.today.map_btn, function () { screenPrayer(p); }));
+          body.appendChild(button('pl-link', ui.today.map_btn, function () { steps[at].gone = true; screenPrayer(p); }));
           app.appendChild(body);
           app.appendChild(foot());
           return { cleanup: function () { stopAudio(); } };
@@ -1788,8 +1881,9 @@
 
       // --- 2. Запись: сама карта (с разделами — сначала список разделов, затем раздел) ---
       function screenPrayer(p, sheetFor, extra) {
-        if (textWait([p], function () { screenPrayer(p, sheetFor, extra); })) return;
         extra = extra || {};
+        if (!hasText(p)) step('map:' + p.id, function () { screenPrayer(live(p), sheetFor, extra); }, { ok: alive(p) });
+        if (textWait([p], function () { steps[at].gone = true; screenPrayer(p, sheetFor, extra); })) return;
         if (extra.f) return screenFilter(p, sheetFor, extra);
         var secs = sectionsOf(p, L);
         var secIdx = null;
@@ -1798,7 +1892,10 @@
           if (typeof extra.sec === 'number') secIdx = extra.sec;
           if (secIdx === null) return screenSections(p, extra);
         }
-        show(function () {
+        step('map:' + p.id + (secs ? ':' + secIdx : ''), function () { screenPrayer(live(p), null, { sec: secs ? secIdx : undefined, jump: extra.jump, all: extra.all }); }, { ok: alive(p), focus: sheetFor });
+        show(function (S) {
+          if (S.ret && S.all) extra.all = true; // раскрытое начало списка остаётся раскрытым
+          S.all = extra.all;
           var list = unitsOf(p, L);
           var prog = progOf(p);
           var pl = plan(list, prog, today());
@@ -1895,6 +1992,7 @@
       }
       // --- 2а. Длинная запись: список разделов ---
       function screenSections(p, extra) {
+        step('sec:' + p.id, function () { screenSections(live(p)); }, { ok: alive(p) });
         var secs = sectionsOf(p, L);
         show(function () {
           var list = unitsOf(p, L);
@@ -2138,8 +2236,8 @@
         text.split(/\n+/).forEach(function (para) { sh.appendChild(h('p', 'pl-about-p', para)); });
         sh.appendChild(facts);
         wrap.appendChild(sh);
-        app.appendChild(wrap);
-        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        openSheet(wrap, 'info:' + kicker, function () { infoSheet(kicker, title, orig, text, facts); });
+        function close() { closeSheet(wrap); }
       }
       // Начатое, но не законченное «доучить» в списке остаётся «доучить», если его не учим прямо сейчас
       function rowState(prog, id, now) { return !now && kindOf(prog, id) === 'again' ? 'again' : stateOf(prog, id); }
@@ -2156,8 +2254,9 @@
         function name(k) { return k ? ui.filter[k] : ui.filter.all; }
         function go(k) { screenPrayer(p, null, k ? { f: k, back: back } : {}); }
         var main = cur && cur !== 'again' ? cur : '';
-        var mb = button('pl-fchip', null, function () {
-          var wrap = h('div', 'pl-modal'), close = function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
+        var mb = button('pl-fchip', null, openList);
+        function openList() {
+          var wrap = h('div', 'pl-modal'), close = function () { closeSheet(wrap); };
           var sc = button('pl-scrim', null, close); sc.setAttribute('aria-label', ui.aria.close); wrap.appendChild(sc);
           var sh = h('div', 'pl-sheet pl-sheet--line'); sh.setAttribute('role', 'dialog'); sh.appendChild(h('span', 'pl-grab')); dragClose(sh, close);
           sh.appendChild(h('div', 'pl-kicker2', ui.filter.aria));
@@ -2166,8 +2265,8 @@
             var r = button('pl-frow', null, function () { close(); go(x[0]); }); r.setAttribute('aria-pressed', String((cur || '') === x[0]));
             r.appendChild(x[1] ? dot(x[1]) : h('span', 'pl-know-c pl-know-c--none')); r.appendChild(h('span', 'pl-grow', name(x[0]))); r.appendChild(h('span', 'pl-fchip-n', ctx.num(c))); sh.appendChild(r);
           });
-          wrap.appendChild(sh); app.appendChild(wrap);
-        });
+          wrap.appendChild(sh); openSheet(wrap, 'filter', openList);
+        }
         mb.setAttribute('aria-haspopup', 'dialog'); mb.setAttribute('aria-pressed', String(!!main));
         mb.appendChild(h('span', '', name(main)));
         var ch = icon('chev', 15); ch.classList.add('pl-fchip-v'); mb.appendChild(ch); if (many || cur) box.appendChild(mb);
@@ -2184,15 +2283,17 @@
       function screenFilter(p, sheetFor, extra) {
         var list = unitsOf(p, L), prog = progOf(p), secs = sectionsOf(p, L);
         var hit = list.filter(function (u) { return kindOf(prog, u.id) === extra.f; }).sort(function (a, b) { return a.from - b.from || a.to - b.to; });
+        if (!hit.length && at >= 0 && steps[baseOf(at)].key === 'filt:' + p.id) steps[baseOf(at)].gone = true; // показывать стало нечего: запись встаёт на место фильтра
         if (!hit.length) return screenPrayer(p, null, { toast: extra.toast, undo: extra.undo });
-        show(function () {
+        step('filt:' + p.id, function () { screenPrayer(live(p), null, { f: extra.f, back: extra.back }); }, { focus: sheetFor, ok: function () { return !!prayerById(p.id) && unitsOf(p, L).some(function (u) { return kindOf(progOf(p), u.id) === extra.f; }); } });
+        show(function (S) {
           app.appendChild(topBar(icoButton('back', ui.aria.back, extra.back || function () { screenPrayer(p); })));
           var body = h('div', 'pl-body pl-body--map');
           var head = h('div', 'pl-map-head'); head.appendChild(titleNode(p, 'pl-map-title')); body.appendChild(head);
           body.appendChild(filterBar(p, list, prog, extra.f, extra.back));
           var pl = plan(list, prog, today()), target = pl.cycle || pl.next, back = { f: extra.f, back: extra.back };
           var map = h('div', 'pl-map pl-map--f'), sec = -1, shown = 0, STEP = 60;
-          function more(n) { hit.slice(shown, n).forEach(addRow); shown = Math.max(shown, Math.min(n, hit.length)); back.shown = shown; }
+          function more(n) { hit.slice(shown, n).forEach(addRow); shown = Math.max(shown, Math.min(n, hit.length)); back.shown = S.shown = shown; }
           function addRow(u) {
             if (secs && u.sec !== sec) { sec = u.sec; map.appendChild(h('div', 'pl-full-sec', ctx.num(sec + 1) + ' · ' + secs[sec].title)); }
             var now = target && target.id === u.id, st = rowState(prog, u.id, now), pr = u.kind === 'pair';
@@ -2212,7 +2313,7 @@
             }
             main.appendChild(tx); main.appendChild(icon('chev', 18)); row.appendChild(main); map.appendChild(row);
           }
-          more(Math.max(STEP, extra.shown || 0));
+          more(Math.max(STEP, extra.shown || 0, S.ret && S.shown || 0));
           body.appendChild(map);
           app.appendChild(body); app.appendChild(foot());
           if (extra.top) body.scrollTop = extra.top;
@@ -2295,8 +2396,8 @@
         sh.appendChild(statusBox(p, list, u, close, back));
         sh.appendChild(h('p', 'pl-note0', ui.prayer.start_note));
         wrap.appendChild(sh);
-        app.appendChild(wrap);
-        function close() { stopAudio(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        openSheet(wrap, 'pair:' + p.id + i, function () { pairSheet(p, i, back); });
+        function close() { stopAudio(); closeSheet(wrap); }
         setTimeout(function () { try { sh.querySelector('.pl-btn').focus({ preventScroll: true }); } catch (e) { /* ничего */ } }, 30);
       }
       // --- 3. Касание предложения ---
@@ -2363,8 +2464,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         }));
         sh.appendChild(kb);
         wrap.appendChild(sh);
-        app.appendChild(wrap);
-        function close() { stopAudio(); if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        openSheet(wrap, 'line:' + p.id + i, function () { lineSheet(p, i, secIdx, bk); });
+        function close() { stopAudio(); closeSheet(wrap); }
         setTimeout(function () { try { sh.querySelector('.pl-btn').focus({ preventScroll: true }); } catch (e) { /* ничего */ } }, 30);
       }
       function waveIcon() { var s = svg('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'aria-hidden': 'true' }); s.appendChild(svg('path', { d: 'M3 12h2l2-5 3 10 3-12 3 9 2-2h3' })); return s; }
@@ -2373,6 +2474,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       // --- 15. Трудное место ---
       function frags() { var f = ctx.storage.get(K.frag); return f && typeof f === 'object' ? f : {}; }
       function screenHard(p, u, back) {
+        step('hard', function () { screenHard(live(p), u, back); }, { ok: alive(p) });
         show(function () {
           var voice = null, dur = 1, a = 0.3, b = 0.6, withP = false, looping = false, hardGone = false;
           app.appendChild(topBar(icoButton('back', ui.aria.back, function () { stopAudio(); back(); })));
@@ -2585,6 +2687,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       }
       function flagIcon(n) { var s = svg('svg', { width: n, height: n, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); s.appendChild(svg('path', { d: 'M5 21V4' })); s.appendChild(svg('path', { d: 'M5 4h11l-2 4 2 4H5' })); return s; }
       function screenEdit(p, i, back, u, opt) {
+        step('edit', function () { screenEdit(live(p), i, back, u, opt); }, { ok: function () { var q = prayerById(p.id); return !!q && i <= nPhr(q); } });
         show(function () {
           var orig = p.phrases[i - 1];
           var cur = phrase(p, i);
@@ -2651,13 +2754,16 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           function saved() { refused = false; if (saveEdit() || warned) return true; warned = true; return false; }
           function leave() {
             if (!saved()) return;
+            var note = keptNote(); back(); note();
+          }
+          hold = function () { if (!saved()) return true; var note = keptNote(); return function () { if (opt && opt.left) opt.left(); note(); }; };
+          function keptNote() {
             var now = JSON.stringify([(edits()[p.id] || {})[i] || null, fixOf(p, i)]);
-            back();
-            if (now !== before) toast(ui.edit.kept, function () {
+            return function () { if (now !== before) toast(ui.edit.kept, function () {
               var o = JSON.parse(before), all = edits(); all[p.id] = all[p.id] || {};
               if (o[0]) all[p.id][i] = o[0]; else delete all[p.id][i];
               keep(K.edit, all); setFix(p, i, o[1]); back();
-            });
+            }); };
           }
           function saveEdit() {
             clearTimeout(autoT);
@@ -2679,6 +2785,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
 
       // --- 17. Вместе с диктором: 5 минут, текста нет, голос с паузой; время цикла не идёт ---
       function screenTogether(p, u, back, mins) {
+        var quiet = replay; // пришли свайпом «Вперёд» — ждём на паузе, звук сам не включается
+        step('tog', function () { screenTogether(live(p), u, back, mins); }, { ok: alive(p) });
         show(function () {
           var LEN = (mins || 5) * 60000, el = 0, last = Date.now(), timer = null, snd = null, raf = 0, paused = false, over = null, gone = false;
           var wrap = h('div', 'pl-cycle pl-together');
@@ -2717,7 +2825,6 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
               pl.setAttribute('points', pts.join(' '));
             });
           }
-          lessonPause = function () { wrap.click(); };
           wrap.addEventListener('click', function () {
             if (over) return;
             paused = true; stopAudio();
@@ -2739,7 +2846,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             timer = setInterval(tick, 1000);
             raf = requestAnimationFrame(frame);
             mediaSession(ui.cycle.together, titleOf(p) + ' · ' + unitLabel(ui, u, ''), 0, { pause: function () { paused = true; stopAudio(); }, play: function () { if (gone) return; paused = false; last = Date.now(); play(snd.voice, true); } });
-            play(snd.voice, true);
+            if (quiet) wrap.click(); else play(snd.voice, true);
           }, function () { if (!gone) soundFail(p, back, function () { screenTogether(p, u, back, mins); }); }).catch(function (err) { ctx.reportError(err); });
           return { cleanup: function () { gone = true; stop(); } };
         });
@@ -2794,8 +2901,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       function say(m, text, bad) { m.textContent = text; m.classList.toggle('pl-msg--bad', !!bad); }
 
       // --- Все молитвы ---
-      function screenLibrary(again) {
-        fromLib = false;
+      function screenLibrary() {
+        step('lib', screenLibrary);
         show(function () {
           var cur = current();
           app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
@@ -2815,7 +2922,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           function item(p) {
             var list = unitsOf(p, L);
             var nd = phrDone(progOf(p), list);
-            var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { libTop = body.scrollTop; fromLib = true; screenPrayer(p); });
+            var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { screenPrayer(p); });
             var t = h('div', 'pl-grow');
             var tn = titleNode(p, 'pl-lib-th');
             if (p.pinned) { var pi = icon('pin', 17), pw = h('span', 'pl-lib-pin'); pi.setAttribute('stroke-width', '1.8'); pw.setAttribute('role', 'img'); pw.setAttribute('aria-label', ui.lib.pinned); pw.appendChild(pi); tn.appendChild(pw); }
@@ -2834,14 +2941,14 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           own.forEach(function (p) {
             var row = h('div', 'pl-lib-row');
             row.appendChild(item(p));
-            var ed = button('pl-ico', null, function () { libTop = body.scrollTop; screenOwn(p); });
+            var ed = button('pl-ico', null, function () { screenOwn(p); });
             ed.setAttribute('aria-label', fmt(ui.lib.edit, { name: titleOf(p) }));
             ed.appendChild(penIcon());
             row.appendChild(ed);
             body.appendChild(row);
           });
           if (!own.length) body.appendChild(h('p', 'pl-note', ui.lib.own_none));
-          body.appendChild(button('pl-btn pl-btn--dashed', ui.lib.add, function () { libTop = body.scrollTop; screenOwn(null); }));
+          body.appendChild(button('pl-btn pl-btn--dashed', ui.lib.add, function () { screenOwn(null); }));
           var imp = button('pl-link pl-link--left', ui.lib.import, function () {
             pickFile('application/json,.json', false, function (files) { importOwn(files[0], m); });
           });
@@ -2861,13 +2968,14 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           body.appendChild(req);
           app.appendChild(body);
           app.appendChild(foot());
-          if (again === true) body.scrollTop = libTop;
         });
       }
 
       // --- Своя молитва: аудиофайлы предложений и тексты ---
       function screenOwn(orig, back) {
-        var leave = back || function () { screenLibrary(true); };
+        var done = false;
+        step('own', function () { screenOwn(orig && live(orig), back); }, { ok: function () { return !done && (!orig || !!prayerById(orig.id)); } });
+        var leave = back || function () { screenLibrary(); };
         show(function () {
           var p = orig ? JSON.parse(JSON.stringify(orig)) : { id: newOwnId(), prayer: { name_pali_phonetic_thai: '', name_pali_phonetic_cyrillic: '' }, author: { source_audio: ui.own.source_me }, phrases: [] };
           var pending = {}; // новые файлы: номер записи → Blob (сохраняются в ctx.files при «Сохранить»)
@@ -2875,6 +2983,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           p.phrases.forEach(function (f) { f._k = 'k' + (seq++); f._src = f.audio; });
           var clean0 = JSON.stringify(p);
           app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (JSON.stringify(p) === clean0) leave(); else leaveSheet(); })));
+          hold = function () { if (JSON.stringify(p) === clean0) return null; var m = app.querySelector('.pl-modal'); if (m) app.removeChild(m); else leaveSheet(); return true; };
           app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', orig ? ui.own.title_edit : ui.own.title_new));
           var body = h('div', 'pl-body pl-body--edit');
           function field(label, val, th, onIn) {
@@ -3031,7 +3140,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
               if (orig && orig.phrases.length !== clean.phrases.length) { var all = allProg(); delete all[clean.id]; keep(K.prog, all); }
               pcmCache = {};
               ctx.files.persist();
-              ctx.track('own-saved');
+              ctx.track('own-saved'); done = true; hold = null;
               // Правили готовую запись — назад, откуда пришли; новая — сразу к учёбе
               if (orig) leave(); else { keep(K.cur, clean.id); screenToday(); }
             }).catch(function () { save.disabled = false; say(m, ui.own.err_store, true); });
@@ -3093,6 +3202,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
 
       // --- Настройки и данные ---
       function screenSettings(to) {
+        step('set', function () { screenSettings(to); });
         show(function () {
           app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
           var body = h('div', 'pl-body');
@@ -3206,8 +3316,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
         }));
         sh.appendChild(row);
         wrap.appendChild(sh);
-        app.appendChild(wrap);
-        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        openSheet(wrap, 'reset', resetSheet);
+        function close() { closeSheet(wrap); }
       }
       // Карточка «Ошибки в записях»: счётчики, «кто вы», файл для сообщества
       function contribStats() {
@@ -3329,13 +3439,24 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       var u = p && unitById(p, cy.uid);
       if (p && u && stateOf(progOf(p), u.id) === 'cycle') screenCycle(p, u, cy, false, true);
       else { if (cy) drop0(K.cyc); screenToday(); }
-      safeBack().then(function (ok) { if (ok && !dead) { screenToday(); toast(ui.set.back); } else safeSoon(); });
+      safeBack().then(function (ok) { if (ok && !dead && shown) { screenToday(); toast(ui.set.back); } else safeSoon(); });
       if (safeData() && ctx.files.available) ctx.files.persist();
       function onAway() { if (document.visibilityState === 'hidden') safeNow(); }
       document.addEventListener('visibilitychange', onAway);
 
       return {
-        back: stepBack,
+        go: go,
+        hold: function () { return !!hold && hold() === true; },
+        keep: keepTop, // окно сейчас закроется: запомнить место, пока экран виден
+        // Окно закрыли, но «Вперёд» может вернуть: гасим экран и звук, цепочку шагов помним
+        hide: function () {
+          safeNow();
+          if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } screenCleanup = null; }
+          screenNo++; shown = null; hold = null;
+          steps.forEach(function (x) { x.wrap = null; });
+          stopAudio(); mediaSession('', '', 0, null); freeUrls(); pcmCache = {};
+          clear(app);
+        },
         unmount: function () {
           dead = true; document.removeEventListener('visibilitychange', onAway); safeNow();
           if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } }

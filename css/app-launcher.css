@@ -81,6 +81,7 @@
 
 .app-dialog[open] { display: flex; flex-direction: column; animation: app-launcher-in 0.18s ease-out; }
 
+.app-dialog--still[open] { animation: none; }
 .app-dialog::backdrop { background: transparent; }
 
 .app-dialog:focus { outline: none; }
