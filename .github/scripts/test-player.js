@@ -254,6 +254,8 @@ check('закреплена только «Патимоккха»; старто�
   check('присланная запись и копия: отказ хранения — не «файл повреждён»', (A.match(/e && e\.store \? ui\.own\.err_store/g) || []).length === 2 && A.indexOf('x.store = true') > 0); }
 { const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
   check('строка о сверке — только после первого ответа и только у встроенных', A.indexOf('var verOn = builtIn().some(function (p) { return verSum(p).k > 0; });') > 0 && A.indexOf('if (verOn && !isOwn(p)) t.appendChild(verLine(p));') > 0); }
+{ const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
+  check('назад — откуда пришли; «Учу сейчас» меняется с занятием, а не с открытием записи', A.indexOf('function wayBack() { if (fromLib) screenLibrary(true); else screenToday(); }') > 0 && A.indexOf('back: stepBack,') > 0 && A.indexOf('if (!auto) keep(K.cur, p.id);') > 0 && A.indexOf('function () { keep(K.cur, p.id); screenPrayer(p); }') < 0); }
 check('просьба о записи — без обещания: решает сообщество', /проголосует/.test(data.ui.lib.request_text) && /Если большинство за/.test(data.ui.lib.request_text));
 check('русское название встроенной записи', data.prayers[0].prayer.name_russian === 'Я-кхе панте');
 

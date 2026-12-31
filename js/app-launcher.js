@@ -520,19 +520,38 @@
     };
     // Своя запись в истории: убрать её («Назад» уже не нужен), действие — после возврата
     if (c.pushed) {
-      c.pushed = false;
+      var steps = c.pushed;
+      c.pushed = 0;
       var ran = false;
       var once = function () { if (ran) return; ran = true; window.removeEventListener('popstate', once); done(); };
       window.addEventListener('popstate', once);
       setTimeout(once, 400);
-      history.back();
+      history.go(-steps);
     } else done();
+  }
+
+  // Записи истории для «Назад» телефона: одна при запуске и ещё по одной на касание, но не больше STEPS.
+  // Запас нужен потому, что Chrome на Андроиде пропускает записи, добавленные без касания человека
+  var STEPS = 8;
+  function pushStep() {
+    if (!current) return;
+    try { history.pushState({ pubApp: current.name, n: current.pushed + 1 }, ''); current.pushed++; } catch (e) { /* ничего */ }
   }
 
   window.addEventListener('popstate', function (e) {
     // Переход по прямой ссылке #app-… (уведомление при открытой странице) — это не «Назад»: его разберёт hashchange
     if (LINK_RE.test(window.location.hash || '')) return;
-    if (current && current.pushed) { current.pushed = false; close(); return; }
+    if (current && current.pushed) {
+      var n = e.state && e.state.pubApp && e.state.n ? e.state.n : 0;
+      if (n > current.pushed) { current.pushed = n; return; } // «Вперёд» внутри окна приложения
+      current.pushed = Math.min(n, current.pushed - 1);
+      // Приложение умеет шаг назад (back() → true) — остаёмся в окне; иначе «Назад» закрывает окно
+      var inst = current.instance, stay = false;
+      if (inst && typeof inst.back === 'function') { try { stay = inst.back() === true; } catch (err) { showError(err); } }
+      if (!stay) { close(); return; }
+      if (current && !current.pushed) pushStep();
+      return;
+    }
     // «Вперёд» на запись уже закрытого приложения (свайп от края экрана): сразу назад, страница остаётся на месте
     if (!current && e.state && e.state.pubApp) history.back();
   });
@@ -596,7 +615,7 @@
     dlg.addEventListener('gesturestart', noGesture, { passive: false });
     dlg.addEventListener('gesturechange', noGesture, { passive: false });
 
-    current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, pushed: false, after: null, failed: false };
+    current = { dlg: dlg, root: root, card: card, instance: null, name: name, lang: ctx0.lang, pushed: 0, after: null, failed: false };
     fabToastClose();
     fabUpdate();
     dlg.addEventListener('close', finish);
@@ -605,7 +624,10 @@
     lockPage(true);
     try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
     if (document.activeElement !== dlg) { try { dlg.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
-    try { history.pushState({ pubApp: name }, ''); current.pushed = true; } catch (e) { current.pushed = false; }
+    pushStep();
+    dlg.addEventListener('click', function (e) {
+      if (e.isTrusted && current && current.pushed && current.pushed < STEPS && current.instance && typeof current.instance.back === 'function') pushStep();
+    }, true);
     // Своя запись — без восстановления прокрутки: переход на неё («Вперёд», свайп от края в Safari) не двигает страницу
     try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ничего */ }
 

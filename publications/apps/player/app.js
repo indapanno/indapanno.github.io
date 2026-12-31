@@ -528,7 +528,7 @@
         if (!need.length) return false;
         var live = true;
         show(function () {
-          app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
+          app.appendChild(topBar(icoButton('back', ui.aria.back, wayBack)));
           var box = h('div', 'pl-loading pl-loading--start', '…'); box.setAttribute('role', 'status');
           app.appendChild(box);
           Promise.all(need.map(loadText)).then(function () { if (live) open(); }, function () {
@@ -754,8 +754,21 @@
         return function () { ts.forEach(clearTimeout); window.removeEventListener('resize', again); window.removeEventListener('orientationchange', again); };
       }
       var screenCleanup = null, screenNo = 0;
+      // Назад — туда, откуда пришли: запись открыли со «Все записи» — вернёмся в список, на то же место; с «Сегодня» — на «Сегодня»
+      var fromLib = false, libTop = 0;
+      function wayBack() { if (fromLib) screenLibrary(true); else screenToday(); }
+      // «Назад» телефона — то же, что касание стрелки или крестика вверху. false — мы на «Сегодня», окно плеера можно закрывать
+      var lessonPause = null;
+      function stepBack() {
+        var ms = app.querySelectorAll('.pl-modal'), ts = app.querySelectorAll('.pl-top'), b;
+        if (ms.length) { b = ms[ms.length - 1].querySelector('.pl-scrim'); if (b) { b.click(); return true; } }
+        if (ts.length) { b = ts[ts.length - 1].querySelector('button'); if (!b || b.getAttribute('data-root')) return false; b.click(); return true; }
+        if (lessonPause) { lessonPause(); return true; }
+        return false;
+      }
       function show(build) {
         screenNo++;
+        lessonPause = null;
         if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } screenCleanup = null; }
         stopAudio(); mediaSession('', '', 0, null); // ушли с экрана — ни звука, ни кнопок на экране блокировки
         while (app.firstChild) app.removeChild(app.firstChild);
@@ -815,9 +828,11 @@
       // Порядок: проверка после сна → незаконченное занятие или доучить и новое → сегодняшняя проверка → занятие из другой записи.
       // Пока занятие не закончено, новое не предлагаем: оно стёрло бы начатое. Всё, что ждёт, видно на экране (docs/apps/player.md)
       function screenToday() {
+        fromLib = false;
         show(function () {
           var p = current(), prog = progOf(p), pl = plan(unitsOf(p, L), prog, today()), cy = cleanCycle(ctx.storage.get(K.cyc));
-          app.appendChild(topBar(icoButton('close', ui.aria.close, function () { ctx.close(); }), icoButton('sliders', ui.aria.settings, screenSettings)));
+          var cx = icoButton('close', ui.aria.close, function () { ctx.close(); }); cx.setAttribute('data-root', '1');
+          app.appendChild(topBar(cx, icoButton('sliders', ui.aria.settings, screenSettings)));
           var body = h('div', 'pl-body pl-body--today'); body.appendChild(h('h2', 'pl-h1', ui.today.title));
           function path(q, u) { var s = secTitle(q, u); return h('div', 'pl-next-p', titleOf(q) + (s ? ' · ' + s : '')); }
           var own = cy && cy.pid === p.id && unitById(p, cy.uid) && stateOf(prog, cy.uid) === 'cycle' ? unitById(p, cy.uid) : null;
@@ -851,7 +866,7 @@
             dn.appendChild(button('pl-btn pl-btn--pri', ui.done.full_btn, function () { screenFull(p, screenToday); })); body.appendChild(dn);
           }
           var op = cy && cy.pid !== p.id ? prayerById(cy.pid) : null, ou = op && unitById(op, cy.uid);
-          if (ou && stateOf(progOf(op), ou.id) === 'cycle') tile(op, ou, ui.today.continue, fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }), function () { keep(K.cur, op.id); screenCycle(op, ou, cy); });
+          if (ou && stateOf(progOf(op), ou.id) === 'cycle') tile(op, ou, ui.today.continue, fmt(ui.today.continue_sub, { n: ctx.num(cy.part + 1) }), function () { screenCycle(op, ou, cy); });
           body.appendChild(h('div', 'pl-grow'));
           body.appendChild(h('div', 'pl-kicker2', ui.today.current));
           var nDone = phrDone(progOf(p), unitsOf(p, L));
@@ -867,11 +882,11 @@
       }
 
       // --- 4. Старт цикла ---
-      function screenStart(p, u) {
-        if (textWait([p], function () { screenStart(p, u); })) return;
+      function screenStart(p, u, back) {
+        if (textWait([p], function () { screenStart(p, u, back); })) return;
         show(function () {
           var len = settings().len;
-          app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
+          app.appendChild(topBar(icoButton('close', ui.aria.close, back || screenToday)));
           var body = h('div', 'pl-body pl-body--start');
           body.appendChild(h('div', 'pl-kicker2', unitLabel(ui, u, 'cap')));
           body.appendChild(unitTexts(p, u, 'pl-texts--left'));
@@ -932,8 +947,11 @@
       }
 
       // --- 7–11. Цикл ---
-      function screenCycle(p, u, cy, fresh) {
-        if (textWait([p], function () { screenCycle(p, u, cy, fresh); })) return;
+      function screenCycle(p, u, cy, fresh, auto) {
+        if (textWait([p], function () { screenCycle(p, u, cy, fresh, auto); })) return;
+        // «Учу сейчас» — запись, по которой идёт занятие: открыть её посмотреть или сверить — ещё не выбор
+        if (!auto) keep(K.cur, p.id); // занятие, открытое само при запуске, выбор не меняет
+        fromLib = false;
         var gone = false, finished = false;
         var snd = null, timer = null, raf = 0, last = Date.now(), paused = !fresh, transitioning = false, bellEnd = 0, peekTimer = 0, peeking = false, listening = false;
         var dots, stage, barFill, overlay = null, wavePath = null, dot = null, textBox = null, phaseVoice = true;
@@ -1250,6 +1268,7 @@
         }
 
         show(function () {
+          lessonPause = function () { if (!finished) pause(); };
           var wrap = h('div', 'pl-cycle');
           dots = h('div', 'pl-dots');
           for (var i = 0; i < 4; i++) dots.appendChild(h('span', 'pl-dot'));
@@ -1321,7 +1340,7 @@
           app.appendChild(topBar(icoButton('close', ui.aria.close, back)));
           var box = h('div', 'pl-loading pl-loading--start pl-loading--err'); box.setAttribute('role', 'status');
           box.appendChild(h('p', 'pl-lead', isOwn(p) ? ui.load.err_own : ui.load.err_sound + (saved ? ' ' + ui.load.saved : '')));
-          box.appendChild(button('pl-btn pl-btn--pri', isOwn(p) ? ui.load.open_own : ui.load.retry, isOwn(p) ? function () { screenOwn(p); } : again));
+          box.appendChild(button('pl-btn pl-btn--pri', isOwn(p) ? ui.load.open_own : ui.load.retry, isOwn(p) ? function () { screenOwn(p, back); } : again));
           app.appendChild(box);
         });
       }
@@ -1703,10 +1722,10 @@
       }
       // Запись выучена: вместо шага «вся запись» — как проверить себя целиком
       // --- 5–6. Проверка и её итог ---
-      function screenCheck(p, u) {
-        if (textWait([p], function () { screenCheck(p, u); })) return;
+      function screenCheck(p, u, back) {
+        if (textWait([p], function () { screenCheck(p, u, back); })) return;
         show(function () {
-          app.appendChild(topBar(icoButton('close', ui.aria.close, screenToday)));
+          app.appendChild(topBar(icoButton('close', ui.aria.close, back || screenToday)));
           var body = h('div', 'pl-body pl-body--check');
           var k = h('div', 'pl-kicker2');
           k.appendChild(titleNode(p, 'pl-inline-th'));
@@ -1725,6 +1744,7 @@
           function answer(ok) {
             saveProg(p, answerCheck(progOf(p), u.id, ok, today()));
             ctx.track(ok ? 'check-yes' : 'check-no');
+            keep(K.cur, p.id); fromLib = false;
             screenCheckDone(p, u, ok);
           }
         });
@@ -1785,7 +1805,7 @@
           var target = pl.cycle || pl.next;
           var vb = isOwn(p) ? null : button('pl-link pl-link--strong pl-link--ver', null, function () { screenVerify(p, from, to, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx }); }); });
           if (vb) { vb.appendChild(icon('verify', 18)); vb.appendChild(document.createTextNode(ui.verify.btn)); }
-          app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (secs) screenSections(p); else screenToday(); }), vb));
+          app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (secs) screenSections(p); else wayBack(); }), vb));
           var body = h('div', 'pl-body pl-body--map');
           var head = h('div', 'pl-map-head');
           var from = 1, to = p.phrases.length;
@@ -1862,7 +1882,7 @@
           var footRow = h('div', 'pl-map-foot');
           var nl = 0; for (var q = 1; q <= p.phrases.length; q++) if (stateOf(prog, 'p' + q) === 'learned') nl++;
           if (secs) footRow.appendChild(h('span', '', learnedLine(nl, p.phrases.length)));
-          if (pl.checks.length) footRow.appendChild(button('pl-link pl-map-due', ui.today.check_btn + ' →', function () { screenCheck(p, pl.checks[0].unit); }));
+          if (pl.checks.length) footRow.appendChild(button('pl-link pl-map-due', ui.today.check_btn + ' →', function () { screenCheck(p, pl.checks[0].unit, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx, all: extra.all }); }); }));
           body.appendChild(footRow);
           body.appendChild(fullLink(p, function () { screenPrayer(p, null, { sec: secIdx === null ? undefined : secIdx, all: extra.all }); }));
           app.appendChild(body);
@@ -1881,7 +1901,7 @@
           var prog = progOf(p);
           var pl = plan(list, prog, today());
           var target = pl.cycle || pl.next;
-          app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
+          app.appendChild(topBar(icoButton('back', ui.aria.back, wayBack)));
           var body = h('div', 'pl-body pl-body--map');
           var head = h('div', 'pl-map-head');
           head.appendChild(titleNode(p, 'pl-map-title'));
@@ -2266,7 +2286,7 @@
         k.appendChild(document.createTextNode(unitLabel(ui, u, 'cap') + (statusWord(p, u) ? ' · ' + statusWord(p, u) : '')));
         sh.appendChild(k);
         sh.appendChild(unitTexts(p, u, 'pl-texts--left pl-texts--small', true));
-        sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start_pair, function () { stopAudio(); screenStart(p, u); }));
+        sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start_pair, function () { stopAudio(); screenStart(p, u, function () { var x = { noSheet: true }; Object.keys(back || {}).forEach(function (k) { x[k] = back[k]; }); screenPrayer(p, i, x); }); }));
         var row = h('div', 'pl-know-row');
         var lb = button('pl-btn pl-btn--inline', null, function () { listenOnce(p, u); });
         lb.appendChild(icon('ear', 18)); lb.appendChild(document.createTextNode(ui.prayer.listen));
@@ -2313,7 +2333,7 @@
           bd.appendChild(bt);
           sh.appendChild(bd);
         }
-        sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start, function () { stopAudio(); screenStart(p, u); }));
+        sh.appendChild(button('pl-btn pl-btn--pri', ui.prayer.start, function () { stopAudio(); screenStart(p, u, function () { back(here({ noSheet: true })); }); }));
         var tiles = h('div', 'pl-tiles');
         function tile(ic, label, fn) { var b = button('pl-tile', null, fn); b.appendChild(ic); b.appendChild(h('span', '', label)); tiles.appendChild(b); }
         tile(icon('ear', 22), ui.prayer.listen, function () { listenOnce(p, u); });
@@ -2697,6 +2717,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
               pl.setAttribute('points', pts.join(' '));
             });
           }
+          lessonPause = function () { wrap.click(); };
           wrap.addEventListener('click', function () {
             if (over) return;
             paused = true; stopAudio();
@@ -2773,7 +2794,8 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       function say(m, text, bad) { m.textContent = text; m.classList.toggle('pl-msg--bad', !!bad); }
 
       // --- Все молитвы ---
-      function screenLibrary() {
+      function screenLibrary(again) {
+        fromLib = false;
         show(function () {
           var cur = current();
           app.appendChild(topBar(icoButton('back', ui.aria.back, screenToday)));
@@ -2793,7 +2815,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           function item(p) {
             var list = unitsOf(p, L);
             var nd = phrDone(progOf(p), list);
-            var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { keep(K.cur, p.id); screenPrayer(p); });
+            var b = button('pl-lib' + (p.id === cur.id ? ' pl-lib--cur' : ''), null, function () { libTop = body.scrollTop; fromLib = true; screenPrayer(p); });
             var t = h('div', 'pl-grow');
             var tn = titleNode(p, 'pl-lib-th');
             if (p.pinned) { var pi = icon('pin', 17), pw = h('span', 'pl-lib-pin'); pi.setAttribute('stroke-width', '1.8'); pw.setAttribute('role', 'img'); pw.setAttribute('aria-label', ui.lib.pinned); pw.appendChild(pi); tn.appendChild(pw); }
@@ -2812,14 +2834,14 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           own.forEach(function (p) {
             var row = h('div', 'pl-lib-row');
             row.appendChild(item(p));
-            var ed = button('pl-ico', null, function () { screenOwn(p); });
+            var ed = button('pl-ico', null, function () { libTop = body.scrollTop; screenOwn(p); });
             ed.setAttribute('aria-label', fmt(ui.lib.edit, { name: titleOf(p) }));
             ed.appendChild(penIcon());
             row.appendChild(ed);
             body.appendChild(row);
           });
           if (!own.length) body.appendChild(h('p', 'pl-note', ui.lib.own_none));
-          body.appendChild(button('pl-btn pl-btn--dashed', ui.lib.add, function () { screenOwn(null); }));
+          body.appendChild(button('pl-btn pl-btn--dashed', ui.lib.add, function () { libTop = body.scrollTop; screenOwn(null); }));
           var imp = button('pl-link pl-link--left', ui.lib.import, function () {
             pickFile('application/json,.json', false, function (files) { importOwn(files[0], m); });
           });
@@ -2839,18 +2861,20 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
           body.appendChild(req);
           app.appendChild(body);
           app.appendChild(foot());
+          if (again === true) body.scrollTop = libTop;
         });
       }
 
       // --- Своя молитва: аудиофайлы предложений и тексты ---
-      function screenOwn(orig) {
+      function screenOwn(orig, back) {
+        var leave = back || function () { screenLibrary(true); };
         show(function () {
           var p = orig ? JSON.parse(JSON.stringify(orig)) : { id: newOwnId(), prayer: { name_pali_phonetic_thai: '', name_pali_phonetic_cyrillic: '' }, author: { source_audio: ui.own.source_me }, phrases: [] };
           var pending = {}; // новые файлы: номер записи → Blob (сохраняются в ctx.files при «Сохранить»)
           var seq = 0;
           p.phrases.forEach(function (f) { f._k = 'k' + (seq++); f._src = f.audio; });
           var clean0 = JSON.stringify(p);
-          app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (JSON.stringify(p) === clean0) screenLibrary(); else leaveSheet(); })));
+          app.appendChild(topBar(icoButton('back', ui.aria.back, function () { if (JSON.stringify(p) === clean0) leave(); else leaveSheet(); })));
           app.querySelector('.pl-top .pl-grow').appendChild(h('div', 'pl-top-title', orig ? ui.own.title_edit : ui.own.title_new));
           var body = h('div', 'pl-body pl-body--edit');
           function field(label, val, th, onIn) {
@@ -2962,7 +2986,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
             function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
             sh.appendChild(h('div', 'pl-h2', ui.own.leave_t));
             sh.appendChild(button('pl-btn pl-btn--pri', ui.own.save, function () { close(); doSave(); }));
-            sh.appendChild(button('pl-btn', ui.own.leave_no, function () { close(); screenLibrary(); }));
+            sh.appendChild(button('pl-btn', ui.own.leave_no, function () { close(); leave(); }));
             wrap.appendChild(sh); app.appendChild(wrap);
           }
           function bareSheet(all) {
@@ -3007,9 +3031,9 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
               if (orig && orig.phrases.length !== clean.phrases.length) { var all = allProg(); delete all[clean.id]; keep(K.prog, all); }
               pcmCache = {};
               ctx.files.persist();
-              keep(K.cur, clean.id);
               ctx.track('own-saved');
-              screenToday();
+              // Правили готовую запись — назад, откуда пришли; новая — сразу к учёбе
+              if (orig) leave(); else { keep(K.cur, clean.id); screenToday(); }
             }).catch(function () { save.disabled = false; say(m, ui.own.err_store, true); });
           }
           return { cleanup: function () { stopAudio(); } };
@@ -3303,7 +3327,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       var cy = cleanCycle(ctx.storage.get(K.cyc));
       var p = cy && prayerById(cy.pid);
       var u = p && unitById(p, cy.uid);
-      if (p && u && stateOf(progOf(p), u.id) === 'cycle') screenCycle(p, u, cy, false);
+      if (p && u && stateOf(progOf(p), u.id) === 'cycle') screenCycle(p, u, cy, false, true);
       else { if (cy) drop0(K.cyc); screenToday(); }
       safeBack().then(function (ok) { if (ok && !dead) { screenToday(); toast(ui.set.back); } else safeSoon(); });
       if (safeData() && ctx.files.available) ctx.files.persist();
@@ -3311,6 +3335,7 @@ screenPrayer(p, i, here({ noSheet: true, toast: msg, undo: function () { savePro
       document.addEventListener('visibilitychange', onAway);
 
       return {
+        back: stepBack,
         unmount: function () {
           dead = true; document.removeEventListener('visibilitychange', onAway); safeNow();
           if (screenCleanup) { try { screenCleanup(); } catch (e) { /* ничего */ } }
