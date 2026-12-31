@@ -1024,6 +1024,27 @@
         return box;
       }
 
+      // --- Не гасить экран: части 1 и 2 занятия, пока оно идёт (текст нужен перед глазами) ---
+      // Телефон может отказать (низкий заряд, старая система) — тогда всё как обычно; из tick пробуем снова раз в 15 секунд
+      var lockOn = false, lockHeld = null, lockWait = false, lockTry = 0;
+      function drop1(s) { try { var r = s.release(); if (r && r['catch']) r['catch'](function () {}); } catch (e) { /* ничего */ } }
+      function awake(on, soft) {
+        lockOn = on;
+        if (!on) { if (lockHeld) { var s = lockHeld; lockHeld = null; drop1(s); } return; }
+        if (lockHeld || lockWait || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+        if (soft && Date.now() - lockTry < 15000) return;
+        lockTry = Date.now(); lockWait = true;
+        try {
+          navigator.wakeLock.request('screen').then(function (s) {
+            lockWait = false;
+            if (!lockOn) { drop1(s); return; }
+            lockHeld = s;
+            // Свернули браузер — система снимает запрет сама; вернёмся — попросим снова
+            s.addEventListener('release', function () { if (lockHeld === s) { lockHeld = null; lockTry = 0; } });
+          }, function () { lockWait = false; });
+        } catch (e) { lockWait = false; }
+      }
+
       // --- 7–11. Цикл ---
       function screenCycle(p, u, cy, fresh, auto) {
         function begun() { var c = cleanCycle(ctx.storage.get(K.cyc)); return c && c.pid === p.id && c.uid === u.id && prayerById(p.id) ? c : null; }
@@ -1039,6 +1060,7 @@
         [1, 2, 3, 4].forEach(function (n) { artwork(n); });
 
         function save() { if (!finished) keep(K.cyc, cy); }
+        function light(soft) { awake(!paused && !finished && !gone && cy.part <= 1, soft); }
         function mode() { return PARTS[cy.part]; }
         function partSound() { return mode().sound === 'voice' ? snd.voice : mode().sound === 'pause' ? snd.pause : snd.silence; }
         function updateMedia() {
@@ -1069,6 +1091,7 @@
         function finish() {
           stopTimers();
           finished = true;
+          light();
           var full = cycleFull(cy);
           // Части пропускали кнопкой ⏭ — цикл не засчитывается: шаг остаётся в учёбе, прогресс не меняется
           if (full) { saveProg(p, finishCycle(progOf(p), u.id, today())); ctx.track('cycle-done'); }
@@ -1081,6 +1104,7 @@
         function tick() {
           var now = Date.now(), dt = (now - last) * SPEED;
           last = now;
+          light(true);
           if (transitioning && now >= bellEnd) bellDone();
           if (paused || transitioning || !snd) return;
           var ended = advance(cy, dt);
@@ -1101,6 +1125,7 @@
         function pause(fromMedia) {
           if (paused) return;
           paused = true;
+          light();
           transitioning = false;
           stopAudio();
           save();
@@ -1111,6 +1136,7 @@
           if (!snd || gone) return;
           paused = false;
           last = Date.now();
+          light(); // сразу по касанию: без него браузер может отказать
           hideOverlay();
           startPart(false);
           if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'playing'; } catch (e) { /* ничего */ }
@@ -1206,6 +1232,7 @@
         function paintBar() { if (barFill) barFill.style.width = (100 * cy.el / (cy.lens[cy.part] * 60000)).toFixed(2) + '%'; }
         function paint() {
           if (!stage) return;
+          light();
           Array.prototype.forEach.call(dots.children, function (d, i) { d.className = 'pl-dot' + (i === cy.part ? ' pl-dot--on' : i < cy.part ? ' pl-dot--past' : ''); });
           dots.setAttribute('aria-label', fmt(ui.aria.part, { n: cy.part + 1 }));
           while (stage.firstChild) stage.removeChild(stage.firstChild);
@@ -1401,14 +1428,14 @@
           // Вернулись в плеер (с экрана блокировки, из другой вкладки): досчитать время и, если цикл на паузе, показать меню паузы
           function onVisible() {
             if (document.visibilityState !== 'visible' || finished || !snd) return;
-            tick();
+            tick(); light();
             if (!finished && paused && !overlay) showOverlay();
             fitStage();
           }
           document.addEventListener('visibilitychange', onVisible);
           window.addEventListener('pageshow', onVisible);
           var unwatch = onSize(wrap, fitStage);
-          return { cleanup: function () { gone = true; stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay();
+          return { cleanup: function () { gone = true; light(); stopTimers(); stopAudio(); audio.ontimeupdate = null; save(); hideOverlay();
             document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', onVisible); unwatch(); } };
         });
       }

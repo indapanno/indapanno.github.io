@@ -259,6 +259,7 @@ check('закреплена только «Патимоккха»; старто�
 { const A = require('fs').readFileSync(require('path').join(__dirname, '../../publications/apps/player/app.js'), 'utf8');
   const names = (A.match(/function (screen[A-Z][A-Za-z]*)\(/g) || []).map(function (x) { return x.slice(9, -1); });
   const bare = names.filter(function (n) { const i = A.indexOf('function ' + n + '('); return !/\bstep\('/.test(A.slice(i, i + 1400)); });
+  check('1.28: экран не гаснет только в частях 1–2 идущего занятия', A.indexOf('awake(!paused && !finished && !gone && cy.part <= 1, soft)') > 0 && (A.match(/awake\(/g) || []).length === 2);
   check('1.27: каждый экран назвал себя шагом (step) — «Назад» и «Вперёд» его помнят: ' + bare.join(', '), names.length > 15 && !bare.length);
   check('1.27: каждый лист — шаг истории (openSheet), кроме двух окон несохранённой своей записи', (A.match(/app\.appendChild\(wrap\);/g) || []).length === 5 && (A.match(/openSheet\(wrap, /g) || []).length === 7);
   check('1.27: несохранённое не теряем при свайпе', (A.match(/ hold = function \(\)/g) || []).length === 2); }
